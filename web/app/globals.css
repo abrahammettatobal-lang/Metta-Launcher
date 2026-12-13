@@ -132,6 +132,24 @@
   }
 }
 
+/* Maqueta del launcher: mismas animaciones que la pantalla Inicio. */
+.preview-float {
+  animation: preview-float 4.5s ease-in-out infinite;
+}
+.preview-drift {
+  animation: preview-drift 40s ease-in-out infinite alternate;
+}
+@keyframes preview-float {
+  50% {
+    transform: translateY(-10px);
+  }
+}
+@keyframes preview-drift {
+  to {
+    transform: scale(1.06) translateX(-1.5%);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

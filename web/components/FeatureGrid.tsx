@@ -10,15 +10,14 @@ const features: Array<{ title: string; description: string; note?: string }> = [
       "Lee el nombre, la versión y el loader de cada .jar, detecta duplicados y te deja activarlos o desactivarlos.",
   },
   {
-    title: "Grabador integrado",
+    title: "Consola en vivo y diagnóstico",
     description:
-      "Graba tus partidas con el audio del juego desde el propio launcher y revísalas en su galería.",
-    note: "Windows",
+      "Mira lo que escribe Minecraft en tiempo real, con avisos y errores resaltados. Si el juego se cierra, te explica la causa en español.",
   },
   {
-    title: "Diagnóstico en español",
+    title: "Servidores offline y LAN",
     description:
-      "Si Minecraft se cierra, el launcher lee los logs y te explica la causa y qué hacer, sin jerga.",
+      "Escribe la dirección y entras directo al servidor al abrir el juego. Recuerda los últimos a los que te conectaste.",
   },
   {
     title: "Historial y copias de seguridad",
@@ -28,7 +27,7 @@ const features: Array<{ title: string; description: string; note?: string }> = [
   {
     title: "Java y memoria a tu medida",
     description:
-      "Detecta tus instalaciones de Java y elige la correcta para cada versión. RAM y argumentos por instancia.",
+      "Detecta tus instalaciones de Java y elige la correcta para cada versión, desde las más antiguas con Java 8 hasta las nuevas. RAM y argumentos por instancia.",
   },
   {
     title: "Descargas verificadas",
@@ -38,7 +37,7 @@ const features: Array<{ title: string; description: string; note?: string }> = [
   {
     title: "Se actualiza solo",
     description:
-      "Las nuevas versiones se instalan desde el propio launcher, sin volver a descargar el instalador.",
+      "Las nuevas versiones se descargan e instalan solas, sin volver a bajar el instalador. Si estás jugando, espera a que cierres Minecraft.",
   },
 ];
 

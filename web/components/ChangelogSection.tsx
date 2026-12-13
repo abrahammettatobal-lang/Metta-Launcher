@@ -11,6 +11,17 @@ interface ChangeGroup {
 
 const CHANGELOG: ChangeGroup[] = [
   {
+    version: "0.9.0",
+    date: "Diciembre 2026",
+    highlights: [
+      "Diseño nuevo, más limpio y con animaciones: barra de iconos, paisaje de fondo y tus instancias como bloques.",
+      "Consola en tiempo real: recoge la salida del juego desde que abres el launcher, con filtros, búsqueda y seguimiento automático.",
+      "Entrar directo a un servidor offline o LAN al abrir el juego, con lista de servidores recientes.",
+      "Actualizaciones automáticas por defecto: se instalan solas cuando cierras Minecraft.",
+      "Fix versiones antiguas con Java 8 (no arrancaban), skin offline en 1.21.9+ y la ventana de consola de Java ya no aparece en Windows.",
+    ],
+  },
+  {
     version: "0.8.1",
     date: "Agosto 2026",
     highlights: [

@@ -464,7 +464,7 @@ async function runLaunchPipeline(
     assets_root: abs(root, "shared/assets"),
     assets_index_name: merged.assetIndex?.id ?? "legacy",
     launcher_name: "MettaLauncher",
-    launcher_version: "0.8.1",
+    launcher_version: "0.9.0",
     classpath,
     library_directory: abs(root, libraryDirectoryRel(inst.loaderType)),
     natives_directory: abs(root, nativesRel),
