@@ -1,3 +1,6 @@
+import { RECORDING_ENABLED } from "./config/features";
+import { startGameConsole } from "./services/gameConsole";
+import { MotionConfig } from "framer-motion";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import {
@@ -32,6 +35,10 @@ import { logAppend, settingGet } from "./services/bridge";
 import { diagnoseLaunchFailure } from "./services/minecraft/errorDiagnostics";
 import { tap } from "./utils/tap";
 import { destinations } from "./ui/navigation";
+
+
+// La consola del juego escucha desde el arranque para no perder líneas.
+startGameConsole();
 
 const InstancesPage = lazy(() =>
   import("./pages/InstancesPage").then((m) => ({ default: m.InstancesPage })),
@@ -141,7 +148,7 @@ function Shell() {
               },
             }),
           );
-        void tap("Finalizar grabación", async () => {
+        if (RECORDING_ENABLED) void tap("Finalizar grabación", async () => {
           const settings = await recorderGetSettings();
           if (!settings.autoStopOnExit) return;
           const status = await recorderGetStatus();
@@ -176,6 +183,7 @@ function Shell() {
       };
   const desktopOnly = !isTauri() && pathname !== "/";
   return (
+    <MotionConfig reducedMotion="user">
     <div className="app-shell">
       <Sidebar />
       <main className="workspace">
@@ -216,6 +224,7 @@ function Shell() {
         </div>
       </main>
     </div>
+    </MotionConfig>
   );
 }
 
@@ -235,7 +244,7 @@ export function App() {
         <Route path="settings" element={<SettingsPage />} />
         <Route path="diagnostics" element={<DiagnosticsPage />} />
         <Route path="history" element={<HistoryPage />} />
-        <Route path="recording" element={<RecordingPage />} />
+        {RECORDING_ENABLED && <Route path="recording" element={<RecordingPage />} />}
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

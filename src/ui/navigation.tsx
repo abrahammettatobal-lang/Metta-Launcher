@@ -1,3 +1,4 @@
+import { RECORDING_ENABLED } from "../config/features";
 import { isWindowsClient } from "../services/bedrock";
 import {
   IconActivity,
@@ -28,7 +29,9 @@ export const sections = [
   {
     label: "Herramientas",
     items: [
-      { to: "/recording", label: "Grabación", icon: IconRecord },
+      ...(RECORDING_ENABLED
+        ? [{ to: "/recording", label: "Grabación", icon: IconRecord }]
+        : []),
       { to: "/history", label: "Historial", icon: IconClock },
       { to: "/logs", label: "Registros", icon: IconTerminal },
       { to: "/diagnostics", label: "Diagnóstico", icon: IconActivity },

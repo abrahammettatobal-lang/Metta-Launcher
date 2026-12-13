@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { AnimatePresence, motion } from "framer-motion";
+import { useNavigate } from "react-router-dom";
 import { isTauri } from "@tauri-apps/api/core";
 import { destinations } from "./navigation";
 import { IconCubes, IconX } from "./icons";
@@ -28,15 +29,11 @@ function SearchIcon() {
   );
 }
 export function CommandBar({ status }: { status: SidebarStatus }) {
-  const { pathname } = useLocation();
   const nav = useNavigate();
   const dialog = useRef<HTMLDialogElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [instances, setInstances] = useState<typeof destinations>([]);
-  const title =
-    destinations.find((d) => d.to === pathname)?.label ??
-    (pathname === "/setup" ? "Configuración inicial" : "Editar instancia");
   const matches = [...destinations, ...instances].filter((d) =>
     normalize(d.label).includes(normalize(query.trim())),
   );
@@ -76,37 +73,22 @@ export function CommandBar({ status }: { status: SidebarStatus }) {
   };
   return (
     <>
-      <header className="commandbar">
-        <div className="crumb">
-          <IconCubes
-            className="crumb-mark"
-            width={15}
-            height={15}
-            aria-hidden
-          />
-          <span>Launcher</span>
-          <i>/</i>
-          <strong>{title}</strong>
-        </div>
-        <div className="command-actions">
-          <button className="search-trigger" onClick={open}>
-            <SearchIcon />
-            <span>Buscar</span>
-            <kbd>{/Mac/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}</kbd>
-          </button>
-          <span
-            className={"system-status " + status.variant}
+      <AnimatePresence>
+        {status.variant !== "idle" && (
+          <motion.div
+            className={"status-float " + status.variant}
+            role="status"
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
             title={status.text}
           >
             <i />
-            {!isTauri()
-              ? "Vista web"
-              : status.variant === "idle"
-                ? "Listo"
-                : status.text}
-          </span>
-        </div>
-      </header>
+            {status.text}
+          </motion.div>
+        )}
+      </AnimatePresence>
       <dialog
         ref={dialog}
         className="command-dialog"

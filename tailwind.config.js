@@ -28,9 +28,9 @@ export default {
           dim: "#686763",
         },
         line: {
-          subtle: "#222325",
-          DEFAULT: "#2c2d30",
-          strong: "#45464a",
+          subtle: "#1f2022",
+          DEFAULT: "#242528",
+          strong: "#34353a",
           gold: "#6a3a24",
         },
         // "gold" es el nombre histórico del acento: ahora es el cobre del logo.
@@ -58,14 +58,14 @@ export default {
         },
       },
       borderRadius: {
-        // Contenedores cuadrados, controles redondeados.
-        sm: "2px",
-        DEFAULT: "2px",
-        md: "6px",
-        lg: "8px",
-        xl: "2px",
-        "2xl": "3px",
-        "3xl": "3px",
+        // Suave en todo: paneles 16px, controles en píldora.
+        sm: "8px",
+        DEFAULT: "8px",
+        md: "10px",
+        lg: "12px",
+        xl: "14px",
+        "2xl": "16px",
+        "3xl": "20px",
         pill: "999px",
       },
       boxShadow: {

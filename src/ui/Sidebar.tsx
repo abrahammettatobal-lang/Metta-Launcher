@@ -1,28 +1,21 @@
 import { NavLink, useLocation } from "react-router-dom";
-import { useEffect, useState } from "react";
-import { getVersion } from "@tauri-apps/api/app";
+import { Fragment, useEffect, useState } from "react";
+import { motion } from "framer-motion";
 import { isTauri } from "@tauri-apps/api/core";
 import { accountsList, type AccountRow } from "../services/bridge";
 import { IconUser, MettaMark } from "./icons";
 import { sections } from "./navigation";
 import { Avatar } from "./Avatar";
-import { version as buildVersion } from "../../package.json";
 
 export interface SidebarStatus {
   text: string;
   variant: "idle" | "playing" | "busy" | "error";
 }
 
+/** Riel de iconos: sin textos fijos; el nombre aparece al pasar el ratón. */
 export function Sidebar() {
   const { pathname } = useLocation();
   const [account, setAccount] = useState<AccountRow>();
-  const [version, setVersion] = useState(buildVersion);
-  useEffect(() => {
-    if (isTauri())
-      void getVersion()
-        .then(setVersion)
-        .catch(() => {});
-  }, []);
   useEffect(() => {
     if (!isTauri()) return;
     let live = true;
@@ -40,62 +33,52 @@ export function Sidebar() {
     };
   }, [pathname]);
 
+  const isCurrent = (to: string) =>
+    to === "/" ? pathname === "/" : pathname.startsWith(to);
+
   return (
     <aside className="rail">
-      <NavLink to="/" className="wordmark" aria-label="Metta Launcher, inicio">
+      <NavLink to="/" className="rail-logo" aria-label="Metta Launcher, inicio">
         <MettaMark size={30} />
-        <b>Metta</b>
-        <small>v{version}</small>
       </NavLink>
-      <nav
-        aria-label="Navegación principal"
-        className="rail-nav scrollbar-thin"
-      >
-        {sections.map((group) => (
-          <div className="rail-group" key={group.label}>
-            <h2>{group.label}</h2>
+      <nav aria-label="Navegación principal" className="rail-nav">
+        {sections.map((group, gi) => (
+          <Fragment key={group.label}>
+            {gi > 0 && <span className="rail-gap" aria-hidden />}
             {group.items.map(({ to, label, icon: Icon }) => (
               <NavLink
                 to={to}
                 end={to === "/"}
                 key={to}
-                title={label}
-                className={({ isActive }) =>
-                  isActive ? "rail-link current" : "rail-link"
-                }
+                aria-label={label}
+                className="rail-link"
               >
-                <Icon width={17} height={17} />
-                <span>{label}</span>
+                {isCurrent(to) && (
+                  <motion.span
+                    layoutId="rail-active"
+                    className="rail-active"
+                    transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                  />
+                )}
+                <Icon width={19} height={19} />
+                <span className="rail-tip">{label}</span>
               </NavLink>
             ))}
-          </div>
+          </Fragment>
         ))}
       </nav>
-      <div className="rail-footer">
-        <NavLink
-          to="/accounts"
-          className="rail-profile"
-          title={account?.username ?? "Abrir perfiles"}
-        >
-          {account ? (
-            <Avatar name={account.username} size={32} />
-          ) : (
-            <i>
-              <IconUser width={17} height={17} />
-            </i>
-          )}
-          <span>
-            <b>{account?.username ?? "Mi perfil"}</b>
-            <small>
-              {account
-                ? account.kind === "microsoft"
-                  ? "Microsoft"
-                  : "Cuenta local"
-                : "Elegir cuenta"}
-            </small>
-          </span>
-        </NavLink>
-      </div>
+      <NavLink
+        to="/accounts"
+        className="rail-link rail-profile"
+        aria-label={account ? `Perfil: ${account.username}` : "Elegir perfil"}
+      >
+        {account ? (
+          <Avatar name={account.username} size={34} />
+        ) : (
+          <IconUser width={19} height={19} />
+        )}
+        <span className="rail-tip">{account?.username ?? "Elegir perfil"}</span>
+      </NavLink>
     </aside>
   );
 }

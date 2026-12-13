@@ -1,3 +1,4 @@
+import { RECORDING_ENABLED } from "../config/features";
 import {
   appPaths,
   getLaunchSession,
@@ -534,8 +535,8 @@ async function runLaunchPipeline(
   profiler.end("Proceso Java");
   progressRunning();
   try {
-    const rec = await recorderGetSettings();
-    if (rec.autoRecordOnLaunch) {
+    const rec = RECORDING_ENABLED ? await recorderGetSettings() : null;
+    if (rec?.autoRecordOnLaunch) {
       window.setTimeout(() => {
         if (activeGame === gameRun && !isLaunchAborted()) void recorderStart(rec).catch(console.warn);
       }, 8000);

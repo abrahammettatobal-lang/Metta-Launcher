@@ -1,483 +1,244 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { logsClear, logsQuery } from "../services/bridge";
 import {
   onNativeEvent,
-  subscribeGameLog,
   subscribeGameExit,
-  type GameLogLine,
   type GameExit,
 } from "../services/downloads/downloadEvents";
-import { subscribeLaunchProgress, type LaunchProgress } from "../services/launchProgress";
-import { diagnoseLaunchFailure, type LaunchDiagnosis } from "../services/minecraft/errorDiagnostics";
+import {
+  diagnoseLaunchFailure,
+  type LaunchDiagnosis,
+} from "../services/minecraft/errorDiagnostics";
+import {
+  clearGameConsole,
+  gameConsoleText,
+  useGameConsole,
+  type ConsoleLine,
+} from "../services/gameConsole";
 import { Topbar } from "../ui/Topbar";
-import { Card } from "../ui/Card";
-import { FieldSelect } from "../ui/Field";
-import { IconCopy, IconDownload, IconRefresh, IconTrash, IconX } from "../ui/icons";
+import { IconCopy, IconDownload, IconTrash, IconX } from "../ui/icons";
 import { tap } from "../utils/tap";
 import { cx } from "../ui/cx";
-import { AnimatePresence, motion } from "framer-motion";
 
-const MAX_LINES = 5000;
+type Filter = "all" | "warn" | "error";
+const VISIBLE = 3000;
 
-interface LogEntry {
+interface DbEntry {
   id: number;
   ts: string;
-  level: "info" | "warn" | "error" | "debug";
-  source: "launcher" | "game" | "download";
-  stream?: "stdout" | "stderr";
+  level: string;
+  source: string;
   message: string;
-  instanceId?: string;
-}
-
-let _entryId = 0;
-function nextId() {
-  return ++_entryId;
-}
-
-function classifyGameLine(line: string, stream: string): "info" | "warn" | "error" | "debug" {
-  if (stream === "stderr") return "error";
-  const l = line.toLowerCase();
-  if (/\[error\]|exception|error:/.test(l)) return "error";
-  if (/\[warn\]|warning/.test(l)) return "warn";
-  if (/\[debug\]/.test(l)) return "debug";
-  return "info";
-}
-
-function classifyDbLevel(level: string): LogEntry["level"] {
-  if (level === "error") return "error";
-  if (level === "warn") return "warn";
-  if (level === "debug") return "debug";
-  return "info";
-}
-
-function classifyDbSource(source: string): LogEntry["source"] {
-  if (source === "game") return "game";
-  if (source === "download") return "download";
-  return "launcher";
-}
-
-function stageLabel(phase: LaunchProgress["phase"]): string {
-  const map: Record<string, string> = {
-    idle: "Inactivo",
-    preparing: "Preparando",
-    java: "Verificando Java",
-    libraries: "Descargando librerías",
-    assets: "Preparando assets",
-    natives: "Extrayendo nativos",
-    loader: "Instalando loader",
-    starting: "Iniciando Minecraft",
-    running: "Minecraft ejecutándose",
-    done: "Completado",
-    error: "Error",
-  };
-  return map[phase] ?? phase;
 }
 
 export function LogsPage() {
-  const [dbEntries, setDbEntries] = useState<LogEntry[]>([]);
-  const [liveEntries, setLiveEntries] = useState<LogEntry[]>([]);
-  const [levelFilter, setLevelFilter] = useState("");
-  const [sourceFilter, setSourceFilter] = useState("");
+  const { lines, live } = useGameConsole();
+  const [tab, setTab] = useState<"game" | "launcher">("game");
+  const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
-  const [autoScroll, setAutoScroll] = useState(true);
-  const [paused, setPaused] = useState(false);
-  const [launchState, setLaunchState] = useState<LaunchProgress | null>(null);
+  const [follow, setFollow] = useState(true);
   const [diagnosis, setDiagnosis] = useState<LaunchDiagnosis | null>(null);
-  const [showDiagnosis, setShowDiagnosis] = useState(false);
+  const [db, setDb] = useState<DbEntry[] | null>(null);
+  const box = useRef<HTMLDivElement>(null);
 
-  const listRef = useRef<HTMLDivElement>(null);
-  const pausedRef = useRef(false);
-  const liveBufferRef = useRef<LogEntry[]>([]);
-  const recentLinesRef = useRef<string[]>([]);
-
-  pausedRef.current = paused;
-
-  // Load DB entries on mount + filter change
-  const loadDb = useCallback(async () => {
-    const r = await logsQuery(500, levelFilter || undefined, sourceFilter || undefined);
-    setDbEntries(
-      r.map((x) => ({
-        id: x.id,
-        ts: x.createdAt,
-        level: classifyDbLevel(x.level),
-        source: classifyDbSource(x.source),
-        message: x.message,
-        instanceId: x.instanceId ?? undefined,
-      })),
-    );
-  }, [levelFilter, sourceFilter]);
-
-  useEffect(() => {
-    void loadDb();
-  }, [loadDb]);
-
-  // Subscribe to live game-log events
-  useEffect(() => {
-    return onNativeEvent(subscribeGameLog((l: GameLogLine) => {
-      if (pausedRef.current) return;
-      const level = classifyGameLine(l.line, l.stream);
-      const entry: LogEntry = {
-        id: nextId(),
-        ts: l.timestamp,
-        level,
-        source: "game",
-        stream: l.stream,
-        message: l.line,
-        instanceId: l.instanceId,
-      };
-      // Keep a rolling buffer of last 200 lines for crash analysis
-      recentLinesRef.current = [...recentLinesRef.current.slice(-199), l.line];
-      liveBufferRef.current = [...liveBufferRef.current.slice(-(MAX_LINES - 1)), entry];
-      setLiveEntries([...liveBufferRef.current]);
-    }));
-  }, []);
-
-  // Subscribe to game-exit for crash diagnosis
-  useEffect(() => {
-    return onNativeEvent(subscribeGameExit((e: GameExit) => {
-      if (!e.success) {
-        const lines = [...recentLinesRef.current, ...(e.logTail ?? e.stderrTail ?? [])];
-        const d = diagnoseLaunchFailure(lines, e.code);
-        if (d) {
-          setDiagnosis(d);
-          setShowDiagnosis(true);
-        }
-      } else {
-        setDiagnosis(null);
-      }
-    }));
-  }, []);
-
-  // Subscribe to launch phase events for the stage pill
-  useEffect(() => {
-    return subscribeLaunchProgress((p) => {
-      setLaunchState(p.phase === "idle" ? null : p);
-      if (p.phase === "starting" || p.phase === "running") {
-        setDiagnosis(null);
-        setShowDiagnosis(false);
-      }
+  const shown = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const out = lines.filter((l) => {
+      if (l.divider) return !q && filter === "all";
+      if (filter === "error" && l.level !== "error") return false;
+      if (filter === "warn" && l.level !== "warn" && l.level !== "error") return false;
+      return !q || l.text.toLowerCase().includes(q);
     });
+    return out.length > VISIBLE ? out.slice(out.length - VISIBLE) : out;
+  }, [lines, filter, search]);
+
+  // Seguir el final mientras llegan líneas.
+  useLayoutEffect(() => {
+    if (follow && box.current) box.current.scrollTop = box.current.scrollHeight;
+  }, [shown, follow, tab]);
+
+  useEffect(
+    () =>
+      onNativeEvent(
+        subscribeGameExit((e: GameExit) => {
+          if (e.success) return setDiagnosis(null);
+          const tail = lines.slice(-200).map((l) => l.text);
+          setDiagnosis(diagnoseLaunchFailure([...tail, ...(e.logTail ?? e.stderrTail ?? [])], e.code));
+        }),
+      ),
+    [lines],
+  );
+
+  const loadDb = useCallback(async () => {
+    const rows = await logsQuery(500);
+    setDb(rows.map((x) => ({ id: x.id, ts: x.createdAt, level: x.level, source: x.source, message: x.message })));
   }, []);
-
-  // Auto-scroll
   useEffect(() => {
-    if (autoScroll && !paused && listRef.current) {
-      listRef.current.scrollTop = listRef.current.scrollHeight;
-    }
-  }, [liveEntries, autoScroll, paused]);
+    if (tab === "launcher") void loadDb();
+  }, [tab, loadDb]);
 
-  // Merged + filtered view
-  const allEntries: LogEntry[] = [...dbEntries, ...liveEntries.filter(
-    (l) => !dbEntries.some((d) => d.message === l.message && d.ts === l.ts),
-  )];
-
-  const filtered = allEntries.filter((l) => {
-    if (levelFilter && l.level !== levelFilter) return false;
-    if (sourceFilter && l.source !== sourceFilter) return false;
-    if (search) {
-      const q = search.toLowerCase();
-      if (!l.message.toLowerCase().includes(q)) return false;
-    }
-    return true;
-  });
-
-  // Only render last 500 to keep DOM manageable; full log is in liveBufferRef
-  const visible = filtered.slice(-500);
+  const text = () =>
+    tab === "game"
+      ? gameConsoleText(shown)
+      : (db ?? []).map((l) => `${l.ts} [${l.source}/${l.level}] ${l.message}`).join("\n");
 
   const exportText = () => {
-    const all = [...liveBufferRef.current, ...dbEntries]
-      .map((l) => `${l.ts} [${l.source}/${l.level}] ${l.message}`)
-      .join("\n");
-    const b = new Blob([all], { type: "text/plain" });
-    const u = URL.createObjectURL(b);
+    const blob = new Blob([text()], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = u;
-    a.download = `metta-logs-${new Date().toISOString().slice(0, 19).replace(/:/g, "-")}.txt`;
+    a.href = url;
+    a.download = `metta-${tab === "game" ? "juego" : "launcher"}-${new Date().toISOString().slice(0, 19).replace(/:/g, "-")}.log`;
     a.click();
-    URL.revokeObjectURL(u);
-  };
-
-  const copyText = () => {
-    const text = visible.map((l) => `${l.ts} [${l.source}/${l.level}] ${l.message}`).join("\n");
-    void navigator.clipboard.writeText(text);
-  };
-
-  const clearLive = () => {
-    liveBufferRef.current = [];
-    recentLinesRef.current = [];
-    setLiveEntries([]);
-    setDiagnosis(null);
-    setShowDiagnosis(false);
+    URL.revokeObjectURL(url);
   };
 
   return (
-    <div className="space-y-5">
+    <div className="logs-page">
       <Topbar
-        eyebrow="Diagnóstico"
         title="Registros"
-        subtitle="Logs en tiempo real del launcher y del juego."
+        subtitle="La salida del juego en directo, línea a línea, como en una consola."
         actions={
           <>
-            <button type="button" className="btn" onClick={() => tap("Refrescar", () => loadDb())}>
-              <IconRefresh width={14} height={14} /> Refrescar DB
-            </button>
-            <button type="button" className="btn" onClick={copyText}>
+            <button type="button" className="btn" onClick={() => void navigator.clipboard.writeText(text())}>
               <IconCopy width={14} height={14} /> Copiar
             </button>
             <button type="button" className="btn" onClick={exportText}>
               <IconDownload width={14} height={14} /> Exportar
             </button>
-            <button type="button" className="btn" onClick={clearLive}>
-              <IconTrash width={14} height={14} /> Limpiar vista
-            </button>
             <button
               type="button"
-              className="btn-danger !py-2 !text-[12.5px]"
+              className="btn"
               onClick={() =>
-                tap("Vaciar DB", async () => {
-                  if (!confirm("¿Vaciar todos los registros de la base de datos?")) return;
-                  await logsClear();
-                  await loadDb();
-                })
+                tab === "game"
+                  ? (clearGameConsole(), setDiagnosis(null))
+                  : void tap("Vaciar registros", async () => {
+                      if (!confirm("¿Borrar todos los registros del launcher?")) return;
+                      await logsClear();
+                      await loadDb();
+                    })
               }
             >
-              <IconTrash width={13} height={13} /> Vaciar DB
+              <IconTrash width={14} height={14} /> Limpiar
             </button>
           </>
         }
       />
 
-      {/* Launch stage pill + controls */}
-      <div className="flex flex-wrap items-center gap-3">
-        {launchState && (
-          <motion.div
-            initial={{ opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="flex items-center gap-2 rounded-full border border-gold/30 bg-gold/10 px-3 py-1.5"
-          >
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-gold" />
-            <span className="text-[11.5px] font-medium text-gold">
-              {stageLabel(launchState.phase)}
-            </span>
-            {launchState.detail && (
-              <span className="text-[11px] text-ink-muted">{launchState.detail}</span>
-            )}
-            {launchState.percent !== null && (
-              <span className="text-[11.5px] text-ink-faint">{launchState.percent}%</span>
-            )}
-          </motion.div>
-        )}
-
-        <button
-          type="button"
-          className={cx(
-            "rounded-full border px-3 py-1.5 text-[11.5px] font-medium transition-colors duration-150",
-            paused
-              ? "border-amber-700/50 bg-amber-950/40 text-amber-300"
-              : "border-line bg-canvas-raised/40 text-ink-muted hover:text-ink",
-          )}
-          onClick={() => setPaused((p) => !p)}
-        >
-          {paused ? "▶ Reanudar" : "⏸ Pausar"}
-        </button>
-
-        <button
-          type="button"
-          className={cx(
-            "rounded-full border px-3 py-1.5 text-[11.5px] font-medium transition-colors duration-150",
-            autoScroll
-              ? "border-emerald-800/40 bg-emerald-950/30 text-emerald-400"
-              : "border-line bg-canvas-raised/40 text-ink-muted hover:text-ink",
-          )}
-          onClick={() => setAutoScroll((a) => !a)}
-        >
-          ↓ Auto-scroll {autoScroll ? "ON" : "OFF"}
-        </button>
-
-        <div className="ml-auto rounded-xl border border-line bg-canvas-deep/40 px-3 py-1.5 text-[11.5px] text-ink-faint">
-          <span className="font-semibold text-ink">{visible.length}</span> líneas visibles
-          {liveBufferRef.current.length > 0 && (
-            <span className="ml-2 text-ink-faint">
-              · {liveBufferRef.current.length} en memoria
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* Crash diagnosis panel */}
       <AnimatePresence>
-        {showDiagnosis && diagnosis && (
+        {diagnosis && tab === "game" && (
           <motion.div
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.2 }}
+            transition={{ duration: 0.25 }}
+            className="mb-4"
           >
-            <DiagnosisPanel
-              diagnosis={diagnosis}
-              onClose={() => setShowDiagnosis(false)}
-            />
+            <DiagnosisPanel diagnosis={diagnosis} onClose={() => setDiagnosis(null)} />
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Filters */}
-      <Card padding="tight">
-        <div className="flex flex-wrap items-end gap-3">
-          <FieldSelect
-            label="Nivel"
-            value={levelFilter}
-            onChange={(e) => setLevelFilter(e.target.value)}
-            className="min-w-[180px]"
-          >
-            <option value="" className="bg-canvas-deep">Todos</option>
-            <option value="error">error</option>
-            <option value="warn">warn</option>
-            <option value="info">info</option>
-            <option value="debug">debug</option>
-          </FieldSelect>
-          <FieldSelect
-            label="Origen"
-            value={sourceFilter}
-            onChange={(e) => setSourceFilter(e.target.value)}
-            className="min-w-[180px]"
-          >
-            <option value="" className="bg-canvas-deep">Todos</option>
-            <option value="launcher">launcher</option>
-            <option value="game">game</option>
-            <option value="download">download</option>
-          </FieldSelect>
-          <div className="flex-1">
-            <label className="mb-1 block text-[11px] font-medium text-ink-faint">
-              Buscar
-            </label>
+      <div className="console-bar">
+        <div className="seg" role="tablist" aria-label="Origen">
+          {(["game", "launcher"] as const).map((t) => (
+            <button key={t} role="tab" aria-selected={tab === t} className={cx(tab === t && "on")} onClick={() => setTab(t)}>
+              {tab === t && <motion.span layoutId="logs-tab" className="seg-on" />}
+              <span>{t === "game" ? "Juego" : "Launcher"}</span>
+            </button>
+          ))}
+        </div>
+        {tab === "game" && (
+          <>
+            <div className="seg" aria-label="Nivel">
+              {([
+                ["all", "Todo"],
+                ["warn", "Avisos"],
+                ["error", "Errores"],
+              ] as const).map(([v, label]) => (
+                <button key={v} className={cx(filter === v && "on")} onClick={() => setFilter(v)}>
+                  {filter === v && <motion.span layoutId="logs-filter" className="seg-on" />}
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
             <input
-              type="text"
+              className="field console-search"
+              placeholder="Buscar en la consola…"
+              aria-label="Buscar en la consola"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Filtrar por texto…"
-              className="w-full rounded-xl border border-line bg-canvas-raised/40 px-3 py-2 text-[12.5px] text-ink placeholder:text-ink-faint focus:border-gold/50 focus:outline-none focus:ring-1 focus:ring-gold/20"
             />
-          </div>
-        </div>
-      </Card>
+          </>
+        )}
+        <span className={cx("live-dot", live && "on")}>{live ? "En vivo" : "Sin juego abierto"}</span>
+      </div>
 
-      {/* Log list */}
-      <Card padding="none" className="overflow-hidden">
-        <div
-          ref={listRef}
-          className="scrollbar-thin max-h-[min(65vh,38rem)] overflow-y-auto"
-          onScroll={(e) => {
-            const el = e.currentTarget;
-            const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
-            if (!atBottom && autoScroll) setAutoScroll(false);
-          }}
-        >
-          {visible.length === 0 ? (
-            <div className="px-6 py-14 text-center text-[12.5px] text-ink-faint">
-              {search || levelFilter || sourceFilter
-                ? "No hay entradas que coincidan con los filtros."
-                : "Sin logs. Inicia Minecraft para ver actividad en tiempo real."}
-            </div>
+      <div
+        ref={box}
+        className="console scrollbar-thin"
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          setFollow(el.scrollHeight - el.scrollTop - el.clientHeight < 32);
+        }}
+      >
+        {tab === "game" ? (
+          shown.length ? (
+            shown.map((l) => <Row key={l.id} line={l} />)
           ) : (
-            <ul className="divide-y divide-line/50">
-              {visible.map((l) => (
-                <LogRow key={`${l.id}-${l.ts}`} entry={l} search={search} />
-              ))}
-            </ul>
-          )}
-        </div>
-      </Card>
+            <p className="console-empty">
+              {search || filter !== "all"
+                ? "Nada coincide con el filtro."
+                : "Pulsa Jugar y aquí verás todo lo que escribe Minecraft, al momento."}
+            </p>
+          )
+        ) : db === null ? (
+          <p className="console-empty">Cargando…</p>
+        ) : db.length ? (
+          db
+            .slice()
+            .reverse()
+            .map((l) => (
+              <div key={l.id} className={cx("c-line", l.level === "error" ? "error" : l.level === "warn" ? "warn" : "")}>
+                <time>{new Date(l.ts).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</time>
+                <span>
+                  [{l.source}] {l.message}
+                </span>
+              </div>
+            ))
+        ) : (
+          <p className="console-empty">El launcher no ha registrado nada todavía.</p>
+        )}
+      </div>
+
+      <AnimatePresence>
+        {!follow && tab === "game" && (
+          <motion.button
+            className="console-jump"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 8 }}
+            onClick={() => setFollow(true)}
+          >
+            Ir al final
+          </motion.button>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
 
-// ─── Sub-components ────────────────────────────────────────────────────────────
-
-function LogRow({ entry: l, search }: { entry: LogEntry; search: string }) {
-  const isError = l.level === "error";
-  const isWarn = l.level === "warn";
-
-  return (
-    <li
-      className={cx(
-        "grid grid-cols-[80px_56px_68px_1fr] items-start gap-x-3 px-5 py-2 font-mono text-[11.5px] leading-relaxed transition-colors duration-100",
-        isError
-          ? "bg-red-950/20 hover:bg-red-950/30"
-          : isWarn
-            ? "bg-amber-950/10 hover:bg-amber-950/20"
-            : "hover:bg-canvas-raised/25",
-      )}
-    >
-      <span className="text-ink-faint">
-        {new Date(l.ts).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
-      </span>
-      <LevelBadge level={l.level} />
-      <span className={cx("text-ink-muted", l.source === "game" && "text-sky-400/70")}>
-        {l.source}
-        {l.stream ? `/${l.stream}` : ""}
-      </span>
-      <MessageCell message={l.message} search={search} isError={isError} />
-    </li>
-  );
-}
-
-function MessageCell({
-  message,
-  search,
-  isError,
-}: {
-  message: string;
-  search: string;
-  isError: boolean;
-}) {
-  if (!search) {
+function Row({ line }: { line: ConsoleLine }) {
+  if (line.divider)
     return (
-      <span
-        className={cx(
-          "whitespace-pre-wrap break-all",
-          isError ? "text-red-300" : "text-ink-soft",
-        )}
-      >
-        {message}
-      </span>
+      <div className="c-divider">
+        <span>{line.text}</span>
+      </div>
     );
-  }
-
-  const lower = message.toLowerCase();
-  const q = search.toLowerCase();
-  const idx = lower.indexOf(q);
-  if (idx === -1) {
-    return <span className="whitespace-pre-wrap break-all text-ink-soft">{message}</span>;
-  }
-
   return (
-    <span className="whitespace-pre-wrap break-all text-ink-soft">
-      {message.slice(0, idx)}
-      <mark className="rounded bg-gold/30 text-gold">{message.slice(idx, idx + q.length)}</mark>
-      {message.slice(idx + q.length)}
-    </span>
-  );
-}
-
-function LevelBadge({ level }: { level: string }) {
-  const styles =
-    level === "error"
-      ? "border-red-900/45 bg-red-950/45 text-red-300"
-      : level === "warn"
-        ? "border-amber-800/45 bg-amber-950/45 text-amber-200"
-        : level === "info"
-          ? "border-emerald-900/45 bg-emerald-950/40 text-emerald-300"
-          : "border-line bg-canvas-raised text-ink-muted";
-  return (
-    <span
-      className={cx(
-        "inline-flex w-fit items-center justify-center rounded-md border px-1.5 py-0.5 text-[11.5px] font-semibold  ",
-        styles,
-      )}
-    >
-      {level}
-    </span>
+    <div className={cx("c-line", line.level)}>
+      <span>{line.text}</span>
+    </div>
   );
 }
 

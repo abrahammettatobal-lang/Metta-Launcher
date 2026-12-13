@@ -154,32 +154,24 @@ export function InstancesPage() {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.32, delay: Math.min(idx,5) * 0.035 }}
-              className="group glass relative overflow-hidden p-5 transition-all duration-300 ease-soft hover:border-line-strong"
+              className="group glass surface-interactive relative overflow-hidden p-5"
             >
-
-              <div className="flex items-start gap-3">
-                <span className={"specimen shrink-0 " + mineralClass(i.loaderType)} style={{ width: 44, height: 51 }} aria-hidden />
+              <div className="flex items-center gap-4">
+                <span className={"specimen inst-block " + mineralClass(i.loaderType)} aria-hidden />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[15px] font-semibold tracking-tight text-ink">
+                  <div className="truncate text-[16px] font-semibold tracking-[-0.01em] text-ink">
                     {i.name}
                   </div>
-                  <div className="mt-0.5 truncate text-[11.5px] text-ink-faint">
-                    {loaderLabel(i.loaderType, i.loaderVersion)} ·{" "}
-                    {i.minecraftVersion}
+                  <div className="mt-1 truncate text-[12.5px] text-ink-faint">
+                    {loaderLabel(i.loaderType, i.loaderVersion)} · {i.minecraftVersion}
+                  </div>
+                  <div className="mt-1 truncate text-[12px] text-ink-faint">
+                    {formatBytes(sizes[i.id] ?? 0)} · {relativeTime(i.lastPlayedAt)}
                   </div>
                 </div>
               </div>
 
-              <dl className="mt-4 grid grid-cols-3 gap-2 text-[11px]">
-                <Meta label="RAM" value={`${i.maxRamMb}M`} />
-                <Meta
-                  label="Tamaño"
-                  value={formatBytes(sizes[i.id] ?? 0)}
-                />
-                <Meta label="Jugado" value={relativeTime(i.lastPlayedAt)} />
-              </dl>
-
-              <div className="mt-5 flex flex-wrap items-center gap-1.5 border-t border-line pt-4">
+              <div className="inst-actions mt-4 flex flex-wrap items-center gap-1">
                 <button
                   type="button"
                   className="btn-ghost text-[11.5px]"
@@ -285,15 +277,3 @@ export function InstancesPage() {
   );
 }
 
-function Meta({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-lg border border-line bg-canvas-deep/40 px-2.5 py-2">
-      <div className="text-[11.5px] font-semibold text-ink-faint">
-        {label}
-      </div>
-      <div className="mt-0.5 truncate text-[12.5px] font-semibold text-ink">
-        {value}
-      </div>
-    </div>
-  );
-}
