@@ -1,91 +1,60 @@
 import type { Config } from "tailwindcss";
 
+// Gabinete de minerales: mismo mundo que el launcher de escritorio.
 const config: Config = {
   content: ["./app/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}"],
   theme: {
     extend: {
       fontFamily: {
-        sans: [
-          "Inter",
-          "InterTight",
-          "SF Pro Display",
-          "system-ui",
-          "sans-serif",
-        ],
-        display: [
-          "InterTight",
-          "Inter",
-          "SF Pro Display",
-          "system-ui",
-          "sans-serif",
-        ],
-        mono: [
-          "JetBrains Mono",
-          "SFMono-Regular",
-          "ui-monospace",
-          "monospace",
-        ],
+        sans: ["var(--font-geist-sans)", "Segoe UI", "system-ui", "sans-serif"],
+        display: ["var(--font-geist-sans)", "Segoe UI", "system-ui", "sans-serif"],
+        mono: ["var(--font-geist-mono)", "Consolas", "monospace"],
       },
       colors: {
         canvas: {
-          DEFAULT: "#080807",
-          raised: "#100f0d",
-          deep: "#050504",
+          DEFAULT: "#131415",
+          raised: "#1a1b1d",
+          deep: "#0e0f10",
+          lift: "#222326",
         },
         ink: {
-          DEFAULT: "#f4eadc",
-          soft: "#d8cdb9",
-          muted: "#9a907e",
-          faint: "#5a5347",
+          DEFAULT: "#ecebe8",
+          soft: "#d2d1cd",
+          muted: "#aaa9a5",
+          faint: "#92918d",
         },
-        line: "rgba(244, 234, 220, 0.08)",
+        line: "#2c2d30",
+        "line-strong": "#45464a",
         gold: {
-          50: "#fbf3d5",
-          100: "#f4e0a3",
-          200: "#ecca6b",
-          300: "#e0b441",
-          400: "#d6a32d",
-          500: "#c9a227",
-          600: "#a98220",
-          700: "#806117",
-          800: "#5e4710",
-          900: "#3a2c09",
+          50: "#fbefe7",
+          100: "#f6dac8",
+          200: "#efb894",
+          300: "#e79868",
+          400: "#de7a45",
+          500: "#d4692f",
+          600: "#b55522",
+          700: "#8c411b",
+          800: "#5c2b14",
+          900: "#391c0f",
         },
-        "gold-haze": "rgba(201, 162, 39, 0.10)",
-      },
-      boxShadow: {
-        gold: "0 18px 48px -22px rgba(214, 163, 45, 0.55)",
-        ring: "0 0 0 1px rgba(244, 234, 220, 0.06), 0 30px 80px -20px rgba(0,0,0,0.7)",
-        glow: "0 0 60px -10px rgba(201, 162, 39, 0.35)",
-      },
-      backgroundImage: {
-        "grain":
-          "radial-gradient(rgba(255,255,255,0.025) 1px, transparent 1px)",
-        "halo":
-          "radial-gradient(60% 80% at 50% 0%, rgba(201,162,39,0.18) 0%, transparent 70%)",
-        "vignette":
-          "radial-gradient(120% 80% at 50% 50%, transparent 40%, rgba(0,0,0,0.85) 100%)",
-        "gold-gradient":
-          "linear-gradient(180deg, #e6c660 0%, #c9a227 45%, #8a6a14 100%)",
+        "gold-haze": "#271a13",
+        mineral: {
+          amethyst: "#8f6fd3",
+          emerald: "#2f9e63",
+          redstone: "#c4473d",
+          gold: "#c49a37",
+          lapis: "#4371c4",
+          quartz: "#b8b3ab",
+        },
       },
       borderRadius: {
-        xl: "1rem",
-        "2xl": "1.25rem",
-        "3xl": "1.6rem",
-      },
-      keyframes: {
-        floatY: {
-          "0%,100%": { transform: "translateY(0)" },
-          "50%": { transform: "translateY(-10px)" },
-        },
-        shimmer: {
-          "0%": { backgroundPosition: "0% 0%" },
-          "100%": { backgroundPosition: "200% 0%" },
-        },
-      },
-      animation: {
-        floatY: "floatY 7s ease-in-out infinite",
-        shimmer: "shimmer 6s linear infinite",
+        sm: "2px",
+        DEFAULT: "2px",
+        md: "6px",
+        lg: "8px",
+        xl: "2px",
+        "2xl": "3px",
+        "3xl": "3px",
       },
     },
   },

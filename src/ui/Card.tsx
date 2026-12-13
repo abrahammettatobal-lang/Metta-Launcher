@@ -12,7 +12,7 @@ interface CardProps extends Omit<HTMLAttributes<HTMLDivElement>, "title"> {
 
 export function Card({
   title,
-  eyebrow,
+  eyebrow: _eyebrow,
   action,
   variant = "glass",
   padding = "default",
@@ -40,12 +40,11 @@ export function Card({
       )}
       {...rest}
     >
-      {(title || eyebrow || action) && (
-        <div className="mb-4 flex items-start justify-between gap-3 border-b border-line/50 pb-3.5">
+      {(title || action) && (
+        <div className="mb-4 flex items-center justify-between gap-3">
           <div className="min-w-0">
-            {eyebrow && <div className="h-section mb-1">{eyebrow}</div>}
             {title && (
-              <div className="font-display text-[15px] font-semibold tracking-tight text-ink">
+              <div className="text-[15px] font-semibold tracking-[-0.01em] text-ink">
                 {title}
               </div>
             )}

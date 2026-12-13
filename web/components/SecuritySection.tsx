@@ -6,21 +6,15 @@ import { RELEASE_URL, RELEASE_VERSION, REPO_URL } from "@/data/downloads";
 
 export function SecuritySection() {
   return (
-    <section id="security" className="relative py-24 sm:py-28">
+    <section id="security" className="section">
       <div className="container-page">
         <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-80px" }}
-          transition={{ duration: 0.6, ease: "easeOut" }}
           className="glass relative overflow-hidden p-7 sm:p-10"
         >
-          <div className="pointer-events-none absolute inset-0 bg-halo opacity-70" />
 
           <div className="relative grid items-center gap-8 lg:grid-cols-[1.1fr,1fr]">
             <div>
-              <div className="eyebrow">Confianza</div>
-              <h2 className="h2 mt-3 text-balance">
+              <h2 className="h2 text-balance">
                 Descargas oficiales, servidas desde GitHub.
               </h2>
               <p className="lead mt-4 text-pretty">
@@ -54,25 +48,25 @@ export function SecuritySection() {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-line bg-canvas-raised/55 p-5">
-              <div className="eyebrow">Verifica el origen</div>
+            <div className="rounded-sm border border-line bg-canvas-raised p-5">
+              <div className="text-[13px] font-semibold text-ink">Verifica el origen</div>
               <p className="muted mt-2">
                 Antes de descargar, comprueba siempre que la URL empieza por:
               </p>
-              <code className="mt-3 block break-all rounded-xl bg-canvas-deep/80 p-3 font-mono text-[12px] text-gold-200">
+              <code className="mt-3 block break-all rounded-xl bg-canvas-deep p-3 font-mono text-[12px] text-gold-200">
                 https://github.com/abrahammettatobal-lang/Metta-Launcher/releases/
               </code>
               <ul className="mt-4 space-y-2 text-[12.5px] text-ink-soft">
                 <li className="flex items-start gap-2">
-                  <span className="mt-1.5 inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-gold-400" />
+                  <span className="mt-1.5 inline-block h-1.5 w-1.5 shrink-0 rounded-[1px] bg-ink-faint" />
                   Cualquier dominio distinto a github.com no es oficial.
                 </li>
                 <li className="flex items-start gap-2">
-                  <span className="mt-1.5 inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-gold-400" />
+                  <span className="mt-1.5 inline-block h-1.5 w-1.5 shrink-0 rounded-[1px] bg-ink-faint" />
                   Las versiones obsoletas siguen disponibles en el historial.
                 </li>
                 <li className="flex items-start gap-2">
-                  <span className="mt-1.5 inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-gold-400" />
+                  <span className="mt-1.5 inline-block h-1.5 w-1.5 shrink-0 rounded-[1px] bg-ink-faint" />
                   Los binarios se generan automáticamente con GitHub Actions.
                 </li>
               </ul>

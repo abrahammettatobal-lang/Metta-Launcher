@@ -103,11 +103,10 @@ const CHANGELOG: ChangeGroup[] = [
 
 export function ChangelogSection() {
   return (
-    <section id="changelog" className="relative py-24 sm:py-28">
+    <section id="changelog" className="section">
       <div className="container-page">
-        <div className="mx-auto max-w-2xl text-center">
-          <div className="eyebrow">Novedades</div>
-          <h2 className="h2 mt-3 text-balance">
+        <div className="max-w-2xl">
+          <h2 className="h2 text-balance">
             Qué trae la v{RELEASE_VERSION}
           </h2>
           <p className="lead mt-4 text-pretty">
@@ -116,14 +115,10 @@ export function ChangelogSection() {
           </p>
         </div>
 
-        <div className="mx-auto mt-12 max-w-3xl space-y-6">
+        <div className="mt-12 max-w-3xl space-y-6">
           {CHANGELOG.map((entry, i) => (
             <motion.article
               key={entry.version}
-              initial={{ opacity: 0, y: 12 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: "-40px" }}
-              transition={{ duration: 0.5, delay: i * 0.06 }}
               className={`glass p-7 sm:p-8 ${
                 entry.version === RELEASE_VERSION
                   ? "border-gold-500/35"
@@ -142,7 +137,7 @@ export function ChangelogSection() {
                 </span>
                 <span className="text-[12px] text-ink-faint">{entry.date}</span>
                 {entry.version === RELEASE_VERSION && (
-                  <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-gold-300">
+                  <span className="text-[12.5px] font-medium text-gold-300">
                     Actual
                   </span>
                 )}
@@ -150,7 +145,7 @@ export function ChangelogSection() {
               <ul className="mt-5 space-y-2.5 text-[13.5px] text-ink-soft">
                 {entry.highlights.map((h) => (
                   <li key={h} className="flex gap-3">
-                    <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-gold-400/80" />
+                    <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-[1px] bg-ink-faint" />
                     <span>{h}</span>
                   </li>
                 ))}

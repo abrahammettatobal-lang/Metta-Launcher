@@ -100,7 +100,7 @@ function Stat({
             <span className="relative h-2 w-2 rounded-full bg-red-500" />
           </span>
         )}
-        <span className="text-[9px] font-semibold uppercase tracking-[0.18em] text-ink-faint">
+        <span className="text-[11.5px] font-semibold text-ink-faint">
           {label}
         </span>
       </div>
@@ -113,7 +113,7 @@ function Stat({
       >
         {value}
       </div>
-      {sub && <div className="text-[10px] text-ink-muted">{sub}</div>}
+      {sub && <div className="text-[11.5px] text-ink-muted">{sub}</div>}
     </motion.div>
   );
 }
@@ -124,7 +124,7 @@ export function RecIndicator({ active }: { active: boolean }) {
     <motion.span
       initial={{ opacity: 0, scale: 0.9 }}
       animate={{ opacity: 1, scale: 1 }}
-      className="inline-flex items-center gap-2 rounded-full border border-red-500/40 bg-red-500/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.2em] text-red-300"
+      className="inline-flex items-center gap-2 rounded-full border border-red-500/40 bg-red-500/10 px-3 py-1 text-[11px] font-bold text-red-300"
     >
       <span className="h-2 w-2 animate-pulse rounded-full bg-red-500" />
       REC

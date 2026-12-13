@@ -172,6 +172,44 @@ export function nativeArtifactsForOs(
   return nativeArtifactForOs(lib, os) ?? nativeStandaloneArtifactForOs(lib, os, arch);
 }
 
+/**
+ * Clave para detectar la misma librería en distintas versiones:
+ * `group:artifact[:classifier][@ext]` (sin la versión). Así `asm:9.6` y `asm:9.10.1`
+ * chocan, pero `lwjgl` y `lwjgl:natives-windows` no.
+ */
+export function libraryDedupKey(lib: LibraryEntry): string | null {
+  if (!lib.name) return null;
+  let name = lib.name;
+  let ext = "";
+  const at = name.indexOf("@");
+  if (at >= 0) {
+    ext = name.slice(at);
+    name = name.slice(0, at);
+  }
+  const parts = name.split(":");
+  if (parts.length < 3) return null;
+  const [group, artifact, , classifier] = parts;
+  return `${group}:${artifact}${classifier ? `:${classifier}` : ""}${ext}`;
+}
+
+/**
+ * Herencia estilo Prism: si el hijo (loader) declara una librería que el padre (vanilla)
+ * ya tenía en otra versión, gana la del hijo. Fabric Loader aborta si hay dos ASM en el
+ * classpath ("duplicate ASM classes found on classpath").
+ */
+function mergeLibraries(parent: LibraryEntry[], child: LibraryEntry[]): LibraryEntry[] {
+  const childKeys = new Set<string>();
+  for (const lib of child) {
+    const k = libraryDedupKey(lib);
+    if (k) childKeys.add(k);
+  }
+  const keptParent = parent.filter((lib) => {
+    const k = libraryDedupKey(lib);
+    return !k || !childKeys.has(k);
+  });
+  return [...keptParent, ...child];
+}
+
 async function loadInheritedVersionJson(pid: string): Promise<McVersionJson> {
   for (const rel of [
     `versions/${pid}/${pid}.json`,
@@ -215,7 +253,7 @@ export async function mergeInheritedVersionJson(
       jvm: [...(merged.arguments?.jvm ?? []), ...(ch.arguments?.jvm ?? [])],
       game: [...(merged.arguments?.game ?? []), ...(ch.arguments?.game ?? [])],
     };
-    merged.libraries = [...(merged.libraries ?? []), ...(ch.libraries ?? [])];
+    merged.libraries = mergeLibraries(merged.libraries ?? [], ch.libraries ?? []);
     merged.downloads = { ...merged.downloads, ...ch.downloads };
     if (ch.assetIndex) merged.assetIndex = ch.assetIndex;
     if (ch.assets) merged.assets = ch.assets;

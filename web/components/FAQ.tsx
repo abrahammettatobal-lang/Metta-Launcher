@@ -26,7 +26,7 @@ const faqs: QA[] = [
       <>
         Sí. Al crear una instancia puedes elegir Fabric como loader y el
         launcher resolverá la versión del loader compatible con la versión de
-        Minecraft que selecciones. También soporta Quilt-style profiles.
+        Minecraft que selecciones.
       </>
     ),
   },
@@ -49,6 +49,29 @@ const faqs: QA[] = [
         Metta lo detecta automáticamente, lo lanza, te muestra la versión y te
         da accesos rápidos a tus mundos, resource packs y behavior packs. No
         sustituye la copia oficial ni la pirateé.
+      </>
+    ),
+  },
+  {
+    q: "¿Puedo jugar en servidores sin cuenta Microsoft?",
+    a: (
+      <>
+        Sí, en servidores que no verifican la cuenta (
+        <code className="font-mono text-ink">online-mode=false</code>) y en
+        partidas LAN: escribe la dirección junto a Jugar y el juego entra
+        directo. Hypixel y los servidores Premium comprueban la compra con
+        Mojang, así que ahí necesitas iniciar sesión con Microsoft.
+      </>
+    ),
+  },
+  {
+    q: "¿Puedo usar mi skin con cuenta offline?",
+    a: (
+      <>
+        Sí. Sube tu PNG o copia la skin de un jugador y guárdala en tu perfil
+        offline: el launcher la instala sola en cada instancia al jugar. Tú la
+        ves siempre; los demás jugadores la ven si el servidor usa un plugin de
+        skins.
       </>
     ),
   },
@@ -105,16 +128,15 @@ const faqs: QA[] = [
 
 export function FAQ() {
   return (
-    <section id="faq" className="relative py-24 sm:py-28">
+    <section id="faq" className="section">
       <div className="container-page">
-        <div className="mx-auto max-w-2xl text-center">
-          <div className="eyebrow">Preguntas frecuentes</div>
-          <h2 className="h2 mt-3 text-balance">
+        <div className="max-w-2xl">
+          <h2 className="h2 text-balance">
             Lo que la gente suele preguntar antes de descargar.
           </h2>
         </div>
 
-        <div className="mx-auto mt-10 max-w-3xl space-y-3">
+        <div className="mt-10 max-w-3xl border-t border-line">
           {faqs.map((f, i) => (
             <FAQItem key={f.q} item={f} index={i} />
           ))}
@@ -128,21 +150,15 @@ function FAQItem({ item, index }: { item: QA; index: number }) {
   const [open, setOpen] = useState(false);
   const id = `faq-${index}`;
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 8 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-40px" }}
-      transition={{ duration: 0.4, delay: index * 0.03 }}
-      className="glass-soft overflow-hidden"
-    >
+    <div className="overflow-hidden border-b border-line">
       <button
         type="button"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
         aria-controls={id}
-        className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-canvas-raised/40"
+        className="flex w-full items-center justify-between gap-4 px-1 py-5 text-left"
       >
-        <span className="font-display text-[14.5px] font-semibold tracking-tight text-ink">
+        <span className="text-[14.5px] font-semibold text-ink">
           {item.q}
         </span>
         <motion.span
@@ -163,12 +179,12 @@ function FAQItem({ item, index }: { item: QA; index: number }) {
             transition={{ duration: 0.25, ease: "easeOut" }}
             className="overflow-hidden"
           >
-            <div className="px-5 pb-5 text-[13.5px] leading-relaxed text-ink-soft">
+            <div className="max-w-[68ch] px-1 pb-6 text-[14px] leading-relaxed text-ink-muted">
               {item.a}
             </div>
           </motion.div>
         )}
       </AnimatePresence>
-    </motion.div>
+    </div>
   );
 }

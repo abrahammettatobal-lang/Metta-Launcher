@@ -7,15 +7,15 @@ interface TopbarProps {
   actions?: ReactNode;
 }
 
-export function Topbar({ eyebrow, title, subtitle, actions }: TopbarProps) {
+/** `eyebrow` se acepta por compatibilidad pero ya no se muestra: el título habla solo. */
+export function Topbar({ title, subtitle, actions }: TopbarProps) {
   return (
-    <header className="page-header mb-7">
+    <header className="page-header mb-8">
       <div className="flex flex-wrap items-end justify-between gap-5">
         <div className="min-w-0">
-          {eyebrow && <div className="h-section mb-2">{eyebrow}</div>}
           <h1 className="page-title text-balance">{title}</h1>
           {subtitle && (
-            <p className="page-subtitle mt-1.5 max-w-2xl text-balance">{subtitle}</p>
+            <p className="page-subtitle mt-2 max-w-2xl text-pretty">{subtitle}</p>
           )}
         </div>
         {actions && (

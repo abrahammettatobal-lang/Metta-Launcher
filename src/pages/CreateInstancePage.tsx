@@ -201,7 +201,7 @@ export function CreateInstancePage() {
                 El launcher descargará librerías y assets de la versión de Minecraft
                 elegida, pero usará tu JAR tal cual (sin comprobar SHA1 ni volver a
                 descargarlo). Si el JAR tiene estructura{" "}
-                <code className="text-[10px]">26.2/net/minecraft/...</code> (bundle de
+                <code className="text-[11.5px]">26.2/net/minecraft/...</code> (bundle de
                 NeoForge), se reempaqueta automáticamente para lanzarlo sin sustituirlo
                 por el oficial.
               </p>
@@ -369,14 +369,14 @@ function RamSlider({
     <div>
       <div className="mb-2 flex items-center justify-between">
         <span className="field-label !mb-0">{label}</span>
-        <span className="font-display text-[14px] font-semibold tracking-tight text-ink">
-          {value} <span className="text-[10px] text-ink-faint">MB</span>
+        <span className="text-[14px] font-semibold tracking-tight text-ink">
+          {value} <span className="text-[11.5px] text-ink-faint">MB</span>
         </span>
       </div>
       <div className="relative h-9 w-full">
         <div className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-canvas-deep" />
         <div
-          className="absolute top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-gradient-to-r from-gold-500 to-gold-300 shadow-[0_0_10px_rgba(228,188,60,0.4)]"
+          className="absolute top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-gold-500"
           style={{ width: `${pct}%`, left: 0 }}
         />
         <input
@@ -387,17 +387,7 @@ function RamSlider({
           step={step}
           value={value}
           onChange={(e) => onChange(Number(e.target.value))}
-          className="absolute inset-0 h-full w-full cursor-pointer appearance-none bg-transparent
-            [&::-webkit-slider-thumb]:relative
-            [&::-webkit-slider-thumb]:h-4
-            [&::-webkit-slider-thumb]:w-4
-            [&::-webkit-slider-thumb]:appearance-none
-            [&::-webkit-slider-thumb]:rounded-full
-            [&::-webkit-slider-thumb]:bg-ink
-            [&::-webkit-slider-thumb]:shadow-[0_2px_6px_rgba(0,0,0,0.5),0_0_0_4px_rgba(228,188,60,0.18)]
-            [&::-webkit-slider-thumb]:transition-transform
-            [&::-webkit-slider-thumb]:duration-150
-            hover:[&::-webkit-slider-thumb]:scale-110"
+          className="absolute inset-0 h-full w-full cursor-pointer appearance-none bg-transparent [&::-webkit-slider-thumb]:relative [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-ink [&::-webkit-slider-thumb]:shadow-[0_2px_6px_rgba(0,0,0,0.5)] [&::-webkit-slider-thumb]:transition-transform [&::-webkit-slider-thumb]:duration-150 hover:[&::-webkit-slider-thumb]:scale-110"
         />
       </div>
     </div>
@@ -416,10 +406,10 @@ function Hint({ icon, text }: { icon: React.ReactNode; text: string }) {
 function Summary({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl border border-line bg-canvas-deep/40 px-3 py-3">
-      <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-ink-faint">
+      <div className="text-[11.5px] font-semibold text-ink-faint">
         {label}
       </div>
-      <div className="mt-1 truncate font-display text-[14px] font-semibold tracking-tight text-ink">
+      <div className="mt-1 truncate text-[14px] font-semibold tracking-tight text-ink">
         {value}
       </div>
     </div>

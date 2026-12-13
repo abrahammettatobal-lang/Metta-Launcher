@@ -149,7 +149,7 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
 
               {phase === "downloading" && (
                 <>
-                  <h2 className="mt-5 font-display text-[18px] font-semibold text-ink">
+                  <h2 className="mt-5 text-[18px] font-semibold text-ink">
                     Actualizando Metta
                     {latestVersion ? ` a v${latestVersion}` : ""}
                   </h2>
@@ -158,13 +158,13 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
                     falta desinstalar ni volver a instalar manualmente.
                   </p>
                   <div className="mt-6">
-                    <div className="mb-1.5 flex justify-between text-[10.5px] text-ink-faint">
+                    <div className="mb-1.5 flex justify-between text-[11.5px] text-ink-faint">
                       <span>Progreso</span>
                       <span>{progress}%</span>
                     </div>
                     <div className="h-2 overflow-hidden rounded-full bg-canvas-deep">
                       <div
-                        className="h-full rounded-full bg-gold-gradient transition-all duration-300"
+                        className="h-full rounded-full bg-gold-500 transition-all duration-300"
                         style={{ width: `${progress}%` }}
                       />
                     </div>
@@ -174,7 +174,7 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
 
               {phase === "restarting" && (
                 <>
-                  <h2 className="mt-5 font-display text-[18px] font-semibold text-ink">
+                  <h2 className="mt-5 text-[18px] font-semibold text-ink">
                     Reiniciando…
                   </h2>
                   <p className="mt-2 text-[13px] text-ink-muted">
@@ -186,7 +186,7 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
 
               {phase === "error" && (
                 <>
-                  <h2 className="mt-5 font-display text-[18px] font-semibold text-red-300">
+                  <h2 className="mt-5 text-[18px] font-semibold text-red-300">
                     No se pudo actualizar
                   </h2>
                   <p className="mt-2 text-[12.5px] text-ink-muted">{error}</p>

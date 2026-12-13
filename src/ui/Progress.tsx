@@ -13,7 +13,7 @@ export function Progress({ value, label, detail, className }: ProgressProps) {
   return (
     <div className={cx("w-full", className)}>
       {(label || value !== null) && (
-        <div className="mb-1.5 flex items-center justify-between text-[10.5px] font-semibold uppercase tracking-[0.18em]">
+        <div className="mb-1.5 flex items-center justify-between text-[11.5px] font-semibold">
           {label && <span className="text-ink-faint">{label}</span>}
           {value !== null && <span className="text-gold-300">{value}%</span>}
         </div>
@@ -21,13 +21,13 @@ export function Progress({ value, label, detail, className }: ProgressProps) {
       <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-canvas-deep">
         {indet ? (
           <motion.div
-            className="absolute inset-y-0 w-1/3 rounded-full bg-gradient-to-r from-transparent via-gold-300 to-transparent"
+            className="absolute inset-y-0 w-1/3 rounded-full bg-gold-500/70"
             animate={{ x: ["-100%", "300%"] }}
             transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut" }}
           />
         ) : (
           <motion.div
-            className="h-full rounded-full bg-gradient-to-r from-gold-300 via-gold-200 to-gold-400 shadow-[0_0_14px_rgba(228,188,60,0.55)]"
+            className="h-full rounded-full bg-gold-500"
             initial={{ width: 0 }}
             animate={{ width: `${value}%` }}
             transition={{ duration: 0.4 }}
@@ -35,7 +35,7 @@ export function Progress({ value, label, detail, className }: ProgressProps) {
         )}
       </div>
       {detail && (
-        <p className="mt-1.5 truncate text-[10.5px] text-ink-faint">{detail}</p>
+        <p className="mt-1.5 truncate text-[11.5px] text-ink-faint">{detail}</p>
       )}
     </div>
   );

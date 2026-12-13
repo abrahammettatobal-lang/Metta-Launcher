@@ -341,16 +341,36 @@ pub fn scaled_resolution(
   (even(target.width), even(target.height))
 }
 
-pub fn build_video_input_args(target: &CaptureTarget, fps: u32, record_cursor: bool) -> Vec<String> {
+#[derive(Debug, Clone)]
+pub struct VideoInputPlan {
+  pub args: Vec<String>,
+  /// Prefix for `-vf` (e.g. ddagrab needs hwdownload before software filters).
+  pub filter_prefix: String,
+}
+
+pub fn build_video_input_plan(
+  ffmpeg: &str,
+  target: &CaptureTarget,
+  fps: u32,
+  record_cursor: bool,
+) -> VideoInputPlan {
   #[cfg(windows)]
   {
-    return windows_video_input(target, fps, record_cursor);
+    return windows_video_input(ffmpeg, target, fps, record_cursor);
   }
   #[cfg(not(windows))]
   {
-    let _ = (target, fps, record_cursor);
-    vec![]
+    let _ = (ffmpeg, target, fps, record_cursor);
+    VideoInputPlan {
+      args: vec![],
+      filter_prefix: String::new(),
+    }
   }
+}
+
+/// Back-compat helper used by screenshots.
+pub fn build_video_input_args(target: &CaptureTarget, fps: u32, record_cursor: bool) -> Vec<String> {
+  build_video_input_plan("", target, fps, record_cursor).args
 }
 
 #[cfg(windows)]
@@ -359,7 +379,85 @@ fn escape_gdigrab_title(title: &str) -> String {
 }
 
 #[cfg(windows)]
-fn windows_video_input(target: &CaptureTarget, fps: u32, record_cursor: bool) -> Vec<String> {
+fn ffmpeg_has_ddagrab(ffmpeg: &str) -> bool {
+  use std::sync::OnceLock;
+  static CACHED: OnceLock<bool> = OnceLock::new();
+  if ffmpeg.is_empty() {
+    return *CACHED.get().unwrap_or(&false);
+  }
+  *CACHED.get_or_init(|| {
+    let Ok(out) = std::process::Command::new(ffmpeg)
+      .args(["-hide_banner", "-filters"])
+      .stdout(std::process::Stdio::piped())
+      .stderr(std::process::Stdio::piped())
+      .output()
+    else {
+      return false;
+    };
+    let text = format!(
+      "{}{}",
+      String::from_utf8_lossy(&out.stdout),
+      String::from_utf8_lossy(&out.stderr)
+    );
+    text.split_whitespace().any(|t| t == "ddagrab")
+  })
+}
+
+#[cfg(windows)]
+fn resolve_dda_region(target: &CaptureTarget) -> (u32, i32, i32, u32, u32) {
+  let monitors = list_monitors();
+  let cx = target.offset_x + (target.width as i32 / 2);
+  let cy = target.offset_y + (target.height as i32 / 2);
+  let mon = monitors
+    .iter()
+    .find(|m| {
+      cx >= m.offset_x
+        && cy >= m.offset_y
+        && cx < m.offset_x + m.width as i32
+        && cy < m.offset_y + m.height as i32
+    })
+    .or_else(|| monitors.iter().find(|m| m.primary))
+    .or_else(|| monitors.first());
+
+  if let Some(m) = mon {
+    let rel_x = (target.offset_x - m.offset_x).max(0);
+    let rel_y = (target.offset_y - m.offset_y).max(0);
+    let max_w = m.width.saturating_sub(rel_x as u32).max(2) & !1;
+    let max_h = m.height.saturating_sub(rel_y as u32).max(2) & !1;
+    let w = (target.width & !1).min(max_w).max(2);
+    let h = (target.height & !1).min(max_h).max(2);
+    (m.index, rel_x, rel_y, w, h)
+  } else {
+    (
+      0,
+      target.offset_x.max(0),
+      target.offset_y.max(0),
+      (target.width & !1).max(2),
+      (target.height & !1).max(2),
+    )
+  }
+}
+
+#[cfg(windows)]
+fn windows_video_input(
+  ffmpeg: &str,
+  target: &CaptureTarget,
+  fps: u32,
+  record_cursor: bool,
+) -> VideoInputPlan {
+  // Desktop Duplication (ddagrab) captures fullscreen games; gdigrab often records black.
+  if ffmpeg_has_ddagrab(ffmpeg) && target.width >= 320 && target.height >= 240 {
+    let (output_idx, ox, oy, w, h) = resolve_dda_region(target);
+    let draw = if record_cursor { "1" } else { "0" };
+    let filter = format!(
+      "ddagrab=output_idx={output_idx}:framerate={fps}:draw_mouse={draw}:offset_x={ox}:offset_y={oy}:video_size={w}x{h}:allow_fallback=1"
+    );
+    return VideoInputPlan {
+      args: vec!["-f".into(), "lavfi".into(), "-i".into(), filter],
+      filter_prefix: "hwdownload,format=bgra,".into(),
+    };
+  }
+
   let mut args = vec![
     "-f".into(),
     "gdigrab".into(),
@@ -369,8 +467,20 @@ fn windows_video_input(target: &CaptureTarget, fps: u32, record_cursor: bool) ->
     if record_cursor { "1" } else { "0" }.into(),
   ];
 
-  // Prefer region capture: title= breaks often with Unicode / special chars
-  // and causes FFmpeg "Error opening input files: Invalid argument".
+  // Windowed Minecraft: title= tracks the HWND better than a static desktop crop.
+  if target.mode == "window" {
+    if let Some(title) = &target.title {
+      if !title.is_empty() {
+        args.push("-i".into());
+        args.push(format!("title={}", escape_gdigrab_title(title)));
+        return VideoInputPlan {
+          args,
+          filter_prefix: String::new(),
+        };
+      }
+    }
+  }
+
   if target.width >= 320 && target.height >= 240 {
     let w = target.width & !1;
     let h = target.height & !1;
@@ -384,21 +494,17 @@ fn windows_video_input(target: &CaptureTarget, fps: u32, record_cursor: bool) ->
       "-i".into(),
       "desktop".into(),
     ]);
-    return args;
-  }
-
-  if target.mode == "window" {
-    if let Some(title) = &target.title {
-      if !title.is_empty() {
-        args.push("-i".into());
-        args.push(format!("title={}", escape_gdigrab_title(title)));
-        return args;
-      }
-    }
+    return VideoInputPlan {
+      args,
+      filter_prefix: String::new(),
+    };
   }
 
   args.extend(["-i".into(), "desktop".into()]);
-  args
+  VideoInputPlan {
+    args,
+    filter_prefix: String::new(),
+  }
 }
 
 pub fn take_screenshot(
@@ -406,10 +512,12 @@ pub fn take_screenshot(
   target: &CaptureTarget,
   output_png: &std::path::Path,
 ) -> Result<(), String> {
+  let plan = build_video_input_plan(ffmpeg, target, 1, true);
+  let vf = format!("{}format=bgra", plan.filter_prefix);
   let mut cmd = std::process::Command::new(ffmpeg);
   cmd.arg("-y");
-  cmd.args(build_video_input_args(target, 1, true));
-  cmd.args(["-frames:v", "1", "-update", "1"]);
+  cmd.args(&plan.args);
+  cmd.args(["-frames:v", "1", "-vf", &vf, "-update", "1"]);
   cmd.arg(output_png);
   cmd.stdout(std::process::Stdio::null());
   cmd.stderr(std::process::Stdio::piped());

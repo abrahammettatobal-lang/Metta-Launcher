@@ -22,7 +22,7 @@ export function Empty({ icon, title, description, action, className }: EmptyProp
           {icon}
         </div>
       )}
-      <h3 className="relative font-display text-[15px] font-semibold tracking-tight text-ink">
+      <h3 className="relative text-[15px] font-semibold tracking-tight text-ink">
         {title}
       </h3>
       {description && (

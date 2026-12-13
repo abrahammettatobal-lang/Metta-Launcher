@@ -149,7 +149,15 @@ pub fn resolve_encoder(
       _ => "20",
     };
     if quality_preset == "lossless" {
-      video_args.extend(["-preset".into(), "veryslow".into(), "-crf".into(), "0".into()]);
+      // Still usable for gameplay: near-lossless, not archive veryslow.
+      video_args.extend([
+        "-preset".into(),
+        "superfast".into(),
+        "-crf".into(),
+        "12".into(),
+        "-b:v".into(),
+        format!("{}M", bitrate_mbps.max(40)),
+      ]);
     } else {
       video_args.extend([
         "-preset".into(),

@@ -112,7 +112,7 @@ export function RecordingsGallery({
             >
               <button
                 type="button"
-                className="relative block aspect-video w-full bg-canvas-deep text-left"
+                className="relative block aspect-video w-full overflow-hidden bg-canvas-deep text-left"
                 onClick={() => onOpen(item.path)}
               >
                 {item.thumbPath ? (
@@ -120,14 +120,23 @@ export function RecordingsGallery({
                     src={convertFileSrc(item.thumbPath)}
                     alt=""
                     className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
+                    onError={(e) => {
+                      e.currentTarget.style.display = "none";
+                      const fallback = e.currentTarget.nextElementSibling;
+                      if (fallback instanceof HTMLElement) {
+                        fallback.hidden = false;
+                      }
+                    }}
                   />
-                ) : (
-                  <div className="flex h-full items-center justify-center text-[11px] uppercase tracking-[0.2em] text-ink-faint">
-                    Sin miniatura
-                  </div>
-                )}
+                ) : null}
+                <div
+                  hidden={!!item.thumbPath}
+                  className="flex h-full items-center justify-center bg-canvas-secondary text-[11px] text-ink-faint"
+                >
+                  Sin miniatura
+                </div>
                 {item.durationSecs != null && (
-                  <span className="absolute bottom-2 right-2 rounded-md bg-black/75 px-1.5 py-0.5 font-mono text-[10px] text-ink">
+                  <span className="absolute bottom-2 right-2 rounded-md bg-black/75 px-1.5 py-0.5 font-mono text-[11.5px] text-ink">
                     {formatDuration(Math.round(item.durationSecs))}
                   </span>
                 )}
@@ -136,7 +145,7 @@ export function RecordingsGallery({
                 <div className="truncate text-[13px] font-medium text-ink">
                   {item.name}
                 </div>
-                <div className="flex flex-wrap gap-2 text-[10px] text-ink-muted">
+                <div className="flex flex-wrap gap-2 text-[11.5px] text-ink-muted">
                   <span>{new Date(item.createdAt).toLocaleString("es")}</span>
                   <span>{formatBytes(item.sizeBytes)}</span>
                 </div>
@@ -195,8 +204,8 @@ function MiniBtn({
       type="button"
       className={
         danger
-          ? "inline-flex items-center gap-1 rounded-lg border border-red-500/30 px-2 py-1 text-[10px] text-red-300 hover:bg-red-500/10"
-          : "inline-flex items-center gap-1 rounded-lg border border-line/70 px-2 py-1 text-[10px] text-ink-soft hover:border-gold-500/30 hover:text-gold-200"
+          ? "inline-flex items-center gap-1 rounded-lg border border-red-500/30 px-2 py-1 text-[11.5px] text-red-300 hover:bg-red-500/10"
+          : "inline-flex items-center gap-1 rounded-lg border border-line/70 px-2 py-1 text-[11.5px] text-ink-soft hover:border-gold-500/30 hover:text-gold-200"
       }
       onClick={onClick}
     >

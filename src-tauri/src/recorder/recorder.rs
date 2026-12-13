@@ -276,21 +276,25 @@ impl RecorderManager {
     // FFmpeg option order matters: ALL -i inputs first, then filters/maps, then codecs.
     // Putting -vf between video and audio inputs caused:
     // "Error opening input files: Invalid argument"
-    let video_input = capture::build_video_input_args(
+    let video_plan = capture::build_video_input_plan(
+      &ffmpeg,
       &capture,
       settings.fps,
       settings.record_cursor,
     );
     let vf = if out_w != capture.width || out_h != capture.height {
-      format!("scale={out_w}:{out_h}:flags=lanczos,format=yuv420p")
+      format!(
+        "{}scale={out_w}:{out_h}:flags=lanczos,format=yuv420p",
+        video_plan.filter_prefix
+      )
     } else {
-      "format=yuv420p".into()
+      format!("{}format=yuv420p", video_plan.filter_prefix)
     };
 
     let mut cmd = Command::new(&ffmpeg);
     cmd.arg("-y");
     cmd.args(["-hide_banner", "-loglevel", "info", "-stats"]);
-    cmd.args(&video_input);
+    cmd.args(&video_plan.args);
     cmd.args(&audio_plan.input_args);
     cmd.args(["-vf", &vf]);
     cmd.args(&audio_plan.map_args);

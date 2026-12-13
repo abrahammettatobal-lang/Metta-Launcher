@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1440px;height:900px;overflow:hidden;background:#1a1c1f;color:#eef0f2;font:14px/1.45 Barlow,system-ui,sans-serif;display:grid;grid-template-columns:210px 1fr}
+.m{font-family:"JetBrains Mono",monospace}
+aside{background:#232629;padding:22px 12px}
+aside b{display:block;font-size:18px;font-weight:800;padding:0 10px 22px}
+aside a{display:block;padding:9px 10px;color:#a7adb4;font-weight:600}
+aside a.on{color:#111;background:#ffd23f}
+main{padding:28px 36px;display:grid;grid-template-columns:1fr 380px;gap:24px;align-content:start}
+.pass{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr 1fr 1fr 260px;background:#f3f1ec;color:#15171a}
+.pass div{padding:18px 22px;border-right:2px dashed #c9c5bb}
+.pass small{display:block;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#6b6760}
+.pass b{font-size:26px;font-weight:800}
+.pass button{background:#15171a;color:#ffd23f;border:0;font-size:20px;font-weight:800}
+table{width:100%;border-collapse:collapse;background:#232629}
+th{text-align:left;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#7d838a;padding:12px 16px;border-bottom:1px solid #34383d}
+td{padding:14px 16px;border-bottom:1px solid #2d3035;font-size:15px}
+tr.alert td{background:#3a2f0e}
+.tag{padding:3px 8px;font-size:12px;font-weight:600}
+.ok{background:#1f3a2a;color:#6ee59f}.up{background:#ffd23f;color:#111}.err{background:#4a1d1d;color:#ff8a80}
+.side{background:#232629;padding:20px}
+.side h3{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#7d838a;margin-bottom:12px}
+.side input{width:100%;background:#1a1c1f;border:1px solid #3c4046;color:#eef0f2;padding:12px;font:inherit;margin-bottom:10px}
+.side button{width:100%;background:#ffd23f;color:#111;border:0;padding:12px;font-weight:800}
+.side li{list-style:none;padding:8px 0;border-bottom:1px solid #2d3035;display:flex;justify-content:space-between;color:#a7adb4}
+</style></head><body>
+<aside><b>Metta</b><a class="on">Inicio</a><a>Instancias</a><a>Mods</a><a>Servidores</a><a>Cuentas</a><a>Grabaciones</a><a>Ajustes</a></aside>
+<main>
+<div class="pass"><div><small>Instancia</small><b>Supervivencia</b></div><div><small>Versión</small><b class="m">1.21.8</b></div><div><small>Loader</small><b>Fabric</b></div><div><small>Cuenta</small><b>A480</b></div><button>JUGAR</button></div>
+<table><tr><th>Instancia</th><th>Versión</th><th>Loader</th><th>Última partida</th><th>Estado</th></tr>
+<tr><td>Supervivencia</td><td class="m">1.21.8</td><td>Fabric</td><td class="m">hace 2 h</td><td><span class="tag ok">Lista</span></td></tr>
+<tr class="alert"><td>Create Above</td><td class="m">1.20.1</td><td>Forge</td><td class="m">ayer</td><td><span class="tag up">3 mods actualizables</span></td></tr>
+<tr><td>Vanilla pura</td><td class="m">1.21.11</td><td>Vanilla</td><td class="m">hace 3 d</td><td><span class="tag ok">Lista</span></td></tr>
+<tr><td>All the Mods</td><td class="m">1.21.1</td><td>NeoForge</td><td class="m">hace 1 sem</td><td><span class="tag err">Falló al iniciar</span></td></tr>
+<tr><td>Skyblock</td><td class="m">1.20.4</td><td>Fabric</td><td class="m">hace 2 sem</td><td><span class="tag ok">Lista</span></td></tr>
+</table>
+<div class="side"><h3>Entrar a servidor</h3><input value="play.miservidor.net"><button>Jugar y entrar</button>
+<h3 style="margin-top:20px">Recientes</h3><ul><li>192.168.1.40:25565<span>LAN</span></li><li>mc.amigos.gg<span>offline</span></li></ul></div>
+</main></body></html>

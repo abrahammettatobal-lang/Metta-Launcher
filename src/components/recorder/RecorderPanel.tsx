@@ -51,15 +51,15 @@ export function RecorderPanel({
       : formatDuration(status.elapsedSecs);
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-line-gold/35 bg-[linear-gradient(145deg,#1f1712_0%,#15171a_48%,#121418_100%)] shadow-ambient">
+    <div className="overflow-hidden rounded-2xl border border-line bg-canvas-card">
       <div className="border-b border-line/40 px-5 py-4 sm:px-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-gold-300/80">
+            <div className="text-[11.5px] font-semibold text-gold-300/80">
               Game Recorder
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-3">
-              <h2 className="font-display text-[28px] font-bold leading-none tracking-tight text-ink">
+              <h2 className="text-[28px] font-bold leading-none tracking-tight text-ink">
                 {status.phase === "recording"
                   ? "Grabando"
                   : status.phase === "paused"
@@ -72,11 +72,13 @@ export function RecorderPanel({
             </div>
             <p className="mt-2 max-w-xl text-[12.5px] text-ink-muted">
               {settings.captureMode === "window"
-                ? "Captura la ventana de Minecraft"
-                : `Captura el monitor ${settings.monitorIndex + 1}`}
+                ? "Captura Minecraft (DXGI / ventana)"
+                : `Captura el monitor ${settings.monitorIndex + 1} (DXGI)`}
               {" · "}
               {settings.fps} FPS · {settings.bitrateMbps} Mbps ·{" "}
               {settings.format.toUpperCase()}
+              {" · "}
+              Usa borde sin bordes o ventana; pantalla completa exclusiva puede fallar.
             </p>
           </div>
 
@@ -150,7 +152,7 @@ export function RecorderPanel({
               className="btn-gold inline-flex min-w-[220px] items-center justify-center gap-2 px-6 py-3 text-[14px] font-semibold disabled:opacity-50"
               onClick={onStart}
             >
-              <span className="h-2.5 w-2.5 rounded-full bg-red-500 shadow-[0_0_0_4px_rgba(239,68,68,0.18)]" />
+              <span className="h-2.5 w-2.5 rounded-full bg-red-500" />
               Iniciar grabación
             </motion.button>
           ) : (
@@ -200,8 +202,8 @@ function StatusChip({ ok, label }: { ok: boolean; label: string }) {
     <span
       className={
         ok
-          ? "inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-medium text-emerald-200"
-          : "inline-flex items-center gap-1.5 rounded-lg border border-line/60 bg-canvas-deep/50 px-2.5 py-1 text-[10px] font-medium text-ink-muted"
+          ? "inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[11.5px] font-medium text-emerald-200"
+          : "inline-flex items-center gap-1.5 rounded-lg border border-line/60 bg-canvas-deep/50 px-2.5 py-1 text-[11.5px] font-medium text-ink-muted"
       }
     >
       <span

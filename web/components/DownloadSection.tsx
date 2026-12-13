@@ -44,11 +44,10 @@ export function DownloadSection() {
   const advanced = group.assets.filter((a) => a.variant === "advanced");
 
   return (
-    <section id="downloads" className="relative py-24 sm:py-28">
+    <section id="downloads" className="section">
       <div className="container-page">
-        <div className="mx-auto max-w-2xl text-center">
-          <div className="eyebrow">Descargas</div>
-          <h2 className="h2 mt-3 text-balance">
+        <div className="max-w-2xl">
+          <h2 className="h2 text-balance">
             Elige tu plataforma. Sin tiendas, sin cuentas.
           </h2>
           <p className="lead mt-4 text-pretty">
@@ -57,7 +56,7 @@ export function DownloadSection() {
           </p>
         </div>
 
-        <div className="mx-auto mt-10 flex max-w-md items-center justify-center gap-1 rounded-2xl border border-line bg-canvas-raised/55 p-1 backdrop-blur-md">
+        <div className="mt-10 flex max-w-md items-center justify-center gap-1 rounded-sm border border-line bg-canvas-raised p-1">
           {TABS.map((t) => {
             const isActive = active === t.id;
             const isDetected = detected === t.id;
@@ -69,17 +68,17 @@ export function DownloadSection() {
                 onClick={() => setActive(t.id)}
                 aria-pressed={isActive}
                 aria-label={`Ver descargas para ${t.label}`}
-                className={`relative flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2 text-[12.5px] font-semibold tracking-tight transition-colors
+                className={`relative flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2 text-[12.5px] font-semibold  transition-colors
                   ${
                     isActive
-                      ? "bg-gold-gradient text-canvas shadow-gold"
+                      ? "bg-gold-500 text-[#1a0f08]"
                       : "text-ink-muted hover:text-ink"
                   }`}
               >
                 <Icon width={14} height={14} />
                 {t.label}
                 {isDetected && !isActive && (
-                  <span className="absolute right-2 top-1 inline-block h-1.5 w-1.5 rounded-full bg-gold-400" />
+                  <span className="absolute right-2 top-1 inline-block h-1.5 w-1.5 rounded-[1px] bg-ink-faint" />
                 )}
               </button>
             );
@@ -87,7 +86,7 @@ export function DownloadSection() {
         </div>
 
         {detected !== "unknown" && (
-          <div className="mt-4 text-center text-[12px] text-ink-muted">
+          <div className="mt-4 text-[12.5px] text-ink-muted">
             Detectamos que estás en{" "}
             <span className="text-ink">
               {detected === "windows"
@@ -102,15 +101,12 @@ export function DownloadSection() {
 
         <motion.div
           key={group.os}
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, ease: "easeOut" }}
           className="mt-10 grid gap-6 lg:grid-cols-[2fr,1fr]"
         >
           <div className="glass p-6 sm:p-7">
             <div className="flex items-center justify-between">
               <div>
-                <div className="font-display text-[20px] font-semibold tracking-tight text-ink">
+                <div className="text-[20px] font-semibold text-ink">
                   Metta Launcher{" "}
                   <span className="gold-text">v{RELEASE_VERSION}</span>
                 </div>
@@ -137,7 +133,7 @@ export function DownloadSection() {
 
             {secondaries.length > 0 && (
               <>
-                <div className="mt-7 text-[10.5px] font-semibold uppercase tracking-[0.2em] text-ink-faint">
+                <div className="mt-7 text-[12.5px] font-medium text-ink-faint">
                   Alternativas
                 </div>
                 <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -150,7 +146,7 @@ export function DownloadSection() {
 
             {advanced.length > 0 && (
               <>
-                <div className="mt-7 text-[10.5px] font-semibold uppercase tracking-[0.2em] text-ink-faint">
+                <div className="mt-7 text-[12.5px] font-medium text-ink-faint">
                   Avanzado
                 </div>
                 <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -164,7 +160,7 @@ export function DownloadSection() {
 
           <aside className="glass space-y-5 p-6 sm:p-7">
             <div>
-              <div className="eyebrow">Otras plataformas</div>
+              <div className="text-[13px] font-semibold text-ink">Otras plataformas</div>
               <div className="mt-3 space-y-2.5">
                 {(["windows", "macos", "linux"] as const)
                   .filter((p) => p !== group.os)
@@ -176,13 +172,13 @@ export function DownloadSection() {
                         type="button"
                         key={p}
                         onClick={() => setActive(p)}
-                        className="flex w-full items-center justify-between rounded-xl border border-line bg-canvas-raised/40 px-3.5 py-2.5 text-left text-[12.5px] text-ink-soft transition-colors hover:border-gold-500/30 hover:text-ink"
+                        className="flex w-full items-center justify-between rounded-xl border border-line bg-canvas-raised px-3.5 py-2.5 text-left text-[12.5px] text-ink-soft transition-colors hover:border-gold-500/30 hover:text-ink"
                       >
                         <span className="inline-flex items-center gap-2">
                           <Icon width={14} height={14} />
                           {t.label}
                         </span>
-                        <span className="text-ink-faint">→</span>
+                        <span className="text-ink-faint">Ver</span>
                       </button>
                     );
                   })}
@@ -192,7 +188,7 @@ export function DownloadSection() {
             <div className="divider" />
 
             <div>
-              <div className="eyebrow">Versionado</div>
+              <div className="text-[13px] font-semibold text-ink">Versionado</div>
               <p className="muted mt-2">
                 Las versiones nuevas se publican como tags{" "}
                 <span className="font-mono text-ink-soft">vX.Y.Z</span> en

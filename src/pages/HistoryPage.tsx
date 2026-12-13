@@ -102,8 +102,8 @@ export function HistoryPage() {
                     <span
                       className={
                         (!r.finishedAt || r.success)
-                          ? "pill-gold text-[10px]"
-                          : "rounded-md border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-[10px] font-semibold text-red-300"
+                          ? "pill-gold text-[11.5px]"
+                          : "rounded-md border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-[11.5px] font-semibold text-red-300"
                       }
                     >
                       {!r.finishedAt ? "En curso" : r.success
@@ -126,10 +126,10 @@ export function HistoryPage() {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <Card padding="tight">
-      <div className="text-[9.5px] font-semibold uppercase tracking-[0.18em] text-ink-faint">
+      <div className="text-[11.5px] font-semibold text-ink-faint">
         {label}
       </div>
-      <div className="font-display text-[18px] font-semibold tracking-tight text-ink">
+      <div className="text-[18px] font-semibold tracking-tight text-ink">
         {value}
       </div>
     </Card>

@@ -50,7 +50,7 @@ export function RecorderSettingsPanel({
   return (
     <div className="space-y-4">
       <div>
-        <div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-ink-faint">
+        <div className="mb-2 text-[11.5px] font-semibold text-ink-faint">
           Presets rápidos
         </div>
         <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
@@ -376,7 +376,7 @@ function ToggleRow({
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="rounded-2xl border border-line/70 bg-canvas-card/40 p-4">
-      <h3 className="mb-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-gold-300/90">
+      <h3 className="mb-3 text-[11px] font-semibold text-gold-300/90">
         {title}
       </h3>
       <div className="space-y-3">{children}</div>
@@ -388,7 +388,7 @@ function EncoderList({ encoders }: { encoders: EncoderInfo[] }) {
   const available = encoders.filter((e) => e.available);
   return (
     <div className="rounded-xl border border-line/50 bg-canvas-deep/40 px-3 py-2">
-      <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-faint">
+      <div className="text-[11.5px] font-semibold text-ink-faint">
         Encoders detectados
       </div>
       <ul className="mt-2 space-y-1">
@@ -412,12 +412,12 @@ export function MicLevelMeter({ level }: { level: number }) {
   const pct = Math.min(100, Math.max(0, level * 100));
   return (
     <div className="space-y-1">
-      <div className="text-[10px] uppercase tracking-[0.16em] text-ink-faint">
+      <div className="text-[11.5px] text-ink-faint">
         Nivel de micrófono
       </div>
       <div className="h-2 overflow-hidden rounded-full bg-canvas-deep">
         <div
-          className="h-full rounded-full bg-gradient-to-r from-gold-600 to-gold-300 transition-all duration-150"
+          className="h-full rounded-full bg-gold-500 transition-all duration-150"
           style={{ width: `${pct}%` }}
         />
       </div>

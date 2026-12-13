@@ -31,12 +31,12 @@ export function StatTile({
           <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-line-gold/30 bg-canvas-deep/70 text-gold-300 shadow-innerline">
             {icon}
           </span>
-          <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-ink-faint">
+          <span className="text-[11.5px] font-semibold text-ink-faint">
             {label}
           </span>
         </div>
       </div>
-      <div className="relative mt-3 font-display text-[1.65rem] font-semibold leading-none tracking-tight text-ink">
+      <div className="relative mt-3 text-[1.65rem] font-semibold leading-none tracking-tight text-ink">
         {value}
       </div>
       {hint && (

@@ -91,7 +91,7 @@ export function DiagnosticsPage() {
             >
               <div>
                 <div className="text-[13px] font-medium text-ink">{e.name}</div>
-                <div className="truncate font-mono text-[10.5px] text-ink-faint">
+                <div className="truncate font-mono text-[11.5px] text-ink-faint">
                   {e.url}
                 </div>
               </div>
@@ -101,7 +101,7 @@ export function DiagnosticsPage() {
                 )}
                 <span
                   className={cx(
-                    "rounded-md border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em]",
+                    "rounded-md border px-2 py-0.5 text-[11.5px] font-semibold  ",
                     e.ok
                       ? "border-emerald-800/40 bg-emerald-950/40 text-emerald-300"
                       : "border-red-900/40 bg-red-950/40 text-red-300",
@@ -196,7 +196,7 @@ function InfoTile({
 }) {
   return (
     <div className="glass p-4">
-      <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-ink-faint">
+      <div className="text-[11.5px] font-semibold text-ink-faint">
         {label}
       </div>
       <div

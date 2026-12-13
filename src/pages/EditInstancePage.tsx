@@ -122,7 +122,7 @@ export function EditInstancePage() {
                   }
                 />
                 <p className="text-[11px] leading-snug text-ink-muted">
-                  JARs con prefijo <code className="text-[10px]">26.2/</code> se
+                  JARs con prefijo <code className="text-[11.5px]">26.2/</code> se
                   reempaquetan al lanzar; no se reemplazan por el client oficial.
                 </p>
                 <button

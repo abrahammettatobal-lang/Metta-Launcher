@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { openPath, openUrl } from "@tauri-apps/plugin-opener";
 import { Link, useNavigate } from "react-router-dom";
@@ -12,6 +12,7 @@ import {
 } from "../services/bridge";
 import {
   subscribeLaunchProgress,
+  type LaunchPhase,
   type LaunchProgress,
 } from "../services/launchProgress";
 import {
@@ -22,48 +23,46 @@ import {
   cancelCurrentLaunch,
   launchInstance,
 } from "../services/launchInstance";
+import {
+  forgetServer,
+  parseServerAddress,
+  recentServers,
+} from "../services/minecraft/serverJoin";
 import { fetchMojangNews, type MojangNewsEntry } from "../services/mojangNews";
 import { listMods } from "../services/modsService";
 import {
+  IconCheck,
   IconClock,
-  IconCubes,
   IconFolder,
+  IconLink,
   IconPlay,
   IconPlus,
-  IconPuzzle,
-  IconRecord,
   IconSliders,
   IconX,
 } from "../ui/icons";
-import { Hero } from "../ui/Hero";
 import { formatBytes, loaderLabel, relativeTime } from "../utils/format";
 import { fullPath } from "../utils/full-path";
 import { tap } from "../utils/tap";
 
-const shortcuts = [
-  {
-    path: "/instances",
-    title: "Mis instancias",
-    art: "grass",
-    icon: IconCubes,
-    detail: "Versiones y modpacks",
-  },
-  {
-    path: "/mods",
-    title: "Gestor de mods",
-    art: "redstone",
-    icon: IconPuzzle,
-    detail: "Complementos instalados",
-  },
-  {
-    path: "/recording",
-    title: "Grabaciones",
-    art: "amethyst",
-    icon: IconRecord,
-    detail: "Captura y galería",
-  },
-];
 const selectionKey = "metta.selectedInstance";
+
+/** Pasos de la etiqueta de lanzamiento, en el orden en que ocurren. */
+const STEPS: Array<{ label: string; phases: LaunchPhase[] }> = [
+  { label: "Preparar instancia", phases: ["preparing"] },
+  { label: "Java", phases: ["java"] },
+  { label: "Librerías y nativos", phases: ["libraries", "natives"] },
+  { label: "Assets", phases: ["assets"] },
+  { label: "Loader", phases: ["loader"] },
+  { label: "Abrir Minecraft", phases: ["starting"] },
+  { label: "En juego", phases: ["running", "done"] },
+];
+const stepOf = (phase: LaunchPhase) =>
+  STEPS.findIndex((s) => s.phases.includes(phase));
+
+export function mineralClass(loader: string): string {
+  return "m-" + (["vanilla", "fabric", "forge", "neoforge", "custom"].includes(loader) ? loader : "custom");
+}
+
 export function Dashboard() {
   const nav = useNavigate();
   const [instances, setInstances] = useState<InstanceRow[]>([]);
@@ -72,18 +71,24 @@ export function Dashboard() {
   const [history, setHistory] = useState<LaunchHistoryRow[]>([]);
   const [news, setNews] = useState<MojangNewsEntry[] | null>(null);
   const [progress, setProgress] = useState<LaunchProgress | null>(null);
+  const [reached, setReached] = useState(-1);
   const [pending, setPending] = useState(false);
   const [mods, setMods] = useState<number | null>(null);
   const [download, setDownload] = useState("");
   const [loadError, setLoadError] = useState("");
+  const [server, setServer] = useState("");
+  const [recents, setRecents] = useState<string[]>([]);
+  const serverInput = useRef<HTMLInputElement>(null);
   const cur = instances.find((row) => row.id === selected);
+
   const reload = useCallback(async () => {
     if (!isTauri()) return;
     try {
-      const [rows, accounts, sessions] = await Promise.all([
+      const [rows, accounts, sessions, servers] = await Promise.all([
         instancesList(),
         accountsList(),
         launchHistoryList(4),
+        recentServers(),
       ]);
       setInstances(rows);
       setSelected((previous) => {
@@ -92,6 +97,7 @@ export function Dashboard() {
       });
       setAccount(accounts.find((a) => a.isActive));
       setHistory(sessions);
+      setRecents(servers);
       setLoadError("");
     } catch (e) {
       setLoadError(String(e));
@@ -104,9 +110,17 @@ export function Dashboard() {
   }, [reload]);
   useEffect(
     () =>
-      subscribeLaunchProgress((p) =>
-        setProgress(p.phase === "idle" ? null : p),
-      ),
+      subscribeLaunchProgress((p) => {
+        if (p.phase === "idle") {
+          setProgress(null);
+          setReached(-1);
+          return;
+        }
+        setProgress(p);
+        const i = stepOf(p.phase);
+        if (p.phase === "preparing" && i === 0) setReached(0);
+        else if (i >= 0) setReached((r) => Math.max(r, i));
+      }),
     [],
   );
   useEffect(() => {
@@ -146,10 +160,12 @@ export function Dashboard() {
   }, []);
 
   const playing = progress?.phase === "running";
+  const failed = progress?.phase === "error";
   const busy =
-    pending ||
-    !!(progress && !["error", "done", "idle"].includes(progress.phase));
-  const play = async () => {
+    pending || !!(progress && !["error", "done", "idle"].includes(progress.phase));
+  const serverValid = !server.trim() || !!parseServerAddress(server);
+
+  const play = async (joinServer?: string) => {
     if (!cur) {
       nav("/create");
       return;
@@ -160,185 +176,320 @@ export function Dashboard() {
     }
     setPending(true);
     try {
-      await tap("Iniciar Minecraft", () => launchInstance(cur.id));
+      await tap(joinServer ? "Entrar al servidor" : "Iniciar Minecraft", () =>
+        launchInstance(cur.id, { joinServer }),
+      );
     } finally {
       setPending(false);
+      void recentServers().then(setRecents);
     }
   };
+
+  const select = (id: string) => {
+    if (busy) return;
+    setSelected(id);
+    localStorage.setItem(selectionKey, id);
+  };
+
+  const date = new Intl.DateTimeFormat("es-MX", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  }).format(new Date());
+
   return (
-    <div className="dashboard">
-      <header className="home-heading">
-        <h1>Centro de juego</h1>
-        <span className="home-date">
-          {new Intl.DateTimeFormat("es-MX", {
-            weekday: "short",
-            day: "2-digit",
-            month: "short",
-          }).format(new Date())}
-        </span>
+    <div className="home">
+      <header className="home-head">
+        <h1>Inicio</h1>
+        <p>{date}</p>
       </header>
+
       {loadError && (
         <div className="feedback" role="alert">
           No se pudo leer tu biblioteca.{" "}
           <button onClick={() => void reload()}>Reintentar</button>
         </div>
       )}
-      <Hero>
-        <p>
-          {cur ? (
+
+      <div className="showcase">
+        {cur ? (
+          <section className="vitrine" aria-label="Instancia seleccionada">
+            <div className="vitrine-specimen">
+              <div className={"specimen " + mineralClass(cur.loaderType)} />
+            </div>
+            <div className="vitrine-body">
+              <div className="vitrine-title">
+                <div className="min-w-0">
+                  <h2>{cur.name}</h2>
+                  <p>
+                    {loaderLabel(cur.loaderType, cur.loaderVersion)} · Minecraft{" "}
+                    {cur.minecraftVersion}
+                  </p>
+                </div>
+                <div className="vitrine-tools">
+                  <button
+                    className="btn-ghost !h-9 !px-2.5"
+                    title="Abrir carpeta de la instancia"
+                    aria-label="Abrir carpeta de la instancia"
+                    onClick={() =>
+                      void tap("Abrir carpeta", async () =>
+                        openPath(await fullPath(cur.instancePath)),
+                      )
+                    }
+                  >
+                    <IconFolder width={16} height={16} />
+                  </button>
+                  <Link
+                    to={"/instances/" + cur.id + "/edit"}
+                    className="btn-ghost !h-9 !px-2.5"
+                    title="Editar instancia"
+                    aria-label="Editar instancia"
+                  >
+                    <IconSliders width={16} height={16} />
+                  </Link>
+                </div>
+              </div>
+
+              <dl className="facts">
+                <div>
+                  <dt>Versión</dt>
+                  <dd>{cur.minecraftVersion}</dd>
+                </div>
+                <div>
+                  <dt>Mods activos</dt>
+                  <dd>{cur.loaderType === "vanilla" ? "—" : (mods ?? "…")}</dd>
+                </div>
+                <div>
+                  <dt>Memoria</dt>
+                  <dd>{formatBytes(cur.maxRamMb * 1024 * 1024)}</dd>
+                </div>
+                <div>
+                  <dt>Última partida</dt>
+                  <dd>{cur.lastPlayedAt ? relativeTime(cur.lastPlayedAt) : "nunca"}</dd>
+                </div>
+              </dl>
+
+              <div className="play-row">
+                <button
+                  className="btn-gold play-btn"
+                  disabled={busy}
+                  onClick={() => void play()}
+                >
+                  <IconPlay width={15} height={15} />
+                  {playing ? "En juego" : busy ? "Preparando…" : !account ? "Elegir perfil" : "Jugar"}
+                </button>
+                <form
+                  className="join"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (server.trim() && serverValid) void play(server.trim());
+                  }}
+                >
+                  <input
+                    ref={serverInput}
+                    value={server}
+                    onChange={(e) => setServer(e.target.value)}
+                    placeholder="Entrar a un servidor: ip o dominio"
+                    aria-label="Dirección del servidor"
+                    aria-invalid={!serverValid}
+                    spellCheck={false}
+                    disabled={busy}
+                  />
+                  <button type="submit" disabled={busy || !server.trim() || !serverValid}>
+                    Jugar y entrar
+                  </button>
+                </form>
+              </div>
+
+              {recents.length > 0 && (
+                <div className="recent" aria-label="Servidores recientes">
+                  <span>Recientes</span>
+                  {recents.map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      title="Usar este servidor (clic derecho para olvidarlo)"
+                      onClick={() => {
+                        setServer(r);
+                        serverInput.current?.focus();
+                      }}
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        void forgetServer(r).then(() => recentServers().then(setRecents));
+                      }}
+                    >
+                      {r}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {!serverValid ? (
+                <p className="hint" role="alert">
+                  Escribe la dirección como <span className="font-mono">servidor.com</span> o{" "}
+                  <span className="font-mono">192.168.1.40:25565</span>.
+                </p>
+              ) : account?.kind === "offline" ? (
+                <p className="hint">
+                  Con tu cuenta offline puedes entrar a servidores sin verificación
+                  (online-mode desactivado) y a partidas LAN. Hypixel y otros
+                  servidores Premium piden cuenta Microsoft.
+                </p>
+              ) : null}
+            </div>
+          </section>
+        ) : (
+          <section className="vitrine">
+            <div className="vitrine-specimen">
+              <div className="specimen" />
+            </div>
+            <div className="vitrine-body">
+              <div className="vitrine-title">
+                <div>
+                  <h2>Tu colección está vacía</h2>
+                  <p>Crea una instancia para elegir versión y loader, o importa un modpack.</p>
+                </div>
+              </div>
+              <div className="play-row">
+                <Link to="/create" className="btn-gold play-btn">
+                  <IconPlus width={16} height={16} /> Crear instancia
+                </Link>
+                <Link to="/instances" className="btn h-11">
+                  Importar modpack
+                </Link>
+              </div>
+            </div>
+          </section>
+        )}
+
+        <aside
+          className={"launch-label" + (failed ? " error" : "")}
+          aria-live="polite"
+          aria-label="Estado del lanzamiento"
+        >
+          <header>
+            <h3>{failed ? "No se pudo iniciar" : playing ? "En juego" : busy ? "Preparando" : "Listo para jugar"}</h3>
+            {progress?.percent != null && busy && <span>{Math.round(progress.percent)} %</span>}
+          </header>
+          <ol className="steps">
+            {STEPS.map((s, i) => {
+              const state =
+                reached < 0
+                  ? ""
+                  : failed && i === reached
+                    ? "failed"
+                    : i < reached || (i === reached && (playing || progress?.phase === "done"))
+                      ? "done"
+                      : i === reached
+                        ? "active"
+                        : "";
+              return (
+                <li key={s.label} className={state}>
+                  <i />
+                  {s.label}
+                  {state === "active" && i === 3 && progress?.detail && (
+                    <small>{progress.detail.replace(/^assets\s*/i, "")}</small>
+                  )}
+                  {state === "done" && <small>listo</small>}
+                </li>
+              );
+            })}
+          </ol>
+          {(busy || failed) && (
             <>
-              <strong>{cur.name}</strong> <span> / </span>{" "}
-              {loaderLabel(cur.loaderType)} · {cur.minecraftVersion}
+              {progress?.percent != null && !playing && (
+                <div className="bar" aria-hidden>
+                  <span style={{ width: `${progress.percent}%` }} />
+                </div>
+              )}
+              <p className="detail">{failed ? progress?.detail : progress?.detail || download || progress?.label}</p>
+              <div className="actions">
+                {busy && (
+                  <button className="btn" onClick={() => void tap("Detener", cancelCurrentLaunch)}>
+                    <IconX width={14} height={14} />
+                    {playing ? "Cerrar juego" : "Cancelar"}
+                  </button>
+                )}
+                {failed && (
+                  <Link to="/logs" className="btn">
+                    Ver registros
+                  </Link>
+                )}
+              </div>
             </>
-          ) : (
-            "Crea una instancia para elegir tu versión y empezar a jugar."
           )}
-        </p>
-        <div className="launch-actions">
-          <button
-            className="btn-gold hero-action"
-            disabled={busy}
-            onClick={() => void play()}
-          >
-            {cur ? (
-              <IconPlay width={15} height={15} />
-            ) : (
-              <IconPlus width={16} height={16} />
-            )}
-            {playing
-              ? "En juego"
-              : busy
-                ? "Preparando…"
-                : !cur
-                  ? "Crear instancia"
-                  : !account
-                    ? "Elegir perfil"
-                    : "Jugar ahora"}
-          </button>
-          {cur && (
-            <>
-              <select
-                aria-label="Instancia activa"
-                className="instance-picker"
-                disabled={busy}
-                value={selected}
-                onChange={(e) => {
-                  setSelected(e.target.value);
-                  localStorage.setItem(selectionKey, e.target.value);
+          {!busy && !failed && (
+            <p className="detail">
+              {account
+                ? `Jugarás como ${account.username}${account.kind === "offline" ? " (offline)" : ""}.`
+                : "Elige un perfil antes de jugar."}
+            </p>
+          )}
+        </aside>
+      </div>
+
+      {instances.length > 0 && (
+        <section aria-label="Colección de instancias">
+          <div className="section-heading">
+            <h2>
+              Colección<small>{instances.length}</small>
+            </h2>
+            <Link to="/create">
+              <IconPlus width={14} height={14} /> Nueva instancia
+            </Link>
+          </div>
+          <div className="collection">
+            {instances.map((i) => (
+              <button
+                key={i.id}
+                className={"collection-row" + (i.id === selected ? " selected" : "")}
+                aria-pressed={i.id === selected}
+                disabled={busy && i.id !== selected}
+                onClick={() => select(i.id)}
+                onDoubleClick={() => {
+                  select(i.id);
+                  if (!busy) void play();
                 }}
               >
-                {instances.map((i) => (
-                  <option value={i.id} key={i.id}>
-                    {i.name}
-                  </option>
-                ))}
-              </select>
-              <Link
-                to={"/instances/" + cur.id + "/edit"}
-                className="cover-edit"
-                aria-label="Editar instancia activa"
-              >
-                <IconSliders width={17} height={17} />
-              </Link>
-            </>
-          )}
-        </div>
-      </Hero>
-      {(busy || progress?.phase === "error") && (
-        <div className="launch-feedback" role="status">
-          <div>
-            <b>{progress?.label ?? "Preparando"}</b>
-            <span>{progress?.detail || download}</span>
-          </div>
-          {busy && (
-            <button
-              className="btn"
-              onClick={() => void tap("Detener", cancelCurrentLaunch)}
-            >
-              <IconX width={14} height={14} />
-              {playing ? "Detener juego" : "Cancelar"}
-            </button>
-          )}
-          {progress?.percent != null && !playing && (
-            <progress max={100} value={progress.percent} />
-          )}
-        </div>
-      )}
-      {cur && (
-        <div className="instance-strip">
-          <span>
-            RAM <b>{formatBytes(cur.maxRamMb * 1024 * 1024)}</b>
-          </span>
-          <span>
-            Mods activos <b>{mods ?? "—"}</b>
-          </span>
-          <span>
-            Perfil <b>{account?.username ?? "Sin elegir"}</b>
-          </span>
-          <div>
-            {["", "mods", "config"].map((sub, i) => (
-              <button
-                key={sub}
-                onClick={() =>
-                  void tap("Abrir carpeta", async () =>
-                    openPath(
-                      await fullPath(cur.instancePath + (sub ? "/" + sub : "")),
-                    ),
-                  )
-                }
-              >
-                <IconFolder width={13} height={13} />
-                {["Carpeta", "Mods", "Config"][i]}
+                <span className={"specimen sm " + mineralClass(i.loaderType)} aria-hidden />
+                <b>{i.name}</b>
+                <span className="meta">{loaderLabel(i.loaderType, i.loaderVersion)}</span>
+                <span className="mono">{i.minecraftVersion}</span>
+                <span className="mono played">
+                  {i.lastPlayedAt ? relativeTime(i.lastPlayedAt) : "sin jugar"}
+                </span>
+                <span className="check">
+                  {i.id === selected && <IconCheck width={16} height={16} />}
+                </span>
               </button>
             ))}
           </div>
-        </div>
+        </section>
       )}
-      <section>
-        <div className="section-heading">
-          <h2>Mi biblioteca</h2>
-          <Link to="/create">
-            <IconPlus width={14} height={14} /> Nueva instancia
-          </Link>
-        </div>
-        <div className="library-links">
-          {shortcuts.map(({ path, title, art, icon: Icon, detail }) => (
-            <Link to={path} key={path} className={"library-card art-" + art}>
-              <img src={"./art/" + art + ".webp"} alt="" />
-              <div className="library-caption">
-                <Icon width={17} height={17} />
-                <div>
-                  <h3>{title}</h3>
-                  <p>{detail}</p>
-                </div>
-              </div>
-              <span className="card-arrow" aria-hidden>
-                ↗
-              </span>
-            </Link>
-          ))}
-        </div>
-      </section>
+
       <div className="home-bottom">
         <section>
           <div className="section-heading">
             <h2>Actividad reciente</h2>
-            <Link to="/history">
-              Ver historial <span aria-hidden>→</span>
-            </Link>
+            <Link to="/history">Ver historial</Link>
           </div>
-          <div className="activity-list">
+          <div className="list">
             {history.length ? (
               history.map((h) => (
                 <div key={h.id}>
-                  <IconClock />
+                  <i
+                    className={
+                      "status-dot " +
+                      (!h.finishedAt ? "run" : h.success ? "ok" : "bad")
+                    }
+                  />
                   <span>
                     <b>{h.instanceName ?? "Instancia"}</b>
                     <small>
                       {h.finishedAt
                         ? h.success
-                          ? "Completada"
-                          : "Finalizó con un error"
+                          ? "Sesión completada"
+                          : "Terminó con un error"
                         : "En curso"}
                     </small>
                   </span>
@@ -347,10 +498,10 @@ export function Dashboard() {
               ))
             ) : (
               <div>
-                <IconClock />
+                <IconClock width={18} height={18} />
                 <span>
                   <b>Aún no hay partidas</b>
-                  <small>Aquí verás tus últimas sesiones de Minecraft.</small>
+                  <small>Aquí verás tus últimas sesiones.</small>
                 </span>
               </div>
             )}
@@ -360,11 +511,11 @@ export function Dashboard() {
           <div className="section-heading">
             <h2>Noticias de Minecraft</h2>
           </div>
-          <div className="news-list">
+          <div className="list">
             {news === null ? (
               <p>Cargando noticias…</p>
             ) : news.length ? (
-              news.slice(0, 2).map((item) => (
+              news.slice(0, 3).map((item) => (
                 <button
                   key={item.id}
                   disabled={!item.link}
@@ -378,13 +529,11 @@ export function Dashboard() {
                 >
                   {item.image && <img alt="" src={item.image} />}
                   <b>{item.title}</b>
-                  <span aria-hidden>↗</span>
+                  <IconLink width={14} height={14} className="ml-auto" />
                 </button>
               ))
             ) : (
-              <p>
-                Las noticias de Mojang no están disponibles en este momento.
-              </p>
+              <p>Las noticias de Mojang no están disponibles ahora.</p>
             )}
           </div>
         </section>

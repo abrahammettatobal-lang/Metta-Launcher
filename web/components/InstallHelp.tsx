@@ -21,11 +21,10 @@ export function InstallHelp() {
   const [tab, setTab] = useState<Tab>("windows");
 
   return (
-    <section id="install" className="relative py-24 sm:py-28">
+    <section id="install" className="section">
       <div className="container-page">
-        <div className="mx-auto max-w-2xl text-center">
-          <div className="eyebrow">Instalación</div>
-          <h2 className="h2 mt-3 text-balance">
+        <div className="max-w-2xl">
+          <h2 className="h2 text-balance">
             Si tu sistema dice que no es seguro, no lo es por accidente.
           </h2>
           <p className="lead mt-4 text-pretty">
@@ -36,7 +35,7 @@ export function InstallHelp() {
           </p>
         </div>
 
-        <div className="mx-auto mt-10 flex max-w-md items-center justify-center gap-1 rounded-2xl border border-line bg-canvas-raised/55 p-1 backdrop-blur-md">
+        <div className="mt-10 flex max-w-md items-center justify-center gap-1 rounded-sm border border-line bg-canvas-raised p-1">
           {TABS.map((t) => {
             const Icon = t.icon;
             const isActive = tab === t.id;
@@ -46,10 +45,10 @@ export function InstallHelp() {
                 type="button"
                 onClick={() => setTab(t.id)}
                 aria-pressed={isActive}
-                className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2 text-[12.5px] font-semibold tracking-tight transition-colors
+                className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2 text-[12.5px] font-semibold  transition-colors
                   ${
                     isActive
-                      ? "bg-gold-gradient text-canvas shadow-gold"
+                      ? "bg-gold-500 text-[#1a0f08]"
                       : "text-ink-muted hover:text-ink"
                   }`}
               >
@@ -81,7 +80,7 @@ export function InstallHelp() {
 
 function WindowsHelp() {
   return (
-    <div className="glass mx-auto max-w-3xl p-7 sm:p-9">
+    <div className="glass max-w-3xl p-7 sm:p-9">
       <h3 className="h3">Si Windows dice que no es seguro</h3>
       <p className="muted mt-3 text-pretty">
         Como Metta Launcher aún no está firmado con un certificado comercial de
@@ -103,7 +102,7 @@ function WindowsHelp() {
           "Si descargaste el MSI, ábrelo como administrador si Windows lo solicita.",
         ].map((step, i) => (
           <li key={i} className="flex gap-3">
-            <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-gold-500/40 bg-gold-haze/40 text-[11px] font-bold text-gold-200">
+            <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm border border-line-strong text-[11px] font-bold text-gold-200">
               {i + 1}
             </span>
             <span>{step}</span>
@@ -111,7 +110,7 @@ function WindowsHelp() {
         ))}
       </ol>
 
-      <div className="mt-7 rounded-2xl border border-line bg-canvas-raised/50 p-4 text-[12.5px] text-ink-muted">
+      <div className="mt-7 rounded-sm border border-line bg-canvas-raised p-4 text-[12.5px] text-ink-muted">
         <span className="text-ink">Por qué pasa:</span> SmartScreen evalúa la
         reputación combinada del archivo y del firmante. Las apps nuevas o sin
         certificado EV pagado salen marcadas hasta acumular descargas. Una vez
@@ -123,7 +122,7 @@ function WindowsHelp() {
 
 function MacHelp() {
   return (
-    <div className="glass mx-auto max-w-3xl p-7 sm:p-9">
+    <div className="glass max-w-3xl p-7 sm:p-9">
       <h3 className="h3">Si macOS bloquea la app</h3>
       <p className="muted mt-3 text-pretty">
         macOS Gatekeeper puede bloquear apps descargadas fuera de la App Store
@@ -134,8 +133,8 @@ function MacHelp() {
       </p>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        <div className="rounded-2xl border border-gold-500/30 bg-gold-haze/30 p-5">
-          <div className="eyebrow">Método recomendado</div>
+        <div className="rounded-sm border border-line bg-canvas-raised p-5">
+          <div className="text-[13px] font-semibold text-ink">Método recomendado</div>
           <ol className="mt-3 space-y-2.5 text-[13px] text-ink-soft">
             <li>1. Abre <span className="text-ink">Configuración del Sistema</span>.</li>
             <li>2. Ve a <span className="text-ink">Privacidad y seguridad</span>.</li>
@@ -145,8 +144,8 @@ function MacHelp() {
           </ol>
         </div>
 
-        <div className="rounded-2xl border border-line bg-canvas-raised/50 p-5">
-          <div className="eyebrow">Método alternativo</div>
+        <div className="rounded-sm border border-line bg-canvas-raised p-5">
+          <div className="text-[13px] font-semibold text-ink">Método alternativo</div>
           <ol className="mt-3 space-y-2.5 text-[13px] text-ink-soft">
             <li>1. Haz <span className="text-ink">clic derecho</span> sobre Metta Launcher.</li>
             <li>2. Selecciona <span className="text-ink">“Abrir”</span>.</li>
@@ -155,7 +154,7 @@ function MacHelp() {
         </div>
       </div>
 
-      <div className="mt-6 rounded-2xl border border-line bg-canvas-raised/50 p-4 text-[12.5px] text-ink-muted">
+      <div className="mt-6 rounded-sm border border-line bg-canvas-raised p-4 text-[12.5px] text-ink-muted">
         <span className="text-ink">No desactives Gatekeeper</span>: nunca uses
         comandos como <span className="font-mono">spctl --master-disable</span>{" "}
         ni desactives la protección del sistema. Los dos métodos de arriba
@@ -168,7 +167,7 @@ function MacHelp() {
 
 function LinuxHelp() {
   return (
-    <div className="glass mx-auto max-w-3xl p-7 sm:p-9">
+    <div className="glass max-w-3xl p-7 sm:p-9">
       <h3 className="h3">Instalación en Linux</h3>
       <p className="muted mt-3 text-pretty">
         Elige el formato que mejor encaje con tu distribución. Todos los
@@ -194,11 +193,11 @@ function LinuxHelp() {
         />
       </div>
 
-      <div className="mt-6 rounded-2xl border border-line bg-canvas-raised/50 p-4 text-[12.5px] text-ink-muted">
+      <div className="mt-6 rounded-sm border border-line bg-canvas-raised p-4 text-[12.5px] text-ink-muted">
         <span className="text-ink">¿El AppImage no abre?</span> En distros
         modernas puede faltar la librería de compatibilidad de FUSE 2. Instálala
         con:
-        <pre className="mt-2 overflow-x-auto rounded-lg bg-canvas-deep/80 p-3 font-mono text-[12px] text-ink">
+        <pre className="mt-2 overflow-x-auto rounded-lg bg-canvas-deep p-3 font-mono text-[12px] text-ink">
 sudo apt install libfuse2
         </pre>
       </div>
@@ -216,14 +215,14 @@ function CommandBlock({
   command: string;
 }) {
   return (
-    <div className="rounded-2xl border border-line bg-canvas-raised/55 p-5">
+    <div className="rounded-sm border border-line bg-canvas-raised p-5">
       <div className="flex items-center justify-between">
-        <div className="text-[13px] font-semibold tracking-tight text-ink">
+        <div className="text-[13px] font-semibold text-ink">
           {title}
         </div>
         <span className="chip">{format}</span>
       </div>
-      <pre className="mt-3 overflow-x-auto rounded-xl bg-canvas-deep/80 p-4 font-mono text-[12.5px] leading-relaxed text-ink">
+      <pre className="mt-3 overflow-x-auto rounded-xl bg-canvas-deep p-4 font-mono text-[12.5px] leading-relaxed text-ink">
 {command}
       </pre>
     </div>

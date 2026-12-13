@@ -263,7 +263,7 @@ export function LogsPage() {
               <span className="text-[11px] text-ink-muted">{launchState.detail}</span>
             )}
             {launchState.percent !== null && (
-              <span className="text-[10.5px] text-ink-faint">{launchState.percent}%</span>
+              <span className="text-[11.5px] text-ink-faint">{launchState.percent}%</span>
             )}
           </motion.div>
         )}
@@ -348,7 +348,7 @@ export function LogsPage() {
             <option value="download">download</option>
           </FieldSelect>
           <div className="flex-1">
-            <label className="mb-1 block text-[11px] font-medium uppercase tracking-[0.1em] text-ink-faint">
+            <label className="mb-1 block text-[11px] font-medium text-ink-faint">
               Buscar
             </label>
             <input
@@ -472,7 +472,7 @@ function LevelBadge({ level }: { level: string }) {
   return (
     <span
       className={cx(
-        "inline-flex w-fit items-center justify-center rounded-md border px-1.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.16em]",
+        "inline-flex w-fit items-center justify-center rounded-md border px-1.5 py-0.5 text-[11.5px] font-semibold  ",
         styles,
       )}
     >

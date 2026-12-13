@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1440px;height:900px;overflow:hidden;background:#0d1b3d;color:#f4f6fb;font:14px/1.45 "Hanken Grotesk",system-ui,sans-serif;display:grid;grid-template-columns:220px 1fr}
+aside{background:#0a1530;padding:22px 14px;border-right:1px solid #1d2c55}
+aside b{display:block;font-size:18px;font-weight:800;padding:0 10px 24px}
+aside a{display:flex;align-items:center;gap:10px;padding:9px 10px;color:#a9b5d6;font-weight:600}
+aside a i{width:10px;height:10px;border-radius:50%;border:2px solid currentColor}
+aside a.on{color:#fff;background:#14244d}
+main{padding:30px 40px;display:flex;flex-direction:column;gap:28px}
+h1{font-size:40px;font-weight:800}
+.sub{color:#a9b5d6}
+.line{position:relative;height:150px;background:#0a1530;border:1px solid #1d2c55;padding:0 50px}
+.line:before{content:"";position:absolute;left:50px;right:50px;top:62px;height:10px;background:linear-gradient(90deg,#e8412c 0 62%,#33456f 62%)}
+.st{position:absolute;top:50px;width:34px;height:34px;border-radius:50%;background:#fff;border:7px solid #e8412c}
+.st.off{border-color:#33456f}
+.st span{position:absolute;top:44px;left:50%;transform:translateX(-50%);white-space:nowrap;font-weight:600;font-size:13px}
+.actions{display:flex;gap:12px}
+.play{background:#e8412c;color:#fff;font-weight:800;font-size:16px;border:0;padding:14px 34px;border-radius:999px}
+.srv{background:#0a1530;border:1px solid #33456f;border-radius:999px;padding:13px 22px;width:420px;color:#a9b5d6}
+.lines{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.ln{background:#0a1530;border:1px solid #1d2c55;padding:16px 18px;display:flex;gap:14px;align-items:center}
+.ln i{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#0d1b3d}
+.ln b{display:block}.ln span{color:#a9b5d6;font-size:13px}
+</style></head><body>
+<aside><b>Metta</b><a class="on"><i></i>Inicio</a><a><i></i>Instancias</a><a><i></i>Mods</a><a><i></i>Servidores</a><a><i></i>Cuentas</a><a><i></i>Grabaciones</a><a><i></i>Ajustes</a></aside>
+<main>
+<div><h1>Línea Supervivencia</h1><p class="sub">Fabric 0.20.1 · Minecraft 1.21.8 · 38 mods</p></div>
+<div class="line">
+<div class="st" style="left:40px"><span>Java 21</span></div>
+<div class="st" style="left:250px"><span>Librerías</span></div>
+<div class="st" style="left:460px"><span>Fabric</span></div>
+<div class="st" style="left:670px"><span>Assets 3120/4270</span></div>
+<div class="st off" style="left:880px"><span>Skin</span></div>
+<div class="st off" style="left:1090px"><span>En el mundo</span></div>
+</div>
+<div class="actions"><button class="play">Jugar</button><div class="srv">play.miservidor.net — Jugar y entrar</div></div>
+<div class="lines">
+<div class="ln"><i style="background:#e8412c">F</i><div><b>Supervivencia</b><span>Fabric · 1.21.8</span></div></div>
+<div class="ln"><i style="background:#3d7bf0">V</i><div><b>Vanilla pura</b><span>Vanilla · 1.21.11</span></div></div>
+<div class="ln"><i style="background:#f2b233">Fo</i><div><b>Create Above</b><span>Forge · 1.20.1</span></div></div>
+<div class="ln"><i style="background:#2fb36b">N</i><div><b>All the Mods</b><span>NeoForge · 1.21.1</span></div></div>
+<div class="ln"><i style="background:#fff">B</i><div><b>Bedrock</b><span>Windows</span></div></div>
+<div class="ln"><i style="background:#e8412c">F</i><div><b>Skyblock</b><span>Fabric · 1.20.4</span></div></div>
+</div>
+</main></body></html>

@@ -66,7 +66,11 @@ fn wait_for_ffmpeg(listener: &TcpListener, stop: &Arc<AtomicBool>) -> Option<std
   let deadline = std::time::Instant::now() + Duration::from_secs(20);
   while !stop.load(Ordering::SeqCst) {
     match listener.accept() {
-      Ok((stream, _)) => return Some(stream),
+      Ok((stream, _)) => {
+        let _ = stream.set_nodelay(true);
+        let _ = stream.set_nonblocking(false);
+        return Some(stream);
+      }
       Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
         if std::time::Instant::now() >= deadline {
           return None;
@@ -162,9 +166,31 @@ fn write_f32le_as_s16le(stream: &mut std::net::TcpStream, bytes: &[u8]) -> Resul
     let int_sample = (clipped * i16::MAX as f32) as i16;
     pcm.extend_from_slice(&int_sample.to_le_bytes());
   }
-  stream
-    .write_all(&pcm)
-    .map_err(|e| format!("Enviar audio a FFmpeg: {e}"))
+  write_all_blocking(stream, &pcm)
+}
+
+fn write_all_blocking(stream: &mut std::net::TcpStream, mut buf: &[u8]) -> Result<(), String> {
+  use std::io::ErrorKind;
+  let _ = stream.set_nonblocking(false);
+  while !buf.is_empty() {
+    match stream.write(buf) {
+      Ok(0) => return Err("FFmpeg cerró el socket de audio.".into()),
+      Ok(n) => buf = &buf[n..],
+      Err(e) if e.kind() == ErrorKind::Interrupted => continue,
+      Err(e) if e.kind() == ErrorKind::WouldBlock || e.kind() == ErrorKind::TimedOut => {
+        thread::sleep(Duration::from_millis(2));
+      }
+      Err(e) => {
+        // Windows WSAEWOULDBLOCK sometimes surfaces as "os error 10035".
+        if e.raw_os_error() == Some(10035) {
+          thread::sleep(Duration::from_millis(2));
+          continue;
+        }
+        return Err(format!("Enviar audio a FFmpeg: {e}"));
+      }
+    }
+  }
+  Ok(())
 }
 
 pub fn tcp_input_url(port: u16) -> String {

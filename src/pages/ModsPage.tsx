@@ -180,7 +180,7 @@ export function ModsPage() {
                           {m.metadata?.name ??
                             m.fileName.replace(/\.jar$/i, "")}
                         </div>
-                        <div className="truncate font-mono text-[10.5px] text-ink-faint">
+                        <div className="truncate font-mono text-[11.5px] text-ink-faint">
                           {m.fileName}
                           {m.duplicateOf && (
                             <span className="ml-2 text-amber-300">
@@ -255,10 +255,10 @@ function Stat({
           : "border-line bg-canvas-deep/40"
       }`}
     >
-      <div className="text-[9.5px] font-semibold uppercase tracking-[0.18em] text-ink-faint">
+      <div className="text-[11.5px] font-semibold text-ink-faint">
         {label}
       </div>
-      <div className="font-display text-[14px] font-semibold tracking-tight text-ink">
+      <div className="text-[14px] font-semibold tracking-tight text-ink">
         {value}
       </div>
     </div>

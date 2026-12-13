@@ -15,7 +15,7 @@ import {
 
 export const sections = [
   {
-    label: "Launcher",
+    label: "Jugar",
     items: [
       { to: "/", label: "Inicio", icon: IconHome },
       { to: "/instances", label: "Instancias", icon: IconCubes },
@@ -35,7 +35,7 @@ export const sections = [
     ],
   },
   {
-    label: "Preferencias",
+    label: "Cuenta y ajustes",
     items: [
       { to: "/accounts", label: "Perfiles", icon: IconUser },
       { to: "/settings", label: "Ajustes", icon: IconSliders },

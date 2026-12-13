@@ -210,13 +210,13 @@ function Installed({
         <div className="relative grid gap-8 p-7 sm:grid-cols-[1.05fr_1fr] sm:p-9">
           <div className="flex flex-col justify-between gap-6">
             <div>
-              <div className="flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.32em] text-emerald-300/85">
+              <div className="flex items-center gap-2 text-[11.5px] font-semibold text-emerald-300/85">
                 <IconBedrock width={12} height={12} /> Bedrock Edition
                 <span className="pill-gold">
                   <IconCheck width={11} height={11} /> Instalado
                 </span>
               </div>
-              <h2 className="mt-3 font-display text-[28px] font-bold leading-[1.05] tracking-tight text-ink">
+              <h2 className="mt-3 text-[28px] font-bold leading-[1.05] tracking-tight text-ink">
                 Minecraft for Windows
               </h2>
               <p className="mt-2 max-w-md text-[12.5px] leading-relaxed text-ink-muted">
@@ -373,12 +373,12 @@ function Stat({
 }) {
   return (
     <div className="rounded-xl border border-line bg-canvas-deep/55 px-3 py-2.5">
-      <div className="text-[9.5px] font-semibold uppercase tracking-[0.18em] text-ink-faint">
+      <div className="text-[11.5px] font-semibold text-ink-faint">
         {label}
       </div>
       <div
         className={
-          (mono ? "font-mono " : "font-display ") +
+          (mono ? "font-mono " : " ") +
           (small ? "text-[11px] " : "text-[13.5px] ") +
           "mt-0.5 truncate font-semibold tracking-tight text-ink"
         }
@@ -409,7 +409,7 @@ function DetailRow({
   };
   return (
     <div className="group flex items-start gap-2">
-      <span className="w-16 shrink-0 pt-1 text-[9.5px] font-semibold uppercase tracking-[0.16em] text-ink-faint">
+      <span className="w-16 shrink-0 pt-1 text-[11.5px] font-semibold text-ink-faint">
         {label}
       </span>
       <span
@@ -458,14 +458,14 @@ function FolderRow({
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
-          <span className="font-display text-[13px] font-semibold tracking-tight text-ink">
+          <span className="text-[13px] font-semibold tracking-tight text-ink">
             {label}
           </span>
-          <span className="pill !py-0.5 !text-[10px]">
+          <span className="pill !py-0.5 !text-[11.5px]">
             <IconBolt width={10} height={10} /> {description}
           </span>
         </div>
-        <div className="mt-0.5 truncate font-mono text-[10.5px] text-ink-faint">
+        <div className="mt-0.5 truncate font-mono text-[11.5px] text-ink-faint">
           {path}
         </div>
       </div>

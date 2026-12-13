@@ -8,19 +8,12 @@ interface AvatarProps {
   className?: string;
 }
 
-function gradientFor(name: string): string {
-  const palette = [
-    ["#3a2c10", "#0a0908"],
-    ["#243a10", "#0a0908"],
-    ["#1f1a3a", "#0a0908"],
-    ["#3a1029", "#0a0908"],
-    ["#103a31", "#0a0908"],
-    ["#3a1a10", "#0a0908"],
-  ];
+/** Los minerales codifican loaders; las personas llevan un tono neutro. */
+function mineralFor(name: string): string {
+  const palette = ["#3a3b3e", "#45403b", "#3b4044"];
   let h = 0;
   for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
-  const [a, b] = palette[h % palette.length];
-  return `linear-gradient(135deg, ${a}, ${b})`;
+  return palette[h % palette.length];
 }
 
 export function Avatar({ name, src, size = 40, className }: AvatarProps) {
@@ -40,7 +33,7 @@ export function Avatar({ name, src, size = 40, className }: AvatarProps) {
         height={size}
         onError={() => setErr(true)}
         className={cx(
-          "shrink-0 rounded-xl border border-line object-cover",
+          "shrink-0 rounded-sm border border-line object-cover",
           className,
         )}
         style={{ width: size, height: size }}
@@ -50,14 +43,13 @@ export function Avatar({ name, src, size = 40, className }: AvatarProps) {
   return (
     <div
       className={cx(
-        "flex shrink-0 items-center justify-center rounded-xl border border-line font-display text-xs font-semibold uppercase tracking-wider text-ink",
+        "flex shrink-0 items-center justify-center rounded-sm text-xs font-semibold text-white",
         className,
       )}
       style={{
         width: size,
         height: size,
-        backgroundImage: gradientFor(name),
-        boxShadow: "inset 0 0 0 1px rgba(244,234,220,0.04)",
+        background: mineralFor(name),
       }}
     >
       {initials || "?"}

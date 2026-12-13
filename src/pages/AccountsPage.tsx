@@ -17,7 +17,14 @@ import {
   resolveMinecraftSkin,
 } from "../services/bridge";
 import type { AccountRow, InstanceRow, ResolvedSkin } from "../services/bridge";
-import { applySkinAsResourcePack } from "../services/minecraft/skinManager";
+import {
+  applySkinAsResourcePack,
+  clearOfflineSkin,
+  loadOfflineSkin,
+  saveOfflineSkin,
+  type SavedOfflineSkin,
+  type SkinModel,
+} from "../services/minecraft/skinManager";
 import { Topbar } from "../ui/Topbar";
 import { Card } from "../ui/Card";
 import { Field, FieldSelect } from "../ui/Field";
@@ -63,8 +70,66 @@ export function AccountsPage() {
   const [resolving, setResolving] = useState(false);
   const [resolveError, setResolveError] = useState<string | null>(null);
 
+  const [uploaded, setUploaded] = useState<{
+    name: string;
+    bytes: Uint8Array;
+    model: SkinModel;
+  } | null>(null);
+  const [savedSkin, setSavedSkin] = useState<SavedOfflineSkin | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
   const activeAccount = useMemo(() => rows.find((r) => r.isActive), [rows]);
   const trimmedName = skinName.trim();
+
+  /** Skin elegida: PNG subido o skin del jugador Premium buscado. */
+  const source = useMemo(() => {
+    if (uploaded) return uploaded;
+    if (!resolved) return null;
+    return {
+      name: resolved.name,
+      bytes: new Uint8Array(resolved.skinBytes),
+      model: resolved.model,
+    };
+  }, [uploaded, resolved]);
+
+  useEffect(() => {
+    if (!activeAccount || activeAccount.kind !== "offline") {
+      setSavedSkin(null);
+      return;
+    }
+    let cancelled = false;
+    void loadOfflineSkin(activeAccount.id).then((s) => {
+      if (!cancelled) setSavedSkin(s);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeAccount]);
+
+  const uploadedBlobUrl = useMemo(() => {
+    if (!uploaded) return null;
+    return URL.createObjectURL(new Blob([uploaded.bytes as BlobPart], { type: "image/png" }));
+  }, [uploaded]);
+
+  useEffect(() => {
+    return () => {
+      if (uploadedBlobUrl) URL.revokeObjectURL(uploadedBlobUrl);
+    };
+  }, [uploadedBlobUrl]);
+
+  const onSkinFile = (file: File | undefined) => {
+    if (!file) return;
+    tap("Cargar skin", async () => {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const bmp = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+      const ok = bmp.width === 64 && (bmp.height === 64 || bmp.height === 32);
+      const size = `${bmp.width}×${bmp.height}`;
+      bmp.close();
+      if (!ok) throw new Error(`La skin debe medir 64×64 (o 64×32); esta mide ${size}.`);
+      setSkinName("");
+      setUploaded({ name: file.name.replace(/\.png$/i, ""), bytes, model: "classic" });
+    });
+  };
 
   const pushAuthLog = useCallback((level: AuthLog["level"], message: string) => {
     setAuthLogs((prev) =>
@@ -242,7 +307,7 @@ export function AccountsPage() {
             />
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-display text-xl font-bold tracking-tight text-ink">
+                <h2 className="text-xl font-bold tracking-tight text-ink">
                   {activeAccount.username}
                 </h2>
                 <span className="pill-gold">activa</span>
@@ -323,12 +388,12 @@ export function AccountsPage() {
             <motion.div
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
-              className="mt-5 overflow-hidden rounded-2xl border border-gold-500/30 bg-gold-haze/40 p-5"
+              className="mt-5 overflow-hidden rounded-sm border border-line-strong bg-canvas-deep p-5"
             >
-              <div className="text-[10.5px] font-semibold uppercase tracking-[0.22em] text-gold-300">
+              <div className="text-[12.5px] font-medium text-ink-muted">
                 Código de dispositivo
               </div>
-              <div className="mt-2 font-mono text-3xl font-bold tracking-[0.42em] text-ink">
+              <div className="mt-2 font-mono text-3xl font-bold text-ink">
                 {dc.userCode}
               </div>
               <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-[12px] text-ink-muted">
@@ -353,7 +418,7 @@ export function AccountsPage() {
 
           {authLogs.length > 0 && (
             <div className="mt-4 rounded-xl border border-line bg-canvas-deep/50 p-3">
-              <div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-ink-faint">
+              <div className="mb-2 text-[11.5px] font-semibold text-ink-faint">
                 Registro de autenticación
               </div>
               <ul className="space-y-1">
@@ -361,7 +426,7 @@ export function AccountsPage() {
                   <li
                     key={l.at + l.message}
                     className={cx(
-                      "font-mono text-[10.5px]",
+                      "font-mono text-[11.5px]",
                       l.level === "error"
                         ? "text-red-300"
                         : l.level === "warn"
@@ -433,14 +498,14 @@ export function AccountsPage() {
                 />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-display text-[14px] font-semibold tracking-tight text-ink">
+                    <span className="text-[14px] font-semibold tracking-tight text-ink">
                       {a.username}
                     </span>
                     <span
                       className={cx(
-                        "rounded-md border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.16em]",
+                        "pill",
                         a.kind === "microsoft"
-                          ? "border-gold-500/40 bg-gold-haze text-gold-200"
+                          ? "!border-mineral-lapis/60 !text-[#9db8ea]"
                           : "border-line bg-canvas-raised text-ink-muted",
                       )}
                     >
@@ -448,7 +513,7 @@ export function AccountsPage() {
                     </span>
                     {a.isActive && <span className="pill-gold">activa</span>}
                   </div>
-                  <div className="mt-0.5 truncate font-mono text-[10.5px] text-ink-faint">
+                  <div className="mt-0.5 truncate font-mono text-[11.5px] text-ink-faint">
                     {a.uuid} · {relativeTime(a.createdAt)}
                   </div>
                 </div>
@@ -487,15 +552,48 @@ export function AccountsPage() {
         )}
       </Card>
 
-      <Card eyebrow="Personalización" title="Selector de skin">
+      <Card title="Skin">
         <p className="text-[12.5px] leading-relaxed text-ink-muted">
-          Busca un jugador Premium y aplica su skin a tu cuenta Microsoft o a
-          un resource pack local para cuentas offline.
+          Busca un jugador Premium o sube tu PNG. Con cuenta Microsoft se
+          cambia tu skin oficial; con cuenta offline se guarda en el launcher y
+          se instala sola al jugar.
         </p>
 
         <div className="mt-5 grid gap-5 lg:grid-cols-[260px,1fr]">
-          <div className="flex flex-col items-center gap-3 rounded-2xl border border-line bg-canvas-raised/60 p-5">
-            {resolved ? (
+          <div className="flex flex-col items-center gap-3 rounded-sm bg-canvas-deep p-5">
+            {uploaded && uploadedBlobUrl ? (
+              <>
+                <div className="flex h-64 w-full items-center justify-center">
+                  <img
+                    src={uploadedBlobUrl}
+                    alt={`Skin ${uploaded.name}`}
+                    className="h-56 w-56 [image-rendering:pixelated]"
+                  />
+                </div>
+                <div className="text-center">
+                  <div className="text-[15px] font-semibold tracking-tight text-ink">
+                    {uploaded.name}
+                  </div>
+                  <div className="mt-2 inline-flex overflow-hidden rounded-lg border border-line text-[11px] font-semibold">
+                    {(["classic", "slim"] as const).map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setUploaded({ ...uploaded, model: m })}
+                        className={cx(
+                          "px-3 py-1",
+                          uploaded.model === m
+                            ? "bg-canvas-lift text-ink"
+                            : "text-ink-muted hover:text-ink",
+                        )}
+                      >
+                        {m === "slim" ? "Brazos finos" : "Brazos anchos"}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </>
+            ) : resolved ? (
               <>
                 <div className="flex h-64 w-full items-center justify-center">
                   {!remoteFailed && remoteIdx < remoteRenderUrls.length ? (
@@ -503,7 +601,7 @@ export function AccountsPage() {
                       key={remoteRenderUrls[remoteIdx]}
                       src={remoteRenderUrls[remoteIdx]}
                       alt={`Skin de ${resolved.name}`}
-                      className="h-64 w-auto drop-shadow-[0_18px_30px_rgba(0,0,0,0.55)] [image-rendering:pixelated]"
+                      className="h-64 w-auto [image-rendering:pixelated]"
                       onError={() => {
                         if (remoteIdx + 1 < remoteRenderUrls.length) {
                           setRemoteIdx(remoteIdx + 1);
@@ -516,15 +614,15 @@ export function AccountsPage() {
                     <img
                       src={skinBlobUrl}
                       alt={`Skin de ${resolved.name}`}
-                      className="h-56 w-56 [image-rendering:pixelated] drop-shadow-[0_18px_30px_rgba(0,0,0,0.55)]"
+                      className="h-56 w-56 [image-rendering:pixelated]"
                     />
                   ) : null}
                 </div>
                 <div className="text-center">
-                  <div className="font-display text-[15px] font-semibold tracking-tight text-ink">
+                  <div className="text-[15px] font-semibold tracking-tight text-ink">
                     {resolved.name}
                   </div>
-                  <div className="mt-1 inline-flex items-center gap-1.5 rounded-md border border-gold-500/30 bg-gold-haze/40 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-gold-200">
+                  <div className="pill mt-2">
                     Modelo {resolved.model === "slim" ? "Slim" : "Classic"}
                   </div>
                 </div>
@@ -545,11 +643,34 @@ export function AccountsPage() {
               label="Nombre de jugador"
               placeholder="Nombre en Mojang"
               value={skinName}
-              onChange={(e) => setSkinName(e.target.value)}
+              onChange={(e) => {
+                setUploaded(null);
+                setSkinName(e.target.value);
+              }}
             />
+            <div className="-mt-2 flex items-center gap-2 text-[11.5px] text-ink-faint">
+              <span>o</span>
+              <button
+                type="button"
+                className="btn-ghost !px-2 !py-1 text-[11.5px]"
+                onClick={() => fileRef.current?.click()}
+              >
+                Subir mi propia skin (PNG)
+              </button>
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/png"
+                className="hidden"
+                onChange={(e) => {
+                  onSkinFile(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+            </div>
 
-            <div className="rounded-2xl border border-gold-500/25 bg-gold-haze/30 p-4">
-              <div className="text-[10.5px] font-semibold uppercase tracking-[0.22em] text-gold-300">
+            <div className="border-t border-line pt-4">
+              <div className="text-[13.5px] font-semibold text-ink">
                 Cuenta Microsoft
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
@@ -607,11 +728,78 @@ export function AccountsPage() {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-line bg-canvas-raised/60 p-4">
-              <div className="text-[10.5px] font-semibold uppercase tracking-[0.22em] text-ink-soft">
-                Resource pack local (offline)
+            <div className="border-t border-line pt-4">
+              <div className="text-[13.5px] font-semibold text-ink">
+                Cuenta offline
               </div>
-              <div className="mt-3 grid gap-2 sm:grid-cols-[1fr,auto]">
+              {activeAccount?.kind === "offline" ? (
+                <>
+                  <p className="mt-2 text-[12px] leading-relaxed text-ink-muted">
+                    La skin se guarda en <span className="text-ink">{activeAccount.username}</span>{" "}
+                    y se instala sola en cada instancia al pulsar Jugar. La ves tú
+                    (en solitario y en servidores); los demás jugadores solo la ven
+                    si el servidor usa un plugin de skins.
+                  </p>
+                  {savedSkin && (
+                    <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-line bg-canvas-deep/50 px-3 py-2 text-[11.5px]">
+                      <span className="text-ink-muted">
+                        Skin actual:{" "}
+                        <span className="text-ink">{savedSkin.sourceName}</span> ·{" "}
+                        {savedSkin.model === "slim" ? "brazos finos" : "brazos anchos"}
+                      </span>
+                      <button
+                        type="button"
+                        className="btn-ghost !px-2 !py-1 text-[11px]"
+                        disabled={skinBusy}
+                        onClick={() =>
+                          tap("Quitar skin offline", async () => {
+                            await clearOfflineSkin(activeAccount.id);
+                            setSavedSkin(null);
+                            toastOk("Skin quitada", "Vuelve la skin por defecto");
+                          })
+                        }
+                      >
+                        <IconX width={12} height={12} /> Quitar
+                      </button>
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    className="btn-gold mt-3"
+                    disabled={skinBusy || !source}
+                    onClick={() =>
+                      tap("Guardar skin offline", async () => {
+                        if (!source) return;
+                        setSkinBusy(true);
+                        try {
+                          await saveOfflineSkin(
+                            activeAccount.id,
+                            source.bytes,
+                            source.model,
+                            source.name,
+                          );
+                          setSavedSkin(await loadOfflineSkin(activeAccount.id));
+                          toastOk("Skin guardada", "Se aplicará al jugar");
+                        } finally {
+                          setSkinBusy(false);
+                        }
+                      })
+                    }
+                  >
+                    <IconCheck width={14} height={14} /> Usar en {activeAccount.username}
+                  </button>
+                </>
+              ) : (
+                <p className="mt-2 text-[12px] leading-relaxed text-ink-muted">
+                  Activa una cuenta offline para guardarle una skin que se aplique
+                  sola al jugar.
+                </p>
+              )}
+
+              <div className="mt-4 border-t border-line pt-3 text-[11px] text-ink-faint">
+                Instalar solo en una instancia
+              </div>
+              <div className="mt-2 grid gap-2 sm:grid-cols-[1fr,auto]">
                 <FieldSelect
                   value={skinInstance}
                   onChange={(e) => setSkinInstance(e.target.value)}
@@ -629,18 +817,17 @@ export function AccountsPage() {
                 <button
                   type="button"
                   className="btn"
-                  disabled={skinBusy || !resolved || !skinInstance}
+                  disabled={skinBusy || !source || !skinInstance}
                   onClick={() =>
                     tap("Aplicar skin (pack)", async () => {
                       const ins = instances.find((i) => i.id === skinInstance);
-                      if (!ins || !resolved) return;
+                      if (!ins || !source) return;
                       setSkinBusy(true);
                       try {
-                        const bytes = new Uint8Array(resolved.skinBytes);
                         await applySkinAsResourcePack(
                           ins.instancePath,
-                          bytes,
-                          resolved.model,
+                          source.bytes,
+                          source.model,
                         );
                         toastOk("Skin instalada en instancia", ins.name);
                       } finally {
@@ -649,7 +836,7 @@ export function AccountsPage() {
                     })
                   }
                 >
-                  Aplicar al pack
+                  Instalar
                 </button>
               </div>
             </div>

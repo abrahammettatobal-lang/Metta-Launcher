@@ -1,5 +1,7 @@
 import { Navbar } from "@/components/Navbar";
 import { Hero } from "@/components/Hero";
+import { Loaders } from "@/components/Loaders";
+import { FriendsSection } from "@/components/FriendsSection";
 import { FeatureGrid } from "@/components/FeatureGrid";
 import { DownloadSection } from "@/components/DownloadSection";
 import { InstallHelp } from "@/components/InstallHelp";
@@ -14,13 +16,15 @@ export default function Page() {
     <main>
       <Navbar />
       <Hero />
+      <Loaders />
+      <FriendsSection />
       <FeatureGrid />
-      <ChangelogSection />
       <DownloadSection />
       <InstallHelp />
       <SecuritySection />
+      <ChangelogSection />
       <FAQ />
-      <SponsorBadge className="pt-4 pb-2" />
+      <SponsorBadge className="border-t border-line py-10" />
       <Footer />
     </main>
   );

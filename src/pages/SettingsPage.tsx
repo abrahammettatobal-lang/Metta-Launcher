@@ -222,7 +222,7 @@ export function SettingsPage() {
                     <span className="truncate font-mono text-ink-soft">
                       {d.path}
                     </span>
-                    <span className="shrink-0 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-gold-300">
+                    <span className="shrink-0 text-[11.5px] font-semibold text-gold-300">
                       {d.version ?? "?"}
                     </span>
                   </button>
@@ -388,7 +388,7 @@ export function SettingsPage() {
             </div>
             {(updatePhase === "downloading" || updatePhase === "restarting") && (
               <div className="mt-3">
-                <div className="mb-1 flex justify-between text-[10.5px] text-ink-faint">
+                <div className="mb-1 flex justify-between text-[11.5px] text-ink-faint">
                   <span>
                     {updatePhase === "restarting"
                       ? "Reiniciando…"
@@ -398,7 +398,7 @@ export function SettingsPage() {
                 </div>
                 <div className="h-1.5 overflow-hidden rounded-full bg-canvas-deep">
                   <div
-                    className="h-full rounded-full bg-gold-gradient transition-all duration-300"
+                    className="h-full rounded-full bg-gold-500 transition-all duration-300"
                     style={{ width: `${updateProgress}%` }}
                   />
                 </div>
@@ -494,10 +494,10 @@ function ToggleRow({
 function Info({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl border border-line bg-canvas-deep/40 px-3 py-2">
-      <div className="text-[9.5px] font-semibold uppercase tracking-[0.18em] text-ink-faint">
+      <div className="text-[11.5px] font-semibold text-ink-faint">
         {label}
       </div>
-      <div className="font-display text-[13px] font-semibold tracking-tight text-ink">
+      <div className="text-[13px] font-semibold tracking-tight text-ink">
         {value}
       </div>
     </div>
@@ -507,7 +507,7 @@ function Info({ label, value }: { label: string; value: string }) {
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-start gap-2">
-      <span className="w-20 shrink-0 text-[9.5px] font-semibold uppercase tracking-[0.16em] text-ink-faint">
+      <span className="w-20 shrink-0 text-[11.5px] font-semibold text-ink-faint">
         {label}
       </span>
       <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-ink-soft">

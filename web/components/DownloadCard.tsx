@@ -14,26 +14,23 @@ export function DownloadCard({ asset, emphasize = false }: Props) {
 
   return (
     <motion.a
-      whileHover={{ y: -2 }}
-      whileTap={{ scale: 0.99 }}
-      transition={{ duration: 0.18 }}
       href={asset.url}
       download={asset.filename}
       target="_blank"
       rel="noopener noreferrer"
       aria-label={`Descargar ${asset.name}`}
-      className={`group flex flex-col gap-3 rounded-2xl border p-5 transition-all
+      className={`group flex flex-col gap-3 rounded-sm border p-5 transition-all
         ${
           emphasize
-            ? "border-gold-500/50 bg-gold-haze/35 shadow-glow"
-            : "border-line bg-canvas-raised/55"
+            ? "border-gold-500/50 bg-canvas-raised"
+            : "border-line bg-canvas-raised"
         }
-        hover:border-gold-500/45 hover:bg-canvas-raised/70`}
+        hover:border-gold-500/45 hover:bg-canvas-lift`}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <span className="font-display text-[15px] font-semibold tracking-tight text-ink">
+            <span className="text-[15px] font-semibold text-ink">
               {asset.name}
             </span>
             {emphasize && <span className="pill-gold">Recomendado</span>}
@@ -47,8 +44,8 @@ export function DownloadCard({ asset, emphasize = false }: Props) {
           className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl
             ${
               emphasize
-                ? "bg-gold-gradient text-canvas shadow-gold"
-                : "bg-canvas-raised text-ink-soft group-hover:text-gold-200"
+                ? "bg-gold-500 text-[#1a0f08]"
+                : "bg-canvas-raised text-ink-soft group-hover:text-ink"
             }`}
         >
           <IconDownload width={16} height={16} />

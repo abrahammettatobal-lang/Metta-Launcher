@@ -17,9 +17,17 @@ import { installNeoForgeSide } from "./minecraft/neoforgeInstaller";
 import { buildLaunchCommand, filterLaunchArgsForJava, type LaunchReplacements } from "./minecraft/launchCommandService";
 import {
   libraryArtifactRef,
+  libraryDedupKey,
   mergeInheritedVersionJson,
   type McVersionJson,
 } from "./minecraft/libraryService";
+import { applySavedOfflineSkin } from "./minecraft/skinManager";
+import {
+  formatServerAddress,
+  joinServerArgs,
+  parseServerAddress,
+  rememberServer,
+} from "./minecraft/serverJoin";
 import { detectMcOs } from "./minecraft/os";
 import { installVanillaSide, ensureLibrariesDownloaded } from "./minecraft/vanillaInstaller";
 import { uuidWithHyphens } from "./minecraft/uuidFmt";
@@ -101,7 +109,15 @@ export async function cancelCurrentLaunch(): Promise<void> {
   }
 }
 
-export async function launchInstance(instanceId: string): Promise<void> {
+export interface LaunchOptions {
+  /** Servidor al que entrar nada más abrir el juego (host[:puerto]). */
+  joinServer?: string;
+}
+
+export async function launchInstance(
+  instanceId: string,
+  options: LaunchOptions = {},
+): Promise<void> {
   // Politely cancel anything already in flight (install pipeline OR a running
   // game process). We do not want concurrent launches.
   if (_currentLaunch) {
@@ -122,7 +138,7 @@ export async function launchInstance(instanceId: string): Promise<void> {
     }
   }
 
-  const task = runLaunchPipeline(instanceId);
+  const task = runLaunchPipeline(instanceId, options);
   _currentLaunch = task;
   // Clear the slot when the launch finishes — only if we're still the
   // active task (a later launch may have replaced us in the meantime).
@@ -142,7 +158,10 @@ async function log(level: string, msg: string, instanceId: string) {
   await logAppend("launcher", level, msg, instanceId);
 }
 
-async function runLaunchPipeline(instanceId: string): Promise<void> {
+async function runLaunchPipeline(
+  instanceId: string,
+  options: LaunchOptions,
+): Promise<void> {
   resetLaunchProgress();
   resetAbortFlag();
 
@@ -181,6 +200,20 @@ async function runLaunchPipeline(instanceId: string): Promise<void> {
   await mkdirAllCmd(`${inst.instancePath}/saves`);
   await mkdirAllCmd(`${inst.instancePath}/resourcepacks`);
   await mkdirAllCmd(`${inst.instancePath}/shaderpacks`);
+  if (active.kind === "offline") {
+    try {
+      const skin = await applySavedOfflineSkin(active.id, inst.instancePath);
+      if (skin) {
+        await log(
+          "info",
+          `Skin offline aplicada (${skin.sourceName}, ${skin.model === "slim" ? "slim" : "classic"}).`,
+          instanceId,
+        );
+      }
+    } catch (e) {
+      await log("warn", `No se pudo aplicar la skin offline: ${String(e)}`, instanceId);
+    }
+  }
   if (inst.loaderType !== "vanilla") {
     const fixed = await repairModpackModExtensions(inst.instancePath);
     if (fixed > 0) {
@@ -363,7 +396,11 @@ async function runLaunchPipeline(instanceId: string): Promise<void> {
   progressLibraries("Construyendo classpath…");
   const cpSep = os === "windows" ? ";" : ":";
   const seen = new Set<string>();
-  const cpParts: string[] = [];
+  // group:artifact[:classifier] → índice en cpParts. Perfiles ya cacheados (p. ej. Fabric
+  // 1.21.8 con asm 9.6 de vanilla + asm 9.10.1 del loader) pueden traer la misma librería
+  // en dos versiones: gana la última (la del loader) y la otra sale del classpath.
+  const keyIndex = new Map<string, number>();
+  const cpParts: (string | null)[] = [];
   for (const lib of merged.libraries) {
     const a = libraryArtifactRef(lib, os);
     if (!a) continue;
@@ -374,6 +411,12 @@ async function runLaunchPipeline(instanceId: string): Promise<void> {
     const p = abs(root, libRel);
     if (seen.has(p)) continue;
     seen.add(p);
+    const key = libraryDedupKey(lib);
+    if (key) {
+      const prev = keyIndex.get(key);
+      if (prev !== undefined) cpParts[prev] = null;
+      keyIndex.set(key, cpParts.length);
+    }
     cpParts.push(p);
   }
   if (inst.loaderType === "custom") {
@@ -393,7 +436,7 @@ async function runLaunchPipeline(instanceId: string): Promise<void> {
   }
   const versionJarAbs = clientJar.absPath;
   cpParts.push(versionJarAbs);
-  const classpath = cpParts.join(cpSep);
+  const classpath = cpParts.filter((p): p is string => p !== null).join(cpSep);
   profiler.end("Classpath");
 
   const session = await getLaunchSession(active.id);
@@ -433,6 +476,22 @@ async function runLaunchPipeline(instanceId: string): Promise<void> {
   if (res && res.includes("x")) {
     const [w, h] = res.split("x");
     extraGame.push("--width", w.trim(), "--height", h.trim());
+  }
+  if (options.joinServer?.trim()) {
+    const address = parseServerAddress(options.joinServer);
+    if (!address) {
+      throw new Error(`Dirección de servidor no válida: ${options.joinServer}`);
+    }
+    extraGame.push(...joinServerArgs(inst.minecraftVersion, address));
+    await rememberServer(address);
+    await log(
+      "info",
+      `Entrando directamente a ${formatServerAddress(address)}` +
+        (active.kind === "offline"
+          ? " (cuenta offline: el servidor debe estar en online-mode=false)."
+          : "."),
+      instanceId,
+    );
   }
 
   const argv = filterLaunchArgsForJava(

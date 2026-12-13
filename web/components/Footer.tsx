@@ -22,7 +22,7 @@ export function Footer() {
         <div className="mt-10 grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <div className="flex items-center gap-2.5">
-              <span className="relative inline-flex h-9 w-9 items-center justify-center overflow-hidden rounded-lg ring-1 ring-gold-500/30">
+              <span className="relative inline-flex h-9 w-9 items-center justify-center overflow-hidden rounded-lg ring-1 ring-line">
                 <Image
                   src="/metta-logo.png"
                   alt=""
@@ -31,7 +31,7 @@ export function Footer() {
                   className="h-7 w-7 object-contain"
                 />
               </span>
-              <span className="font-display text-[15px] font-semibold tracking-tight">
+              <span className="text-[15px] font-semibold">
                 Metta <span className="gold-text">Launcher</span>
               </span>
             </div>
@@ -84,7 +84,7 @@ export function Footer() {
               href={`${REPO_URL}/blob/main/LICENSE`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-ink-muted transition-colors hover:text-gold-200"
+              className="inline-flex items-center gap-1 text-ink-muted transition-colors hover:text-ink"
               aria-label="Ver la licencia MIT en GitHub"
             >
               Licencia MIT
@@ -115,7 +115,7 @@ function FooterCol({
 }) {
   return (
     <div>
-      <div className="eyebrow">{title}</div>
+      <div className="text-[13px] font-semibold text-ink">{title}</div>
       <ul className="mt-4 space-y-2.5">{children}</ul>
     </div>
   );
@@ -135,7 +135,7 @@ function FooterLink({
         href={href}
         target={isExternal ? "_blank" : undefined}
         rel={isExternal ? "noopener noreferrer" : undefined}
-        className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-soft transition-colors hover:text-gold-200"
+        className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-soft transition-colors hover:text-ink"
       >
         {children}
       </a>

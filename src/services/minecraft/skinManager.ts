@@ -2,6 +2,8 @@ import {
   mkdirAllCmd,
   pathExists,
   readTextFile,
+  settingGet,
+  settingSet,
   writeBinaryFile,
   writeTextFile,
 } from "../bridge";
@@ -9,58 +11,203 @@ import {
 export type SkinModel = "classic" | "slim";
 
 /**
- * Installs a skin PNG as a resource pack inside an instance.
+ * Skins para cuentas offline mediante un resource pack local (`MettaSkin`).
  *
- * The PNG must be a canonical 64x64 Minecraft skin (the format Mojang's
- * own session API serves). Legacy 64x32 textures will render mangled UVs;
- * always prefer `resolve_minecraft_skin` from the backend over Minotar.
- *
- * Only the player textures matching the given model are written, so the
- * vanilla auto-select between Steve (classic, 4px arms) and Alex (slim,
- * 3px arms) does not produce wrong-arm rendering.
+ * Sin cuenta Microsoft el juego no descarga ninguna skin: usa una de las 9 skins
+ * por defecto (steve, alex, ari…) y la elige a partir del UUID offline, **tanto
+ * la textura como el modelo de brazos** (slim 3px / wide 4px). Por eso el pack
+ * sustituye las 18 texturas por defecto: las de `wide/` con la skin en brazos de
+ * 4px y las de `slim/` con la skin en brazos de 3px. Así se ve tu skin sea cual
+ * sea la que el juego haya elegido para tu nombre.
+ */
+
+const CLASSIC_DEFAULTS = ["steve", "alex", "ari", "efe", "kai", "makena", "noor", "sunny", "zuri"];
+const PACK_DIR = "MettaSkin";
+const PACK_ID = `file/${PACK_DIR}`;
+/** Formato de resource pack más alto que declaramos (cubre versiones futuras). */
+const MAX_PACK_FORMAT = 999;
+
+// ─── Imagen ────────────────────────────────────────────────────────────────────
+
+async function decodePng(bytes: Uint8Array): Promise<ImageData> {
+  const blob = new Blob([bytes as BlobPart], { type: "image/png" });
+  const bmp = await createImageBitmap(blob);
+  const canvas = document.createElement("canvas");
+  canvas.width = bmp.width;
+  canvas.height = bmp.height;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) throw new Error("No se pudo procesar la skin (canvas no disponible).");
+  ctx.drawImage(bmp, 0, 0);
+  bmp.close();
+  return ctx.getImageData(0, 0, canvas.width, canvas.height);
+}
+
+async function encodePng(img: ImageData): Promise<Uint8Array> {
+  const canvas = document.createElement("canvas");
+  canvas.width = img.width;
+  canvas.height = img.height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("No se pudo procesar la skin (canvas no disponible).");
+  ctx.putImageData(img, 0, 0);
+  const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/png"));
+  if (!blob) throw new Error("No se pudo codificar la skin como PNG.");
+  return new Uint8Array(await blob.arrayBuffer());
+}
+
+function copyRect(
+  src: ImageData,
+  dst: ImageData,
+  sx: number,
+  sy: number,
+  dx: number,
+  dy: number,
+  w: number,
+  h: number,
+  opts: { mirror?: boolean; dstW?: number } = {},
+): void {
+  const outW = opts.dstW ?? w;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < outW; x++) {
+      // Reescalado horizontal nearest-neighbour (4px ↔ 3px de brazo).
+      let srcX = Math.floor((x * w) / outW);
+      if (opts.mirror) srcX = w - 1 - srcX;
+      const si = ((sy + y) * src.width + (sx + srcX)) * 4;
+      const di = ((dy + y) * dst.width + (dx + x)) * 4;
+      dst.data[di] = src.data[si];
+      dst.data[di + 1] = src.data[si + 1];
+      dst.data[di + 2] = src.data[si + 2];
+      dst.data[di + 3] = src.data[si + 3];
+    }
+  }
+}
+
+function clearRect(img: ImageData, x0: number, y0: number, w: number, h: number): void {
+  for (let y = y0; y < y0 + h; y++) {
+    for (let x = x0; x < x0 + w; x++) {
+      const i = (y * img.width + x) * 4;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = img.data[i + 3] = 0;
+    }
+  }
+}
+
+/** Skins antiguas 64×32 → 64×64, espejando brazo y pierna como hace el propio juego. */
+function upgradeLegacySkin(src: ImageData): ImageData {
+  const dst = new ImageData(64, 64);
+  copyRect(src, dst, 0, 0, 0, 0, 64, 32);
+  const mirrorLimb = (us: number, vs: number, ud: number, vd: number) => {
+    const m = { mirror: true };
+    copyRect(src, dst, us + 4, vs, ud + 4, vd, 4, 4, m); // arriba
+    copyRect(src, dst, us + 8, vs, ud + 8, vd, 4, 4, m); // abajo
+    copyRect(src, dst, us, vs + 4, ud + 8, vd + 4, 4, 12, m); // exterior → interior
+    copyRect(src, dst, us + 4, vs + 4, ud + 4, vd + 4, 4, 12, m); // frente
+    copyRect(src, dst, us + 8, vs + 4, ud, vd + 4, 4, 12, m); // interior → exterior
+    copyRect(src, dst, us + 12, vs + 4, ud + 12, vd + 4, 4, 12, m); // espalda
+  };
+  mirrorLimb(0, 16, 16, 48); // pierna derecha → izquierda
+  mirrorLimb(40, 16, 32, 48); // brazo derecho → izquierdo
+  return dst;
+}
+
+/** Orígenes UV de brazos y mangas (capa base y capa exterior, ambos lados). */
+const ARM_ORIGINS: Array<[number, number]> = [
+  [40, 16],
+  [40, 32],
+  [32, 48],
+  [48, 48],
+];
+
+/** Convierte los brazos de una skin entre modelo classic (4px) y slim (3px). */
+function convertArms(src: ImageData, from: SkinModel, to: SkinModel): ImageData {
+  if (from === to) return new ImageData(new Uint8ClampedArray(src.data), src.width, src.height);
+  const dst = new ImageData(new Uint8ClampedArray(src.data), src.width, src.height);
+  const ws = from === "slim" ? 3 : 4;
+  const wd = to === "slim" ? 3 : 4;
+  const d = 4;
+  const h = 12;
+  for (const [u, v] of ARM_ORIGINS) {
+    clearRect(dst, u, v, 16, 16);
+    // arriba / abajo (ancho w × fondo d)
+    copyRect(src, dst, u + d, v, u + d, v, ws, d, { dstW: wd });
+    copyRect(src, dst, u + d + ws, v, u + d + wd, v, ws, d, { dstW: wd });
+    // lateral derecho, frente, lateral izquierdo, espalda
+    copyRect(src, dst, u, v + d, u, v + d, d, h);
+    copyRect(src, dst, u + d, v + d, u + d, v + d, ws, h, { dstW: wd });
+    copyRect(src, dst, u + d + ws, v + d, u + d + wd, v + d, d, h);
+    copyRect(src, dst, u + d + ws + d, v + d, u + d + wd + d, v + d, ws, h, { dstW: wd });
+  }
+  return dst;
+}
+
+/** Devuelve la skin en 64×64 con brazos classic y slim, lista para el pack. */
+export async function prepareSkinVariants(
+  skinData: Uint8Array,
+  model: SkinModel,
+): Promise<{ classic: Uint8Array; slim: Uint8Array }> {
+  let img = await decodePng(skinData);
+  if (img.width !== 64 || (img.height !== 64 && img.height !== 32)) {
+    throw new Error(
+      `La skin debe medir 64×64 (o 64×32 antigua); esta mide ${img.width}×${img.height}.`,
+    );
+  }
+  let srcModel = model;
+  if (img.height === 32) {
+    img = upgradeLegacySkin(img);
+    srcModel = "classic";
+  }
+  const [classic, slim] = await Promise.all([
+    encodePng(convertArms(img, srcModel, "classic")),
+    encodePng(convertArms(img, srcModel, "slim")),
+  ]);
+  return { classic, slim };
+}
+
+// ─── Resource pack ─────────────────────────────────────────────────────────────
+
+/**
+ * Instala la skin como resource pack en una instancia y lo deja activado en
+ * `options.txt`. Funciona en todas las versiones: ≤1.19.2 (`entity/steve|alex`),
+ * 1.19.3+ (`entity/player/wide|slim/*`) y 1.21.9+ (pack.mcmeta con min/max_format).
  */
 export async function applySkinAsResourcePack(
   instancePath: string,
   skinData: Uint8Array,
   model: SkinModel,
 ): Promise<void> {
-  const packRoot = `${instancePath}/resourcepacks/MettaSkin`;
+  const { classic, slim } = await prepareSkinVariants(skinData, model);
+  const packRoot = `${instancePath}/resourcepacks/${PACK_DIR}`;
+  const entityDir = `${packRoot}/assets/minecraft/textures/entity`;
 
-  // Legacy entity textures (used by Minecraft <= 1.20.1).
-  const legacyEntityDir = `${packRoot}/assets/minecraft/textures/entity`;
-  await mkdirAllCmd(legacyEntityDir);
-  await writeBinaryFile(`${legacyEntityDir}/steve.png`, skinData);
-  await writeBinaryFile(`${legacyEntityDir}/alex.png`, skinData);
+  // ≤ 1.19.2: solo existían steve (wide) y alex (slim).
+  await mkdirAllCmd(entityDir);
+  await writeBinaryFile(`${entityDir}/steve.png`, classic);
+  await writeBinaryFile(`${entityDir}/alex.png`, slim);
 
-  // Modern player textures (>= 1.20.2). Each default character is tied to a
-  // specific body model, so writing to the wrong folder breaks rendering.
-  // We only populate the folder matching the supplied skin model.
-  const classicNames = ["steve", "efe", "kai", "noor", "sunny"];
-  const slimNames = ["alex", "ari", "makena", "zuri"];
-
-  const targetDir =
-    model === "slim"
-      ? `${packRoot}/assets/minecraft/textures/entity/player/slim`
-      : `${packRoot}/assets/minecraft/textures/entity/player/wide`;
-  await mkdirAllCmd(targetDir);
-
-  const names = model === "slim" ? slimNames : classicNames;
-  for (const name of names) {
-    await writeBinaryFile(`${targetDir}/${name}.png`, skinData);
+  // ≥ 1.19.3: 9 skins por defecto, cada una en versión wide y slim.
+  const wideDir = `${entityDir}/player/wide`;
+  const slimDir = `${entityDir}/player/slim`;
+  await mkdirAllCmd(wideDir);
+  await mkdirAllCmd(slimDir);
+  for (const name of CLASSIC_DEFAULTS) {
+    await writeBinaryFile(`${wideDir}/${name}.png`, classic);
+    await writeBinaryFile(`${slimDir}/${name}.png`, slim);
   }
 
+  // Desde 1.21.9 (formato 65+) el juego exige min_format/max_format; si el pack
+  // también soporta versiones antiguas, pack_format + supported_formats deben
+  // seguir presentes y coincidir con ese rango.
   const mcmeta = {
     pack: {
-      pack_format: 34,
-      supported_formats: [1, 99],
-      description: `Skin Personalizada (${model === "slim" ? "Slim" : "Classic"}) — Metta Launcher`,
+      pack_format: 1,
+      supported_formats: [1, MAX_PACK_FORMAT],
+      min_format: 1,
+      max_format: MAX_PACK_FORMAT,
+      description: `Skin personalizada (${model === "slim" ? "Slim" : "Classic"}) — Metta Launcher`,
     },
   };
   await writeTextFile(`${packRoot}/pack.mcmeta`, JSON.stringify(mcmeta, null, 2));
 
-  const packId = "file/MettaSkin";
-  await upsertOptionLine(instancePath, "resourcePacks", packId);
-  await upsertOptionLine(instancePath, "incompatibleResourcePacks", packId);
+  await upsertOptionLine(instancePath, "resourcePacks", PACK_ID);
+  await upsertOptionLine(instancePath, "incompatibleResourcePacks", PACK_ID);
 }
 
 async function upsertOptionLine(
@@ -96,4 +243,69 @@ async function upsertOptionLine(
     lines.push(`${key}:${JSON.stringify(base)}`);
   }
   await writeTextFile(optionsPath, lines.join("\n"));
+}
+
+// ─── Skin guardada por cuenta offline ──────────────────────────────────────────
+
+export interface SavedOfflineSkin {
+  /** Nombre del jugador del que se copió la skin (solo informativo). */
+  sourceName: string;
+  model: SkinModel;
+  /** PNG original en base64. */
+  pngBase64: string;
+}
+
+const skinKey = (accountId: string) => `offlineSkin:${accountId}`;
+
+function toBase64(bytes: Uint8Array): string {
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(s);
+}
+
+function fromBase64(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+export async function saveOfflineSkin(
+  accountId: string,
+  skinData: Uint8Array,
+  model: SkinModel,
+  sourceName: string,
+): Promise<void> {
+  // Valida (dimensiones / PNG) antes de guardar.
+  await prepareSkinVariants(skinData, model);
+  const row: SavedOfflineSkin = { sourceName, model, pngBase64: toBase64(skinData) };
+  await settingSet(skinKey(accountId), JSON.stringify(row));
+}
+
+export async function loadOfflineSkin(accountId: string): Promise<SavedOfflineSkin | null> {
+  const raw = await settingGet(skinKey(accountId));
+  if (!raw) return null;
+  try {
+    const row = JSON.parse(raw) as SavedOfflineSkin;
+    return row?.pngBase64 ? row : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function clearOfflineSkin(accountId: string): Promise<void> {
+  await settingSet(skinKey(accountId), "");
+}
+
+/** Llamado al lanzar: si la cuenta offline tiene skin guardada, la instala en la instancia. */
+export async function applySavedOfflineSkin(
+  accountId: string,
+  instancePath: string,
+): Promise<SavedOfflineSkin | null> {
+  const saved = await loadOfflineSkin(accountId);
+  if (!saved) return null;
+  await applySkinAsResourcePack(instancePath, fromBase64(saved.pngBase64), saved.model);
+  return saved;
 }

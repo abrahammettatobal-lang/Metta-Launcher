@@ -43,11 +43,9 @@ export function Sidebar() {
   return (
     <aside className="rail">
       <NavLink to="/" className="wordmark" aria-label="Metta Launcher, inicio">
-        <MettaMark size={46} />
-        <span>
-          <b>METTA</b>
-          <small>LAUNCHER</small>
-        </span>
+        <MettaMark size={30} />
+        <b>Metta</b>
+        <small>v{version}</small>
       </NavLink>
       <nav
         aria-label="Navegación principal"
@@ -80,7 +78,7 @@ export function Sidebar() {
           title={account?.username ?? "Abrir perfiles"}
         >
           {account ? (
-            <Avatar name={account.username} size={34} />
+            <Avatar name={account.username} size={32} />
           ) : (
             <i>
               <IconUser width={17} height={17} />
@@ -96,12 +94,7 @@ export function Sidebar() {
                 : "Elegir cuenta"}
             </small>
           </span>
-          <em aria-hidden>›</em>
         </NavLink>
-        <div className="rail-build">
-          <span>METTA LAUNCHER</span>
-          <span>v{version}</span>
-        </div>
       </div>
     </aside>
   );

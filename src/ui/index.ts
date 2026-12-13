@@ -3,7 +3,6 @@ export * from "./cx";
 export * from "./Sidebar";
 export * from "./Topbar";
 export * from "./StatTile";
-export * from "./Hero";
 export * from "./Card";
 export * from "./Field";
 export * from "./Toggle";

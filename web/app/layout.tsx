@@ -1,4 +1,6 @@
 import type { Metadata, Viewport } from "next";
+import { GeistSans } from "geist/font/sans";
+import { GeistMono } from "geist/font/mono";
 import { DEFAULT_SITE_URL } from "@/data/site";
 import "./globals.css";
 
@@ -11,7 +13,7 @@ export const metadata: Metadata = {
     template: "%s · Metta Launcher",
   },
   description:
-    "Descarga Metta Launcher para Windows, Linux y macOS. Soporte para Vanilla, Fabric, Forge, NeoForge y Bedrock en Windows.",
+    "Launcher de Minecraft gratis, ligero y en español para Windows, macOS y Linux. Vanilla, Fabric, Forge, NeoForge y Bedrock, skins offline y entrar directo a servidores.",
   applicationName: "Metta Launcher",
   keywords: [
     "Minecraft launcher",
@@ -62,7 +64,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#080807",
+  themeColor: "#131415",
   colorScheme: "dark",
 };
 
@@ -72,16 +74,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="es" className="scroll-smooth">
-      <body className="relative">
-        <link
-          rel="preconnect"
-          href="https://rsms.me/"
-          crossOrigin="anonymous"
-        />
-        <link rel="stylesheet" href="https://rsms.me/inter/inter.css" />
-        <div className="relative z-10">{children}</div>
-      </body>
+    <html
+      lang="es"
+      className={`scroll-smooth ${GeistSans.variable} ${GeistMono.variable}`}
+    >
+      <body>{children}</body>
     </html>
   );
 }

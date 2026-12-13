@@ -24,7 +24,7 @@ class RootErrorBoundary extends Component<{ children: ReactNode }, { error: stri
     if (this.state.error) {
       return (
         <div className="flex min-h-full flex-col items-center justify-center gap-4 p-8 text-center">
-          <h1 className="font-display text-xl font-semibold text-ink">Metta Launcher</h1>
+          <h1 className="text-xl font-semibold text-ink">Metta Launcher</h1>
           <p className="max-w-lg text-[13px] text-red-300">
             No se pudo cargar la interfaz: {this.state.error}
           </p>

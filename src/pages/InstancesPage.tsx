@@ -15,7 +15,7 @@ import {
   type InstanceRow,
 } from "../services/bridge";
 import { Topbar } from "../ui/Topbar";
-import { Avatar } from "../ui/Avatar";
+import { mineralClass } from "./Dashboard";
 import { Empty } from "../ui/Empty";
 import {
   IconCopy,
@@ -154,13 +154,13 @@ export function InstancesPage() {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.32, delay: Math.min(idx,5) * 0.035 }}
-              className="group glass relative overflow-hidden p-5 transition-all duration-300 ease-soft hover:-translate-y-0.5 hover:border-gold-500/30 hover:shadow-floating"
+              className="group glass relative overflow-hidden p-5 transition-all duration-300 ease-soft hover:border-line-strong"
             >
 
               <div className="flex items-start gap-3">
-                <Avatar name={i.name} size={46} />
+                <span className={"specimen shrink-0 " + mineralClass(i.loaderType)} style={{ width: 44, height: 51 }} aria-hidden />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate font-display text-[15px] font-semibold tracking-tight text-ink">
+                  <div className="truncate text-[15px] font-semibold tracking-tight text-ink">
                     {i.name}
                   </div>
                   <div className="mt-0.5 truncate text-[11.5px] text-ink-faint">
@@ -288,10 +288,10 @@ export function InstancesPage() {
 function Meta({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg border border-line bg-canvas-deep/40 px-2.5 py-2">
-      <div className="text-[9.5px] font-semibold uppercase tracking-[0.18em] text-ink-faint">
+      <div className="text-[11.5px] font-semibold text-ink-faint">
         {label}
       </div>
-      <div className="mt-0.5 truncate font-display text-[12.5px] font-semibold text-ink">
+      <div className="mt-0.5 truncate text-[12.5px] font-semibold text-ink">
         {value}
       </div>
     </div>

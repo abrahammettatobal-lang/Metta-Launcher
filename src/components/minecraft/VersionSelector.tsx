@@ -97,7 +97,7 @@ export function VersionSelector({
       </FieldSelect>
 
       {catalog && !loading && (
-        <p className="text-[10px] text-ink-faint">
+        <p className="text-[11.5px] text-ink-faint">
           {catalog.all.length} versiones en el manifiesto oficial · mostrando{" "}
           {totalVisible}
         </p>

@@ -621,7 +621,7 @@ export function RecordingPage() {
               />
             </div>
             {installProgress?.total && installProgress.total > 0 && (
-              <p className="text-[10px] text-ink-muted">
+              <p className="text-[11.5px] text-ink-muted">
                 {(installProgress.received / (1024 * 1024)).toFixed(1)} MB /{" "}
                 {(installProgress.total / (1024 * 1024)).toFixed(1)} MB
               </p>
