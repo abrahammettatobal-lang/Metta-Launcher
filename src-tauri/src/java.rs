@@ -1,3 +1,4 @@
+use crate::proc_util::NoConsole;
 use serde::Serialize;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -138,7 +139,7 @@ pub fn map_java_spawn_error(java: &str, err: io::Error) -> String {
 }
 
 fn read_java_version(java_exe: &Path) -> Result<String, String> {
-  let output = std::process::Command::new(java_exe)
+  let output = std::process::Command::new(java_exe).no_console()
     .arg("-version")
     .output()
     .map_err(|e| e.to_string())?;
@@ -163,7 +164,7 @@ fn macos_java_scan(out: &mut Vec<JavaCandidate>) {
     }
   }
 
-  if let Ok(output) = Command::new("/usr/libexec/java_home").arg("-V").output() {
+  if let Ok(output) = Command::new("/usr/libexec/java_home").no_console().arg("-V").output() {
     let text = String::from_utf8_lossy(&output.stderr);
     for line in text.lines() {
       if let Some(path) = line.rsplit('"').nth(1) {

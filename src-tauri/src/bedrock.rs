@@ -2,6 +2,7 @@
 //!
 //! Detection, launching and folder discovery for `Microsoft.MinecraftUWP`.
 //! Strictly read-only over Microsoft Store / Xbox App installations.
+use crate::proc_util::NoConsole;
 
 use serde::Serialize;
 use std::path::PathBuf;
@@ -74,7 +75,7 @@ fn user_data_root() -> Option<PathBuf> {
 
 #[cfg(windows)]
 fn run_powershell(script: &str) -> Result<String, String> {
-  let output = Command::new("powershell.exe")
+  let output = Command::new("powershell.exe").no_console()
     .args([
       "-NoProfile",
       "-NonInteractive",
@@ -274,7 +275,7 @@ fn shell_execute_via_com(target: &str) -> Result<(), String> {
   let script = format!(
     "(New-Object -ComObject Shell.Application).ShellExecute('{escaped}')"
   );
-  Command::new("powershell.exe")
+  Command::new("powershell.exe").no_console()
     .args([
       "-NoProfile",
       "-NonInteractive",

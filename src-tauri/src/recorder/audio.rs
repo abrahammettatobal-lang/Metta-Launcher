@@ -1,3 +1,5 @@
+#[allow(unused_imports)]
+use crate::proc_util::NoConsole;
 use serde::Serialize;
 use std::time::Duration;
 
@@ -118,7 +120,7 @@ pub fn ffmpeg_has_game_audio(_ffmpeg: &str) -> bool {
 #[cfg(target_os = "linux")]
 fn list_pulse_devices(ffmpeg: &str) -> Result<Vec<AudioDeviceInfo>, String> {
   use std::process::{Command, Stdio};
-  let out = Command::new(ffmpeg)
+  let out = Command::new(ffmpeg).no_console()
     .args(["-hide_banner", "-sources", "device", "-f", "pulse", "-i", "default"])
     .stderr(Stdio::piped())
     .output()
@@ -141,7 +143,7 @@ fn list_pulse_devices(ffmpeg: &str) -> Result<Vec<AudioDeviceInfo>, String> {
 #[cfg(target_os = "macos")]
 fn list_avfoundation_devices(ffmpeg: &str) -> Result<Vec<AudioDeviceInfo>, String> {
   use std::process::{Command, Stdio};
-  let out = Command::new(ffmpeg)
+  let out = Command::new(ffmpeg).no_console()
     .args(["-hide_banner", "-list_devices", "true", "-f", "avfoundation", "-i", ""])
     .stderr(Stdio::piped())
     .output()

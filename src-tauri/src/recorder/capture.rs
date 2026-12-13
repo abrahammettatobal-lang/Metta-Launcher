@@ -1,3 +1,4 @@
+use crate::proc_util::NoConsole;
 use serde::Serialize;
 
 #[derive(Debug, Clone, Serialize)]
@@ -386,7 +387,7 @@ fn ffmpeg_has_ddagrab(ffmpeg: &str) -> bool {
     return *CACHED.get().unwrap_or(&false);
   }
   *CACHED.get_or_init(|| {
-    let Ok(out) = std::process::Command::new(ffmpeg)
+    let Ok(out) = std::process::Command::new(ffmpeg).no_console()
       .args(["-hide_banner", "-filters"])
       .stdout(std::process::Stdio::piped())
       .stderr(std::process::Stdio::piped())
@@ -515,6 +516,7 @@ pub fn take_screenshot(
   let plan = build_video_input_plan(ffmpeg, target, 1, true);
   let vf = format!("{}format=bgra", plan.filter_prefix);
   let mut cmd = std::process::Command::new(ffmpeg);
+  cmd.no_console();
   cmd.arg("-y");
   cmd.args(&plan.args);
   cmd.args(["-frames:v", "1", "-vf", &vf, "-update", "1"]);

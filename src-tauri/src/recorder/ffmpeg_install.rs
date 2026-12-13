@@ -1,3 +1,4 @@
+use crate::proc_util::NoConsole;
 use crate::download::download_to_path;
 use crate::recorder::encoder;
 use crate::recorder::events::{FfmpegInstallPayload, EVENT_FFMPEG_INSTALL};
@@ -154,7 +155,7 @@ pub async fn install_ffmpeg(app: &AppHandle, client: &Client) -> Result<String, 
 
 fn verify_ffmpeg(path: &str) -> Result<(), String> {
   use std::process::Command;
-  let out = Command::new(path)
+  let out = Command::new(path).no_console()
     .arg("-version")
     .output()
     .map_err(|e| format!("FFmpeg instalado pero no ejecutable: {e}"))?;
@@ -272,7 +273,7 @@ fn extract_zip(zip_path: &Path, out_dir: &Path) -> Result<(), String> {
 #[cfg(all(unix, not(target_os = "macos")))]
 fn extract_tar_xz(archive: &Path, out_dir: &Path) -> Result<(), String> {
   use std::process::Command;
-  let status = Command::new("tar")
+  let status = Command::new("tar").no_console()
     .args(["-xJf"])
     .arg(archive)
     .arg("-C")

@@ -1,3 +1,4 @@
+use crate::proc_util::NoConsole;
 use std::io::Read;
 use std::process::{Command, Output, Stdio};
 use std::thread;
@@ -62,6 +63,7 @@ pub fn run_with_timeout(mut cmd: Command, timeout: Duration) -> Result<Output, S
 
 pub fn run_ffmpeg_with_timeout(ffmpeg: &str, args: &[&str], timeout: Duration) -> Result<Output, String> {
   let mut cmd = Command::new(ffmpeg);
+  cmd.no_console();
   cmd.args(args);
   run_with_timeout(cmd, timeout)
 }

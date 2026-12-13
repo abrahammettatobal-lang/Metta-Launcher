@@ -1,3 +1,4 @@
+use crate::proc_util::NoConsole;
 use crate::game;
 use crate::recorder::audio;
 use crate::recorder::capture;
@@ -292,6 +293,7 @@ impl RecorderManager {
     };
 
     let mut cmd = Command::new(&ffmpeg);
+    cmd.no_console();
     cmd.arg("-y");
     cmd.args(["-hide_banner", "-loglevel", "info", "-stats"]);
     cmd.args(&video_plan.args);
@@ -758,7 +760,7 @@ fn stop_ffmpeg_gracefully(pid: u32, stdin: Option<Arc<Mutex<Option<ChildStdin>>>
 fn process_running(pid: u32) -> bool {
   #[cfg(windows)]
   {
-    let output = Command::new("tasklist")
+    let output = Command::new("tasklist").no_console()
       .args(["/FI", &format!("PID eq {pid}"), "/NH"])
       .stdout(Stdio::piped())
       .stderr(Stdio::null())
@@ -780,7 +782,7 @@ fn process_running(pid: u32) -> bool {
   }
   #[cfg(not(windows))]
   {
-    Command::new("kill")
+    Command::new("kill").no_console()
       .args(["-0", &pid.to_string()])
       .stdout(Stdio::null())
       .stderr(Stdio::null())
@@ -793,7 +795,7 @@ fn process_running(pid: u32) -> bool {
 fn kill_pid_tree(pid: u32) {
   #[cfg(windows)]
   {
-    let _ = Command::new("taskkill")
+    let _ = Command::new("taskkill").no_console()
       .args(["/PID", &pid.to_string(), "/T", "/F"])
       .stdout(Stdio::null())
       .stderr(Stdio::null())
@@ -801,7 +803,7 @@ fn kill_pid_tree(pid: u32) {
   }
   #[cfg(not(windows))]
   {
-    let _ = Command::new("kill").args(["-9", &pid.to_string()]).status();
+    let _ = Command::new("kill").no_console().args(["-9", &pid.to_string()]).status();
   }
 }
 

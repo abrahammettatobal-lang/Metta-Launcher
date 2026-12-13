@@ -1,3 +1,4 @@
+use crate::proc_util::NoConsole;
 use crate::db::Db;
 use crate::java;
 use crate::paths;
@@ -50,7 +51,7 @@ fn kill_pid(pid: u32) {
   }
   #[cfg(windows)]
   {
-    let _ = Command::new("taskkill")
+    let _ = Command::new("taskkill").no_console()
       .args(["/PID", &pid.to_string(), "/F", "/T"])
       .stdout(Stdio::null())
       .stderr(Stdio::null())
@@ -58,7 +59,7 @@ fn kill_pid(pid: u32) {
   }
   #[cfg(unix)]
   {
-    let _ = Command::new("kill")
+    let _ = Command::new("kill").no_console()
       .args(["-9", &pid.to_string()])
       .stdout(Stdio::null())
       .stderr(Stdio::null())
@@ -142,6 +143,7 @@ pub fn spawn_game_process(
   let arg_flag = format!("@{}", arg_file.display());
 
   let mut cmd = Command::new(&java);
+  cmd.no_console();
   cmd
     .arg(&arg_flag)
     .current_dir(&cwd_path)

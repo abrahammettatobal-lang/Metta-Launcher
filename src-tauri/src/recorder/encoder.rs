@@ -1,3 +1,4 @@
+use crate::proc_util::NoConsole;
 use crate::recorder::ffmpeg_gate::run_ffmpeg_serial;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -347,7 +348,7 @@ fn which_ffmpeg(name: &str) -> Result<String, String> {
   }
   #[cfg(not(windows))]
   {
-    let out = Command::new("which")
+    let out = Command::new("which").no_console()
       .arg(name)
       .stdout(Stdio::piped())
       .stderr(Stdio::null())
@@ -366,6 +367,7 @@ fn which_ffmpeg(name: &str) -> Result<String, String> {
 #[cfg(windows)]
 fn run_where(name: &str, path_override: Option<&str>) -> Result<String, String> {
   let mut cmd = Command::new("where");
+  cmd.no_console();
   cmd.arg(name).stdout(Stdio::piped()).stderr(Stdio::null());
   if let Some(path) = path_override {
     cmd.env("PATH", path);
@@ -406,7 +408,7 @@ fn run_where_with_winget_links(name: &str) -> Option<String> {
 }
 
 pub fn ffmpeg_supports_demuxer(ffmpeg: &str, demuxer: &str) -> bool {
-  let Ok(out) = Command::new(ffmpeg)
+  let Ok(out) = Command::new(ffmpeg).no_console()
     .args(["-hide_banner", "-demuxers"])
     .stdout(Stdio::piped())
     .stderr(Stdio::piped())
@@ -447,7 +449,7 @@ pub fn build_output_args(format: &str, has_audio: bool) -> Vec<String> {
 }
 
 pub fn generate_thumbnail(ffmpeg: &str, video: &std::path::Path, thumb: &std::path::Path) -> Result<(), String> {
-  let out = Command::new(ffmpeg)
+  let out = Command::new(ffmpeg).no_console()
     .args([
       "-y",
       "-ss",
@@ -472,7 +474,7 @@ pub fn generate_thumbnail(ffmpeg: &str, video: &std::path::Path, thumb: &std::pa
 }
 
 pub fn probe_duration(ffmpeg: &str, video: &std::path::Path) -> Option<f64> {
-  let out = Command::new(ffmpeg)
+  let out = Command::new(ffmpeg).no_console()
     .args(["-i"])
     .arg(video)
     .stderr(Stdio::piped())

@@ -1,4 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+use crate::proc_util::NoConsole;
 
 mod auth;
 mod bedrock;
@@ -9,6 +10,7 @@ mod instances;
 mod java;
 mod loaders;
 mod paths;
+mod proc_util;
 mod recorder;
 mod system;
 
@@ -604,7 +606,7 @@ fn extract_archive_file(archive_path: &Path, out_dir: &Path) -> Result<(), Strin
 
 #[cfg(unix)]
 fn extract_tar_gz(archive_path: &Path, out_dir: &Path) -> Result<(), String> {
-  let status = Command::new("tar")
+  let status = Command::new("tar").no_console()
     .arg("-xzf")
     .arg(archive_path)
     .arg("-C")
@@ -626,7 +628,7 @@ fn extract_tar_gz(_archive_path: &Path, _out_dir: &Path) -> Result<(), String> {
 #[cfg(target_os = "macos")]
 fn strip_macos_quarantine(path: &Path) {
   if let Some(s) = path.to_str() {
-    let _ = Command::new("xattr")
+    let _ = Command::new("xattr").no_console()
       .args(["-dr", "com.apple.quarantine", s])
       .stdout(Stdio::null())
       .stderr(Stdio::null())
@@ -675,6 +677,7 @@ fn run_java_jar(state: State<'_, AppState>, req: RunJavaRequest) -> Result<Strin
   let root = launcher_root_path(&state.db);
   let java = java::resolve_java_executable(&root, &req.java_path)?;
   let mut cmd = Command::new(&java);
+  cmd.no_console();
   cmd
     .arg("-Xmx1024M")
     .arg("-jar")
