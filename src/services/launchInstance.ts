@@ -244,6 +244,8 @@ async function runLaunchPipeline(
         profiler.start("Assets");
         progressAssets(Number(d), Number(t));
       }
+      // Una línea por asset llenaba los registros: solo se guarda el final.
+      if (Number(d) < Number(t)) return;
     } else if (m.includes("native")) {
       profiler.end("Assets");
       profiler.start("Natives");

@@ -52,7 +52,7 @@ export function SettingsPage() {
   const [closeOnLaunch, setCloseOnLaunch] = useState(false);
   const [verboseGameLogs, setVerboseGameLogs] = useState(true);
   const [autoCheckUpdates, setAutoCheckUpdates] = useState(true);
-  const [autoInstallUpdates, setAutoInstallUpdates] = useState(false);
+  const [autoInstallUpdates, setAutoInstallUpdates] = useState(true);
   const [msClientId, setMsClientId] = useState("");
   const [curseforgeKey, setCurseforgeKey] = useState("");
   const [detected, setDetected] = useState<
@@ -85,7 +85,7 @@ export function SettingsPage() {
       );
       setAutoCheckUpdates((await settingGet("autoCheckUpdates")) !== "false");
       setAutoInstallUpdates(
-        (await settingGet("autoInstallUpdates")) === "true",
+        (await settingGet("autoInstallUpdates")) !== "false",
       );
       setMsClientId((await settingGet("microsoftClientId")) || "");
       setCurseforgeKey((await settingGet("curseforgeApiKey")) || "");
@@ -286,14 +286,14 @@ export function SettingsPage() {
               checked={autoCheckUpdates}
               onChange={setAutoCheckUpdates}
               title="Buscar actualizaciones automáticamente"
-              description="Comprueba si hay builds nuevos al abrir Metta y periódicamente en segundo plano."
+              description="Comprueba si hay versión nueva al abrir Metta y cada hora en segundo plano."
             />
             <div className="my-3 h-px w-full bg-line" />
             <ToggleRow
               checked={autoInstallUpdates}
               onChange={setAutoInstallUpdates}
               title="Instalar actualizaciones automáticamente"
-              description="Si hay versión nueva, Metta la descarga e instala encima de la actual y se reinicia solo. Sin desinstalar ni descargar instaladores."
+              description="Si hay versión nueva, Metta la descarga, la instala encima de la actual y se reinicia solo. Si estás jugando, espera a que cierres Minecraft."
             />
           </Card>
 

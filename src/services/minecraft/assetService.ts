@@ -76,7 +76,8 @@ export async function ensureAssetObjects(
   for (let i = 0; i < entries.length; i++) {
     const v = entries[i];
     const rel = relPaths[i];
-    if (!missingSet.has(rel)) continue;
+    // El índice repite objetos (mismo hash con distintos nombres): bajarlos una vez.
+    if (!missingSet.delete(rel)) continue;
     const p1 = v.hash.slice(0, 2);
     const url = `https://resources.download.minecraft.net/${p1}/${v.hash}`;
     await downloadFileCmd(`asset-${v.hash}`, url, rel, v.hash);

@@ -25,6 +25,7 @@ const CLASSIC_DEFAULTS = ["steve", "alex", "ari", "efe", "kai", "makena", "noor"
 const PACK_DIR = "MettaSkin";
 const PACK_ID = `file/${PACK_DIR}`;
 /** Formato de resource pack más alto que declaramos (cubre versiones futuras). */
+const MIN_PACK_FORMAT = 15;
 const MAX_PACK_FORMAT = 999;
 
 // ─── Imagen ────────────────────────────────────────────────────────────────────
@@ -192,14 +193,15 @@ export async function applySkinAsResourcePack(
     await writeBinaryFile(`${slimDir}/${name}.png`, slim);
   }
 
-  // Desde 1.21.9 (formato 65+) el juego exige min_format/max_format; si el pack
-  // también soporta versiones antiguas, pack_format + supported_formats deben
-  // seguir presentes y coincidir con ese rango.
+  // Desde 1.21.9 (formato 65+) el juego exige min_format/max_format y rechaza
+  // packs multiversión cuyo mínimo sea menor que 15 (1.20). Por eso el rango
+  // empieza en 15; las versiones anteriores lo ven como "incompatible", pero lo
+  // cargan igual porque también va en incompatibleResourcePacks.
   const mcmeta = {
     pack: {
-      pack_format: 1,
-      supported_formats: [1, MAX_PACK_FORMAT],
-      min_format: 1,
+      pack_format: MIN_PACK_FORMAT,
+      supported_formats: [MIN_PACK_FORMAT, MAX_PACK_FORMAT],
+      min_format: MIN_PACK_FORMAT,
       max_format: MAX_PACK_FORMAT,
       description: `Skin personalizada (${model === "slim" ? "Slim" : "Classic"}) — Metta Launcher`,
     },

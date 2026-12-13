@@ -139,13 +139,27 @@ pub fn spawn_game_process(
 
   let cwd_path = PathBuf::from(&cwd);
   std::fs::create_dir_all(&cwd_path).map_err(|e| e.to_string())?;
-  let arg_file = write_java_arg_file(&cwd_path, &args)?;
-  let arg_flag = format!("@{}", arg_file.display());
+  // Los archivos de argumentos (@archivo) solo existen desde Java 9: Java 8 (las
+  // versiones antiguas de Minecraft) los toma como nombre de clase y falla. Se
+  // pasan los argumentos directamente salvo que no quepan en la línea de comandos
+  // de Windows (~32 000 caracteres), algo que solo ocurre con classpaths enormes
+  // de versiones modernas, que ya usan Java 17+.
+  let clean: Vec<String> = args
+    .iter()
+    .map(|a| paths::strip_extended_path_prefix(a).to_string())
+    .collect();
+  let cmd_len: usize = clean.iter().map(|a| a.len() + 3).sum::<usize>() + java.len();
+  let launch_args: Vec<String> = if cmd_len > 30_000 {
+    let arg_file = write_java_arg_file(&cwd_path, &args)?;
+    vec![format!("@{}", arg_file.display())]
+  } else {
+    clean
+  };
 
   let mut cmd = Command::new(&java);
   cmd.no_console();
   cmd
-    .arg(&arg_flag)
+    .args(&launch_args)
     .current_dir(&cwd_path)
     .stdout(Stdio::piped())
     .stderr(Stdio::piped());

@@ -9,6 +9,8 @@ import {
 } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { settingGet } from "../services/bridge";
+import { subscribeLaunchProgress } from "../services/launchProgress";
+import { subscribeGameExit } from "../services/downloads/downloadEvents";
 import {
   checkAppUpdate,
   installAppUpdate,
@@ -16,7 +18,9 @@ import {
 } from "../services/updateService";
 import { MettaMark } from "../ui/icons";
 
-const CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000;
+const CHECK_INTERVAL_MS = 60 * 60 * 1000;
+/** Al volver a la ventana solo se comprueba si pasó al menos este tiempo. */
+const FOCUS_THROTTLE_MS = 10 * 60 * 1000;
 
 type Phase =
   | "idle"
@@ -49,6 +53,11 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const busy = useRef(false);
   const checking = useRef(false);
+  const lastCheck = useRef(0);
+  /** Hay un juego abriéndose o abierto: no reiniciar el launcher ahora. */
+  const gameBusy = useRef(false);
+  /** Actualización descargable que espera a que se cierre el juego. */
+  const pending = useRef<NonNullable<AppUpdateStatus["native"]> | null>(null);
 
   const installNow = useCallback(
     async (update: NonNullable<AppUpdateStatus["native"]>) => {
@@ -76,10 +85,17 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
       try {
         if (!manual && (await settingGet("autoCheckUpdates")) === "false") return null;
         setPhase("checking");
+        lastCheck.current = Date.now();
         const status = await checkAppUpdate();
         setLatestVersion(status.latestVersion);
-        if (status.native && (await settingGet("autoInstallUpdates")) === "true") {
-          await installNow(status.native);
+        // Instalación automática activada por defecto; se desactiva en Ajustes.
+        if (status.native && (await settingGet("autoInstallUpdates")) !== "false") {
+          if (gameBusy.current) {
+            pending.current = status.native;
+            setPhase("idle");
+          } else {
+            await installNow(status.native);
+          }
         } else {
           setPhase("idle");
         }
@@ -103,14 +119,39 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
     if (!("__TAURI_INTERNALS__" in window)) return;
     const bootTimer = window.setTimeout(() => void runCheck(), 3000);
     const timer = window.setInterval(() => void runCheck(), CHECK_INTERVAL_MS);
-    const onFocus = () => void runCheck();
+    const onFocus = () => {
+      if (Date.now() - lastCheck.current >= FOCUS_THROTTLE_MS) void runCheck();
+    };
     window.addEventListener("focus", onFocus);
+
+    // Nunca reiniciar con un juego abriéndose o abierto: la actualización espera
+    // a que se cierre Minecraft y entonces se instala sola.
+    const installPending = () => {
+      const update = pending.current;
+      if (!update || gameBusy.current) return;
+      pending.current = null;
+      void installNow(update);
+    };
+    const offProgress = subscribeLaunchProgress((p) => {
+      const wasBusy = gameBusy.current;
+      gameBusy.current = !["idle", "done", "error"].includes(p.phase);
+      if (wasBusy && !gameBusy.current && p.phase === "error") installPending();
+    });
+    let exitTimer = 0;
+    const offExit = subscribeGameExit(() => {
+      gameBusy.current = false;
+      window.clearTimeout(exitTimer);
+      exitTimer = window.setTimeout(installPending, 2000);
+    });
     return () => {
       window.clearTimeout(bootTimer);
+      window.clearTimeout(exitTimer);
       window.clearInterval(timer);
       window.removeEventListener("focus", onFocus);
+      offProgress();
+      void offExit.then((off) => off());
     };
-  }, [runCheck]);
+  }, [runCheck, installNow]);
 
   const visible =
     phase === "downloading" ||
