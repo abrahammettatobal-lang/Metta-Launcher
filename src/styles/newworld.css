@@ -1,0 +1,36 @@
+.world-lands {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px;
+}
+.world-layers {
+  display: grid;
+  gap: 2px;
+  margin-bottom: 14px;
+}
+.world-layers li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px 4px 5px;
+  background: #27282b;
+  font-size: 13.5px;
+}
+.world-layers li:first-child {
+  border-radius: 10px 10px 0 0;
+}
+.world-layers li:last-child {
+  border-radius: 0 0 10px 10px;
+}
+.world-layers li:only-child {
+  border-radius: 10px;
+}
+.world-layers li > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.chip .slot {
+  width: 20px;
+  height: 20px;
+  background: none;
+}

@@ -90,6 +90,8 @@ jobs:
             --dir release-assets \
             --pattern "*.sig" \
             --pattern "*.AppImage" \
+            --pattern "*.deb" \
+            --pattern "*.rpm" \
             --pattern "*setup.exe" \
             --pattern "*.app.tar.gz" \
             --pattern "*.msi" \

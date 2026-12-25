@@ -14,6 +14,8 @@ export interface LaunchReplacements {
   game_directory: string;
   assets_root: string;
   assets_index_name: string;
+  /** Los sonidos con su nombre, como los leen las versiones anteriores a la 1.7.3. */
+  game_assets?: string;
   launcher_name: string;
   launcher_version: string;
   classpath: string;
@@ -32,7 +34,7 @@ export interface LaunchReplacements {
 
 type ArgRule = {
   action: string;
-  os?: { name?: string };
+  os?: { name?: string; arch?: string };
   features?: Record<string, boolean>;
 };
 
@@ -48,6 +50,8 @@ function ruleOk(
   for (const r of rules) {
     let ok = true;
     if (r.os?.name && r.os.name !== os) ok = false;
+    // Lo de 32 bits (`-Xss1M`) pisaría el valor que haya puesto la persona.
+    if (r.os?.arch === "x86") ok = false;
     if (r.features) {
       for (const [k, need] of Object.entries(r.features)) {
         if (!!features[k] !== need) ok = false;
@@ -75,13 +79,28 @@ function flatten(parts: ArgPiece[] | undefined, os: McOs, feats: Record<string, 
   return out;
 }
 
-const GC_FLAG =
-  /^-XX:\+Use(G1GC|ZGC|SerialGC|ParallelGC)|^-XX:G1|^-XX:\+UnlockExperimentalVMOptions/;
+const COLLECTOR = /^-XX:\+Use\w+GC$/;
+/** Ajustes que solo entiende un recolector concreto. */
+const FAMILIES: [collector: string, tuning: RegExp][] = [
+  ["-XX:+UseG1GC", /^-XX:[+-]?G1/],
+  ["-XX:+UseZGC", /^-XX:[+-]?Z[A-Z]/],
+  ["-XX:+UseShenandoahGC", /^-XX:[+-]?Shenandoah/],
+];
 
-/** Drop global G1 flags when Mojang's version JSON already defines JVM options. */
-function sanitizeExtraJvm(extraJvm: string[], jvmPieces: string[]): string[] {
-  if (jvmPieces.length === 0) return extraJvm;
-  return extraJvm.filter((f) => !GC_FLAG.test(f.trim()));
+/**
+ * Un solo recolector de memoria: con dos, Java no arranca. Manda el último que
+ * eligió la persona (el de la instancia va detrás del global) y el de Mojang se
+ * aparta. Si no eligió ninguno, se respeta lo que diga la versión.
+ */
+export function resolveCollector(extraJvm: string[], versionJvm: string[]): { extra: string[]; version: string[] } {
+  const extra = extraJvm.map((a) => a.trim()).filter(Boolean);
+  const collector = extra.filter((a) => COLLECTOR.test(a)).pop();
+  if (!collector) return { extra, version: versionJvm };
+  const foreign = (a: string) => COLLECTOR.test(a) || FAMILIES.some(([owner, tuning]) => owner !== collector && tuning.test(a));
+  return {
+    extra: [collector, ...extra.filter((a) => !foreign(a))],
+    version: versionJvm.filter((a) => !foreign(a)),
+  };
 }
 
 function normalizeJvmFlag(s: string): string {
@@ -242,26 +261,30 @@ function appendJarsToIgnoreList(jvmArgs: string[], extraNames: string[]): string
 }
 
 function substitute(s: string, rep: LaunchReplacements): string {
-  return s
-    .replaceAll("${auth_player_name}", rep.auth_player_name)
-    .replaceAll("${auth_session}", rep.auth_access_token)
-    .replaceAll("${auth_uuid}", rep.auth_uuid)
-    .replaceAll("${auth_access_token}", rep.auth_access_token)
-    .replaceAll("${auth_xuid}", rep.auth_xuid)
-    .replaceAll("${version_type}", rep.version_type)
-    .replaceAll("${user_type}", rep.user_type)
-    .replaceAll("${version_name}", rep.version_name)
-    .replaceAll("${game_directory}", rep.game_directory)
-    .replaceAll("${assets_root}", rep.assets_root)
-    .replaceAll("${assets_index_name}", rep.assets_index_name)
-    .replaceAll("${launcher_name}", rep.launcher_name)
-    .replaceAll("${launcher_version}", rep.launcher_version)
-    .replaceAll("${classpath}", rep.classpath)
-    .replaceAll("${classpath_separator}", rep.classpath_separator ?? ";")
-    .replaceAll("${library_directory}", rep.library_directory)
-    .replaceAll("${natives_directory}", rep.natives_directory)
-    .replaceAll("${primary_jar}", rep.primary_jar)
-    .replaceAll("${clientid}", rep.clientid);
+  const token = rep.auth_access_token;
+  const values: Record<string, string | undefined> = {
+    ...rep,
+    // Hasta la 1.7.2 la sesión iba en una sola palabra.
+    auth_session: token && token !== "0" ? `token:${token}:${rep.auth_uuid.replace(/-/g, "")}` : "-",
+    game_assets: rep.game_assets ?? rep.assets_root,
+    // De la 1.7.3 a la 1.8.9 el juego lo lee como JSON.
+    user_properties: "{}",
+    classpath_separator: rep.classpath_separator ?? ";",
+  };
+  return s.replace(/\$\{(\w+)\}/g, (whole, key: string) => values[key] ?? whole);
+}
+
+/**
+ * Log4Shell: de la 1.7 a la 1.18, un mensaje del chat podía ejecutar programas en el
+ * equipo de quien jugaba. Mojang lo tapa con otra configuración de registros.
+ */
+export function needsLog4jPatch(version: string, logging: McVersionJson["logging"]): boolean {
+  if (!logging?.client?.file) return false;
+  const m = /^(\d+)\.(\d+)(?:\.(\d+))?/.exec(version);
+  // Las de prueba no dicen de cuándo son; ponerlo de más no molesta.
+  if (!m) return /^client-1\.(7|12)\.xml$/.test(logging.client.file.id);
+  const [major, minor, patch] = [Number(m[1]), Number(m[2]), Number(m[3] ?? 0)];
+  return major === 1 && (minor < 18 || (minor === 18 && patch === 0));
 }
 
 export function buildLaunchCommand(
@@ -280,7 +303,8 @@ export function buildLaunchCommand(
     classpath_separator: cpSep,
   };
   const jvm: string[] = [];
-  jvm.push(`-Xms${minMb}M`);
+  // Con un mínimo mayor que el máximo, Java no arranca.
+  jvm.push(`-Xms${Math.min(minMb, maxMb)}M`);
   jvm.push(`-Xmx${maxMb}M`);
 
   let jvmPieces =
@@ -290,7 +314,9 @@ export function buildLaunchCommand(
         )
       : [];
 
-  jvm.push(...sanitizeExtraJvm(extraJvm, jvmPieces));
+  const chosen = resolveCollector(extraJvm, jvmPieces);
+  jvm.push(...chosen.extra);
+  jvmPieces = chosen.version;
 
   /*
    * Prism/CurseForge: Forge's `-p` is only bootstrap/ModLauncher jars.
@@ -322,32 +348,31 @@ export function buildLaunchCommand(
   const game: string[] = [];
   if (v.minecraftArguments) {
     game.push(
-      ...substitute(v.minecraftArguments, rep2)
+      // Primero se separa y luego se sustituye: las rutas pueden llevar espacios.
+      ...v.minecraftArguments
         .split(" ")
-        .filter(Boolean),
+        .filter(Boolean)
+        .map((part) => substitute(part, rep2)),
     );
   } else if (v.arguments?.game) {
     for (const part of flatten(v.arguments.game as ArgPiece[], os, { has_custom_resolution: false })) {
-      const subbed = substitute(part, rep2);
-      if (subbed) game.push(subbed);
+      // Un valor vacío se manda igual: sin él, la opción se comería el argumento siguiente.
+      game.push(substitute(part, rep2));
     }
   }
   game.push(...extraGame);
   return [...jvm, ...game];
 }
 
-/** Strip JVM flags that require a newer JDK than the one in use. */
-export function filterLaunchArgsForJava(argv: string[], javaPath: string): string[] {
-  const m = javaPath.match(/jdk-(\d+)/i) || javaPath.match(/jre-(\d+)/i);
-  const major = m ? Number(m[1]) : 21;
-  const minMajor: Record<string, number> = {
-    "--sun-misc-unsafe-memory-access": 25,
-    "--enable-native-access": 21,
-  };
-  return argv.filter((arg) => {
-    for (const [prefix, need] of Object.entries(minMajor)) {
-      if (arg.startsWith(prefix) && major < need) return false;
-    }
-    return true;
-  });
+/** Quita los argumentos que esta versión de Java no conoce: con uno solo no arranca. */
+export function filterLaunchArgsForJava(argv: string[], major: number | null): string[] {
+  const known: [prefix: string, from: number, until?: number][] = [
+    ["--sun-misc-unsafe-memory-access", 23],
+    ["--enable-native-access", 17],
+    // Desde Java 24 es el único modo de ZGC y la opción desapareció.
+    ["-XX:+ZGenerational", 21, 23],
+    ["-XX:+UseCompactObjectHeaders", 24],
+  ];
+  const java = major ?? 21;
+  return argv.filter((arg) => !known.some(([prefix, from, until = Infinity]) => arg.startsWith(prefix) && (java < from || java > until)));
 }

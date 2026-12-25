@@ -1,6 +1,6 @@
+import { useMemo, useState } from "react";
 import { openPath } from "@tauri-apps/plugin-opener";
-import { useCallback, useEffect, useState } from "react";
-import { motion } from "framer-motion";
+import { open } from "@tauri-apps/plugin-dialog";
 import { useNavigate } from "react-router-dom";
 import {
   backupsList,
@@ -11,269 +11,431 @@ import {
   instanceRestoreBackup,
   instancesList,
   instancesSync,
-  type BackupListItem,
   type InstanceRow,
 } from "../services/bridge";
-import { Topbar } from "../ui/Topbar";
-import { mineralClass } from "./Dashboard";
+import { instanceMetaList, instanceMetaSave, optionsCopy, type InstanceMeta } from "../services/api/library";
+import { mrpackInspect } from "../services/api/content";
+import { shortcutCreate } from "../services/api/shortcut";
+import { installModrinthPack } from "../services/content/modpackInstall";
+import { launchInstance, stopInstance } from "../services/launchInstance";
+import { groupItems, groupNames, joinMeta, matchesQuery, sortItems, type LibraryItem, type LibrarySort } from "../services/library/organize";
+import { useRunningGames } from "../services/runningGames";
+import { errorText, useAsync } from "../hooks/useAsync";
+import { ImportDialog } from "../components/instances/ImportDialog";
+import { ExportDialog } from "../components/instances/ExportDialog";
+import { ModpackImportProgressBar, useModpackImport } from "../components/modpack/ModpackImport";
+import { ask } from "../ui/dialogs/ask";
 import { Empty } from "../ui/Empty";
+import { findModLink } from "../components/logs/Culprits";
+import { isModded } from "../hooks/useInstances";
+import { Menu } from "../ui/Menu";
+import { LoadError, Notice, Skeleton } from "../ui/Status";
+import { Topbar } from "../ui/Topbar";
 import {
+  IconClock,
   IconCopy,
+  IconBolt,
   IconCubes,
   IconDownload,
   IconFolder,
+  IconLink,
+  IconPencil,
+  IconPlay,
   IconPlus,
+  IconPuzzle,
   IconRefresh,
+  IconWarning,
+  IconSliders,
+  IconStar,
+  IconStop,
   IconTrash,
+  IconUpload,
 } from "../ui/icons";
-import { tap } from "../utils/tap";
+import { cx } from "../ui/cx";
 import { fullPath } from "../utils/full-path";
 import { formatBytes, loaderLabel, relativeTime } from "../utils/format";
-import {
-  ModpackImportProgressBar,
-  useModpackImport,
-} from "../components/modpack/ModpackImport";
+import { mineralClass } from "../utils/mineral";
+import { tap, toastOk } from "../utils/tap";
+
+const SORT_KEY = "metta.librarySort";
+const SORTS: Record<LibrarySort, string> = {
+  recent: "Última partida",
+  name: "Nombre",
+  version: "Versión",
+  created: "Más nuevas",
+  size: "Tamaño",
+};
+
+async function loadSizes(rows: InstanceRow[]): Promise<Record<string, number>> {
+  const pairs = await Promise.all(rows.map(async (r) => [r.id, await dirDiskUsage(r.instancePath).catch(() => 0)] as const));
+  return Object.fromEntries(pairs);
+}
 
 export function InstancesPage() {
-  const modpackImport = useModpackImport();
-  const [rows, setRows] = useState<InstanceRow[]>([]);
-  const [sizes, setSizes] = useState<Record<string, number>>({});
-  const [backups, setBackups] = useState<BackupListItem[]>([]);
   const nav = useNavigate();
-  const [query,setQuery] = useState("");
-  const [loader,setLoader] = useState("");
-  const [loadError,setLoadError] = useState("");
-  const [loading,setLoading] = useState(true);
-  const visible = rows.filter(row => (!loader || row.loaderType === loader) && (row.name + " " + row.minecraftVersion).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
-
-  const reload = useCallback(async () => {
+  const running = useRunningGames();
+  const modpack = useModpackImport();
+  const [query, setQuery] = useState("");
+  const [loader, setLoader] = useState("");
+  const [sort, setSortState] = useState<LibrarySort>(() => {
+    const saved = localStorage.getItem(SORT_KEY);
+    return saved && saved in SORTS ? (saved as LibrarySort) : "recent";
+  });
+  const [exporting, setExporting] = useState<InstanceRow | null>(null);
+  const [foreign, setForeign] = useState(false);
+  const [step, setStep] = useState("");
+  const [failure, setFailure] = useState("");
+  const { data, error, loading, reload, setData } = useAsync(async () => {
     await instancesSync();
-    const r = await instancesList();
-    setRows(r);
-    const m: Record<string, number> = {};
-    for (const i of r) {
-      try {
-        m[i.id] = await dirDiskUsage(i.instancePath);
-      } catch {
-        m[i.id] = 0;
-      }
-    }
-    setSizes(m);
-    try {
-      setBackups(await backupsList());
-    } catch {
-      setBackups([]);
-    }
+    const [rows, metas] = await Promise.all([instancesList(), instanceMetaList()]);
+    return joinMeta(rows, metas);
   }, []);
+  // Los tamaños tardan: la biblioteca aparece antes y se completan después.
+  const ids = data?.map((i) => i.row.id).join() ?? "";
+  const sizes = useAsync(async (): Promise<Record<string, number>> => (data ? loadSizes(data.map((i) => i.row)) : {}), [ids]);
 
-  useEffect(() => {
-    void reload().catch(e => setLoadError(String(e))).finally(() => setLoading(false));
-  }, [reload]);
+  const setSort = (next: LibrarySort) => {
+    setSortState(next);
+    localStorage.setItem(SORT_KEY, next);
+  };
+  const items = data ?? [];
+  const groups = useMemo(() => {
+    const found = items.filter((i) => (!loader || i.row.loaderType === loader) && matchesQuery(i, query));
+    return groupItems(sortItems(found, sort, sizes.data ?? {}));
+  }, [items, loader, query, sort, sizes.data]);
+  const count = groups.reduce((n, g) => n + g.items.length, 0);
+
+  const saveMeta = (item: LibraryItem, change: Partial<InstanceMeta>) =>
+    tap("Guardar", async () => {
+      const meta = { ...item.meta, ...change };
+      await instanceMetaSave(meta);
+      setData((prev) => prev?.map((i) => (i.row.id === item.row.id ? { ...i, meta } : i)) ?? null);
+    });
+  const setGroup = async (item: LibraryItem) => {
+    const existing = groupNames(items);
+    let name: string | null = "+";
+    if (existing.length || item.meta.groupName) {
+      name = await ask.choose({
+        title: `Mover «${item.row.name}» a…`,
+        initial: item.meta.groupName,
+        options: [
+          ...existing.map((g) => ({ value: g, label: g })),
+          ...(item.meta.groupName ? [{ value: "", label: "Sin grupo" }] : []),
+          { value: "+", label: "Grupo nuevo…" },
+        ],
+      });
+    }
+    if (name === "+") name = await ask.text({ title: "Grupo nuevo", label: "Nombre", placeholder: "Con amigos" });
+    if (name !== null) await saveMeta(item, { groupName: name });
+  };
+  const restore = async (row: InstanceRow) => {
+    const backups = await backupsList();
+    if (!backups.length) return toastOk("No hay copias", "Haz una desde el menú de la instancia.");
+    const path = await ask.choose({
+      title: `Restaurar en «${row.name}»`,
+      message: "La instancia queda como estaba en la copia. Lo que tiene ahora va a la papelera.",
+      options: backups.map((b) => ({
+        value: b.path,
+        label: b.name.replace(/\.zip$/i, ""),
+        detail: `${relativeTime(b.modifiedAt)} · ${formatBytes(b.sizeBytes)}`,
+      })),
+    });
+    if (!path) return;
+    await instanceRestoreBackup(path, row.instancePath);
+    toastOk("Copia restaurada", row.name);
+    await reload();
+  };
+  const copySettings = async (row: InstanceRow) => {
+    const from = await ask.choose({
+      title: `Traer ajustes a «${row.name}» desde…`,
+      message: "Controles, vídeo y sonido. Sustituyen a los de esta instancia.",
+      options: items.filter((i) => i.row.id !== row.id).map((i) => ({ value: i.row.instancePath, label: i.row.name, detail: i.row.minecraftVersion })),
+    });
+    if (!from) return;
+    const copied = await optionsCopy(from, row.instancePath, ["options"]);
+    toastOk(copied.length ? "Ajustes copiados" : "Esa instancia aún no tiene ajustes", copied.join(", "));
+  };
+  const importPack = async () => {
+    const file = await open({ multiple: false, filters: [{ name: "Modpack", extensions: ["mrpack", "zip"] }] });
+    if (typeof file !== "string") return;
+    setFailure("");
+    if (!/\.mrpack$/i.test(file)) {
+      await modpack.importZip(file);
+      return reload();
+    }
+    try {
+      const pack = await mrpackInspect(file);
+      const name = await ask.text({
+        title: "Importar modpack",
+        message: `${loaderLabel(pack.loaderType)} ${pack.minecraftVersion} · ${pack.fileCount} archivos · ${formatBytes(pack.downloadBytes)}`,
+        label: "Nombre de la instancia",
+        initial: pack.name,
+        confirmLabel: "Importar",
+      });
+      if (!name) return;
+      const row = await installModrinthPack({ path: file }, name, setStep);
+      toastOk("Modpack importado", row.name);
+      await reload();
+    } catch (e) {
+      setFailure(errorText(e));
+    } finally {
+      setStep("");
+    }
+  };
+
+  const menuFor = (item: LibraryItem) => {
+    const { row, meta } = item;
+    const active = running.some((g) => g.instanceId === row.id);
+    const size = 15;
+    const icon = { width: size, height: size };
+    return [
+      { label: "Editar", icon: <IconSliders {...icon} />, onSelect: () => nav(`/instances/${row.id}/edit`) },
+      { label: "Que vaya más fluido", icon: <IconBolt {...icon} />, onSelect: () => nav(`/instances/${row.id}/edit?tab=fluido`) },
+      { label: "Contenido", icon: <IconPuzzle {...icon} />, onSelect: () => nav(`/mods?i=${row.id}`) },
+      ...(isModded(row) ? [{ label: "Buscar un mod que falla", icon: <IconWarning {...icon} />, onSelect: () => nav(findModLink(row.id)) }] : []),
+      {
+        label: "Abrir carpeta",
+        icon: <IconFolder {...icon} />,
+        onSelect: () => void tap("Abrir carpeta", async () => openPath(await fullPath(row.instancePath))),
+      },
+      { label: "Diario y chat", icon: <IconClock {...icon} />, onSelect: () => nav(`/history?tab=diary&i=${row.id}`) },
+      null,
+      { label: "Mover a un grupo…", icon: <IconCubes {...icon} />, onSelect: () => void setGroup(item) },
+      {
+        label: "Notas…",
+        icon: <IconPencil {...icon} />,
+        onSelect: () =>
+          void ask
+            .text({ title: `Notas de «${row.name}»`, initial: meta.notes, multiline: true, placeholder: "Coordenadas, semilla, pendientes…" })
+            .then((notes) => (notes === null ? undefined : saveMeta(item, { notes }))),
+      },
+      null,
+      {
+        label: "Duplicar",
+        icon: <IconCopy {...icon} />,
+        disabled: active,
+        onSelect: () =>
+          void tap("Duplicar instancia", async () => {
+            await instanceDuplicate(row.id);
+            await reload();
+          }),
+      },
+      { label: "Traer ajustes de otra…", icon: <IconSliders {...icon} />, disabled: items.length < 2 || active, onSelect: () => void tap("Copiar ajustes", () => copySettings(row)) },
+      { label: "Exportar modpack…", icon: <IconUpload {...icon} />, onSelect: () => setExporting(row) },
+      {
+        label: "Crear acceso directo…",
+        icon: <IconLink {...icon} />,
+        onSelect: () =>
+          void tap("Crear el acceso directo", async () => {
+            const where = await ask.choose({
+              title: `Acceso directo a «${row.name}»`,
+              message: "Al abrirlo empieza el juego directamente.",
+              options: [
+                { value: "desktop", label: "En el escritorio" },
+                { value: "menu", label: "En el menú de aplicaciones" },
+              ],
+            });
+            if (where) toastOk("Acceso directo creado", await shortcutCreate(row.id, where === "desktop"));
+          }),
+      },
+      {
+        label: "Hacer copia",
+        icon: <IconClock {...icon} />,
+        onSelect: () =>
+          void tap("Hacer copia", async () => {
+            const b = await instanceBackup(row.instancePath, row.name);
+            toastOk("Copia creada", formatBytes(b.sizeBytes));
+          }),
+      },
+      { label: "Restaurar copia…", icon: <IconRefresh {...icon} />, disabled: active, onSelect: () => void tap("Restaurar copia", () => restore(row)) },
+      null,
+      {
+        label: "Eliminar",
+        icon: <IconTrash {...icon} />,
+        danger: true,
+        disabled: active,
+        onSelect: () =>
+          void ask
+            .confirm({
+              title: `¿Eliminar «${row.name}»?`,
+              message: "Sus mundos, mods y ajustes van a la papelera. Puedes recuperarla desde Almacenamiento.",
+              confirmLabel: "Eliminar",
+              danger: true,
+            })
+            .then(
+              (yes) =>
+                yes
+                  ? tap("Eliminar instancia", async () => {
+                  await instanceDelete(row.id);
+                  await reload();
+                })
+                  : undefined,
+            ),
+      },
+    ];
+  };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <Topbar
-        eyebrow="Biblioteca"
         title="Instancias"
-        subtitle="Tus versiones de Minecraft, sus mods y sus mundos guardados."
+        subtitle="Cada una con su versión, sus mods y sus mundos."
         actions={
           <>
-            <button
-              type="button"
-              className="btn"
-              disabled={modpackImport.busy}
-              onClick={() =>
-                tap("Importar modpack", async () => {
-                  await modpackImport.pickFolder();
-                  await reload();
-                })
-              }
-            >
-              <IconFolder width={14} height={14} /> Modpack (carpeta)
+            <button type="button" className="btn" disabled={modpack.busy || !!step} onClick={() => void tap("Importar modpack", importPack)}>
+              <IconDownload width={14} height={14} /> Importar modpack
             </button>
             <button
               type="button"
               className="btn"
-              disabled={modpackImport.busy}
-              onClick={() =>
-                tap("Importar modpack ZIP", async () => {
-                  await modpackImport.pickZip();
-                  await reload();
-                })
-              }
+              disabled={modpack.busy || !!step}
+              onClick={() => void tap("Importar carpeta", async () => { await modpack.pickFolder(); await reload(); })}
             >
-              <IconDownload width={14} height={14} /> Modpack (ZIP)
+              <IconFolder width={14} height={14} /> Desde carpeta
             </button>
-            <button
-              type="button"
-              onClick={() => nav("/create")}
-              className="btn-gold"
-            >
-              <IconPlus width={14} height={14} />
-              Nueva instancia
+            <button type="button" className="btn" onClick={() => setForeign(true)}>
+              <IconUpload width={14} height={14} /> De otro launcher
+            </button>
+            <button type="button" className="btn-gold" onClick={() => nav("/create")}>
+              <IconPlus width={14} height={14} /> Nueva
             </button>
           </>
         }
       />
-
-      {(modpackImport.progress || modpackImport.error) && (
-        <ModpackImportProgressBar
-          progress={modpackImport.progress}
-          error={modpackImport.error}
-        />
+      {(modpack.progress || modpack.error) && <ModpackImportProgressBar progress={modpack.progress} error={modpack.error} />}
+      {step && <Notice>Importando el modpack: {step}</Notice>}
+      {failure && (
+        <Notice tone="bad">
+          <span className="whitespace-pre-line">{failure}</span>
+        </Notice>
       )}
-
-      {rows.length > 0 && <div className="library-filters">
-        <input aria-label="Buscar instancias" placeholder="Buscar por nombre o versión…" className="field" value={query} onChange={e => setQuery(e.target.value)}/>
-        <select aria-label="Filtrar por loader" className="field" value={loader} onChange={e => setLoader(e.target.value)}>
-          <option value="">Todos los loaders</option>
-          {[...new Set(rows.map(r => r.loaderType))].sort().map(l => <option key={l} value={l}>{loaderLabel(l)}</option>)}
-        </select><span>{visible.length} / {rows.length}</span>
-      </div>}
-      {loading ? <p role="status">Cargando biblioteca…</p> : loadError ? <div role="alert" className="feedback">{loadError}<button onClick={() => void tap("Recargar biblioteca",async () => { await reload(); setLoadError(""); })}>Reintentar</button></div> : rows.length === 0 ? (
+      {items.length > 0 && (
+        <div className="toolbar">
+          <input className="field grow" type="search" placeholder="Buscar por nombre, versión, grupo o notas…" aria-label="Buscar instancias" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <select className="field w-auto" aria-label="Loader" value={loader} onChange={(e) => setLoader(e.target.value)}>
+            <option value="">Todos los loaders</option>
+            {[...new Set(items.map((i) => i.row.loaderType))].sort().map((l) => (
+              <option key={l} value={l}>
+                {loaderLabel(l)}
+              </option>
+            ))}
+          </select>
+          <select className="field w-auto" aria-label="Ordenar por" value={sort} onChange={(e) => setSort(e.target.value as LibrarySort)}>
+            {Object.entries(SORTS).map(([v, l]) => (
+              <option key={v} value={v}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+      {error && <LoadError message={error} onRetry={() => void reload()} />}
+      {!data && loading && <Skeleton rows={3} className="h-32" />}
+      {data && !items.length && (
         <Empty
           icon={<IconCubes width={22} height={22} />}
           title="Tu biblioteca está vacía"
-          description="Crea tu primera instancia y elige versión, loader y memoria."
+          description="Crea tu primera instancia o importa un modpack."
           action={
-            <button
-              type="button"
-              onClick={() => nav("/create")}
-              className="btn-gold"
-            >
+            <button type="button" className="btn-gold" onClick={() => nav("/create")}>
               <IconPlus width={14} height={14} /> Crear instancia
             </button>
           }
         />
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {!visible.length && <Empty title="Sin coincidencias" action={<button className="btn" onClick={() => { setQuery(""); setLoader(""); }}>Quitar filtros</button>}/>}
-          {visible.map((i, idx) => (
-            <motion.div
-              key={i.id}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.32, delay: Math.min(idx,5) * 0.035 }}
-              className="group glass surface-interactive relative overflow-hidden p-5"
-            >
-              <div className="flex items-center gap-4">
-                <span className={"specimen inst-block " + mineralClass(i.loaderType)} aria-hidden />
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-[16px] font-semibold tracking-[-0.01em] text-ink">
-                    {i.name}
-                  </div>
-                  <div className="mt-1 truncate text-[12.5px] text-ink-faint">
-                    {loaderLabel(i.loaderType, i.loaderVersion)} · {i.minecraftVersion}
-                  </div>
-                  <div className="mt-1 truncate text-[12px] text-ink-faint">
-                    {formatBytes(sizes[i.id] ?? 0)} · {relativeTime(i.lastPlayedAt)}
-                  </div>
-                </div>
-              </div>
-
-              <div className="inst-actions mt-4 flex flex-wrap items-center gap-1">
-                <button
-                  type="button"
-                  className="btn-ghost text-[11.5px]"
-                  onClick={() => nav(`/instances/${i.id}/edit`)}
-                >
-                  Editar
-                </button>
-                <button
-                  type="button"
-                  className="btn-ghost text-[11.5px]"
-                  onClick={() =>
-                    tap("Abrir carpeta", async () => {
-                      const p = await fullPath(i.instancePath);
-                      await openPath(p);
-                    })
-                  }
-                >
-                  <IconFolder width={13} height={13} /> Carpeta
-                </button>
-                <button
-                  type="button"
-                  className="btn-ghost text-[11.5px]"
-                  onClick={() =>
-                    tap("Backup", async () => {
-                      const label = prompt(
-                        "Nombre del backup:",
-                        `${i.name}-${new Date().toISOString().slice(0, 10)}`,
-                      );
-                      if (!label?.trim()) return;
-                      await instanceBackup(i.instancePath, label.trim());
-                      await reload();
-                    })
-                  }
-                >
-                  Backup
-                </button>
-                {backups.length > 0 && (
-                  <button
-                    type="button"
-                    className="btn-ghost text-[11.5px]"
-                    onClick={() =>
-                      tap("Restaurar backup", async () => {
-                        const names = backups
-                          .map((b, idx) => `${idx + 1}. ${b.name}`)
-                          .join("\n");
-                        const pick = prompt(
-                          `Backups disponibles:\n${names}\n\nNúmero a restaurar (sobreescribe la instancia):`,
-                          "1",
-                        );
-                        const idx = Number(pick) - 1;
-                        if (!Number.isInteger(idx) || idx < 0 || idx >= backups.length) {
-                          return;
-                        }
-                        if (
-                          !confirm(
-                            `¿Restaurar “${backups[idx]!.name}” sobre “${i.name}”? Se sobrescribirán archivos.`,
-                          )
-                        ) {
-                          return;
-                        }
-                        await instanceRestoreBackup(
-                          backups[idx]!.path,
-                          i.instancePath,
-                        );
-                        await reload();
-                      })
-                    }
-                  >
-                    <IconRefresh width={13} height={13} /> Restaurar
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="btn-ghost text-[11.5px]"
-                  onClick={() =>
-                    tap("Duplicar instancia", async () => {
-                      await instanceDuplicate(i.id);
-                      await reload();
-                    })
-                  }
-                >
-                  <IconCopy width={13} height={13} /> Duplicar
-                </button>
-                <button
-                  type="button"
-                  className="btn-danger ml-auto"
-                  onClick={() =>
-                    tap("Eliminar instancia", async () => {
-                      if (!confirm(`¿Eliminar “${i.name}”?`)) return;
-                      await instanceDelete(i.id);
-                      await reload();
-                    })
-                  }
-                >
-                  <IconTrash width={13} height={13} /> Eliminar
-                </button>
-              </div>
-            </motion.div>
-          ))}
-        </div>
       )}
+      {items.length > 0 && !count && (
+        <Empty
+          title="Nada coincide"
+          action={
+            <button type="button" className="btn" onClick={() => { setQuery(""); setLoader(""); }}>
+              Quitar filtros
+            </button>
+          }
+        />
+      )}
+      {groups.map((g) => (
+        <section key={g.name || "·"}>
+          {(g.name || groups.length > 1) && (
+            <h2 className="group-title">
+              {g.name || "Sin grupo"} <small>{g.items.length}</small>
+            </h2>
+          )}
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {g.items.map((i) => (
+              <InstanceCard
+                key={i.row.id}
+                item={i}
+                size={sizes.data?.[i.row.id]}
+                running={running.some((r) => r.instanceId === i.row.id)}
+                menu={<Menu label={`Más acciones de ${i.row.name}`} items={menuFor(i)} />}
+                onFavorite={() => void saveMeta(i, { favorite: !i.meta.favorite })}
+                onOpen={() => nav(`/instances/${i.row.id}/edit`)}
+              />
+            ))}
+          </div>
+        </section>
+      ))}
+      {foreign && <ImportDialog onClose={() => setForeign(false)} onImported={() => void reload()} />}
+      {exporting && <ExportDialog instance={exporting} onClose={() => setExporting(null)} />}
     </div>
   );
 }
 
+function InstanceCard({
+  item: { row, meta },
+  size,
+  running,
+  menu,
+  onFavorite,
+  onOpen,
+}: {
+  item: LibraryItem;
+  size: number | undefined;
+  running: boolean;
+  menu: React.ReactNode;
+  onFavorite: () => void;
+  onOpen: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const act = async () => {
+    setBusy(true);
+    await tap(running ? "Cerrar juego" : "Iniciar Minecraft", () => (running ? stopInstance(row.id) : launchInstance(row.id)));
+    setBusy(false);
+  };
+  return (
+    <article className="group glass surface-interactive p-5">
+      <div className="flex items-start gap-4">
+        <span className={"specimen inst-block " + mineralClass(row.loaderType)} aria-hidden />
+        <div className="min-w-0 flex-1">
+          <button type="button" className="content-title link-title !text-[16px]" onClick={onOpen}>
+            {row.name}
+          </button>
+          <p className="mt-1 truncate text-[12.5px] text-ink-faint">
+            {loaderLabel(row.loaderType, row.loaderVersion)} · {row.minecraftVersion}
+          </p>
+          <p className="mt-1 truncate text-[12px] text-ink-faint">
+            {size === undefined ? "Calculando…" : formatBytes(size)} · {row.lastPlayedAt ? `jugada ${relativeTime(row.lastPlayedAt)}` : "sin jugar"}
+          </p>
+        </div>
+        <button
+          type="button"
+          className={cx("fav", meta.favorite && "on")}
+          aria-label={meta.favorite ? "Quitar de favoritas" : "Marcar como favorita"}
+          aria-pressed={meta.favorite}
+          onClick={onFavorite}
+        >
+          <IconStar width={17} height={17} filled={meta.favorite} />
+        </button>
+      </div>
+      {meta.notes.trim() && <p className="mt-3 line-clamp-2 whitespace-pre-line text-[12.5px] text-ink-muted">{meta.notes}</p>}
+      <div className="mt-4 flex items-center gap-2">
+        <button type="button" className={running ? "btn" : "btn-gold"} disabled={busy} onClick={() => void act()}>
+          {running ? <IconStop width={14} height={14} /> : <IconPlay width={14} height={14} />}
+          {running ? "Cerrar" : busy ? "Preparando…" : "Jugar"}
+        </button>
+        {running && <span className="pill-live">En juego</span>}
+        <span className="ml-auto">{menu}</span>
+      </div>
+    </article>
+  );
+}

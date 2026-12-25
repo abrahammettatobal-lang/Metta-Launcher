@@ -1,5 +1,7 @@
 import { RECORDING_ENABLED } from "./config/features";
 import { startGameConsole } from "./services/gameConsole";
+import { startCrashWatch } from "./services/lastCrash";
+import { startHostStore, useHosts } from "./services/hosting/hostStore";
 import { MotionConfig } from "framer-motion";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
@@ -14,9 +16,11 @@ import {
 import { Sidebar, type SidebarStatus } from "./ui/Sidebar";
 import { CommandBar } from "./ui/CommandBar";
 import { Dashboard } from "./pages/Dashboard";
+import { PageBoundary } from "./ui/PageBoundary";
 import { PageTransition } from "./ui/PageTransition";
 import { Empty } from "./ui/Empty";
-import { handleGameExit } from "./services/launchInstance";
+import { getRunningGames, startRunningGames, useRunningGames } from "./services/runningGames";
+import { DialogHost } from "./ui/dialogs/ask";
 import {
   subscribeLaunchProgress,
   type LaunchProgress,
@@ -34,14 +38,39 @@ import {
 import { logAppend, settingGet } from "./services/bridge";
 import { diagnoseLaunchFailure } from "./services/minecraft/errorDiagnostics";
 import { tap } from "./utils/tap";
+import { WantedInstance } from "./components/WantedInstance";
+import { RootGuard } from "./components/RootGuard";
 import { destinations } from "./ui/navigation";
 
 
 // La consola del juego escucha desde el arranque para no perder líneas.
+startRunningGames();
 startGameConsole();
+startCrashWatch();
+startHostStore();
 
 const InstancesPage = lazy(() =>
   import("./pages/InstancesPage").then((m) => ({ default: m.InstancesPage })),
+);
+const RecipesPage = lazy(() => import("./pages/RecipesPage").then((m) => ({ default: m.RecipesPage })));
+const DataPage = lazy(() => import("./pages/DataPage").then((m) => ({ default: m.DataPage })));
+const FindModPage = lazy(() => import("./pages/FindModPage").then((m) => ({ default: m.FindModPage })));
+const NewWorldPage = lazy(() => import("./pages/NewWorldPage").then((m) => ({ default: m.NewWorldPage })));
+const MakingPage = lazy(() => import("./pages/MakingPage").then((m) => ({ default: m.MakingPage })));
+const ArtPage = lazy(() => import("./pages/ArtPage").then((m) => ({ default: m.ArtPage })));
+const PerksPage = lazy(() => import("./pages/PerksPage").then((m) => ({ default: m.PerksPage })));
+const TerrainPage = lazy(() => import("./pages/TerrainPage").then((m) => ({ default: m.TerrainPage })));
+const GoalsPage = lazy(() => import("./pages/GoalsPage").then((m) => ({ default: m.GoalsPage })));
+const LootPage = lazy(() => import("./pages/LootPage").then((m) => ({ default: m.LootPage })));
+const SkinsPage = lazy(() => import("./pages/SkinsPage").then((m) => ({ default: m.SkinsPage })));
+const SoundsPage = lazy(() => import("./pages/SoundsPage").then((m) => ({ default: m.SoundsPage })));
+const TextsPage = lazy(() => import("./pages/TextsPage").then((m) => ({ default: m.TextsPage })));
+const TexturesPage = lazy(() => import("./pages/TexturesPage").then((m) => ({ default: m.TexturesPage })));
+const ProgressPage = lazy(() => import("./pages/ProgressPage").then((m) => ({ default: m.ProgressPage })));
+const ConfigsPage = lazy(() =>
+  import("./pages/ConfigsPage").then((m) => ({
+    default: m.ConfigsPage,
+  })),
 );
 const CreateInstancePage = lazy(() =>
   import("./pages/CreateInstancePage").then((m) => ({
@@ -73,8 +102,38 @@ const EditInstancePage = lazy(() =>
     default: m.EditInstancePage,
   })),
 );
-const HistoryPage = lazy(() =>
-  import("./pages/HistoryPage").then((m) => ({ default: m.HistoryPage })),
+const ExplorePage = lazy(() =>
+  import("./pages/ExplorePage").then((m) => ({ default: m.ExplorePage })),
+);
+const BlueprintsPage = lazy(() =>
+  import("./pages/BlueprintsPage").then((m) => ({ default: m.BlueprintsPage })),
+);
+const GuidePage = lazy(() =>
+  import("./pages/GuidePage").then((m) => ({ default: m.GuidePage })),
+);
+const LabPage = lazy(() =>
+  import("./pages/LabPage").then((m) => ({ default: m.LabPage })),
+);
+const WorldsPage = lazy(() =>
+  import("./pages/WorldsPage").then((m) => ({ default: m.WorldsPage })),
+);
+const MapPage = lazy(() =>
+  import("./pages/MapPage").then((m) => ({ default: m.MapPage })),
+);
+const HostingPage = lazy(() =>
+  import("./pages/HostingPage").then((m) => ({ default: m.HostingPage })),
+);
+const ServersPage = lazy(() =>
+  import("./pages/ServersPage").then((m) => ({ default: m.ServersPage })),
+);
+const ScreenshotsPage = lazy(() =>
+  import("./pages/ScreenshotsPage").then((m) => ({ default: m.ScreenshotsPage })),
+);
+const StatsPage = lazy(() =>
+  import("./pages/StatsPage").then((m) => ({ default: m.StatsPage })),
+);
+const StoragePage = lazy(() =>
+  import("./pages/StoragePage").then((m) => ({ default: m.StoragePage })),
 );
 const RecordingPage = lazy(() =>
   import("./pages/RecordingPage").then((m) => ({ default: m.RecordingPage })),
@@ -85,6 +144,8 @@ const SetupPage = lazy(() =>
 
 function Shell() {
   const [progress, setProgress] = useState<LaunchProgress | null>(null);
+  const running = useRunningGames();
+  const serving = (useHosts() ?? []).filter((h) => h.state.phase !== "off");
   const { pathname } = useLocation();
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -121,7 +182,6 @@ function Shell() {
     );
     const offExit = onNativeEvent(
       subscribeGameExit((e) => {
-        handleGameExit(e.instanceId);
         window.dispatchEvent(new Event("metta-session-ended"));
         const lines = e.logTail ?? e.stderrTail ?? [];
         const d = e.success ? null : diagnoseLaunchFailure(lines, e.code);
@@ -155,9 +215,13 @@ function Shell() {
           if (["recording", "paused", "countdown"].includes(status.phase))
             await recorderStop();
         });
-        void import("@tauri-apps/api/window")
-          .then(async (api) => {
-            const win = api.getCurrentWindow();
+        // Solo se recupera la ventana que minimizó el propio launcher, y nunca
+        // encima de otra partida que siga abierta.
+        const others = getRunningGames().some((g) => g.instanceId !== e.instanceId);
+        void settingGet("closeOnLaunch")
+          .then(async (minimized) => {
+            if (minimized !== "true" || others) return;
+            const win = (await import("@tauri-apps/api/window")).getCurrentWindow();
             await win.unminimize();
             await win.setFocus();
           })
@@ -170,26 +234,27 @@ function Shell() {
       window.removeEventListener("metta-settings-changed", readVerbose);
     };
   }, []);
-  const status: SidebarStatus = !progress
-    ? { text: "Listo", variant: "idle" }
-    : {
-        text: progress.label,
-        variant:
-          progress.phase === "running"
-            ? "playing"
-            : progress.phase === "error"
-              ? "error"
-              : "busy",
-      };
+  const status: SidebarStatus = progress
+    ? { text: progress.label, variant: progress.phase === "error" ? "error" : "busy" }
+    : running.length
+      ? {
+          text: running.length === 1 ? "Juego en ejecución" : `${running.length} juegos abiertos`,
+          variant: "playing",
+        }
+      : serving.length
+        ? { text: serving.length === 1 ? "Servidor encendido" : `${serving.length} servidores encendidos`, variant: "playing" }
+        : { text: "Listo", variant: "idle" };
   const desktopOnly = !isTauri() && pathname !== "/";
   return (
     <MotionConfig reducedMotion="user">
     <div className="app-shell">
       <Sidebar />
+      {isTauri() && <WantedInstance />}
       <main className="workspace">
         <CommandBar status={status} />
         <div ref={scroller} className="workspace-scroll scrollbar-thin">
           <div className="workspace-inner">
+            {isTauri() && <RootGuard />}
             <PageTransition>
               <Suspense fallback={<p role="status">Cargando sección…</p>}>
                 {desktopOnly ? (
@@ -216,7 +281,9 @@ function Shell() {
                     }
                   />
                 ) : (
-                  <Outlet />
+                  <PageBoundary>
+                    <Outlet />
+                  </PageBoundary>
                 )}
               </Suspense>
             </PageTransition>
@@ -224,6 +291,7 @@ function Shell() {
         </div>
       </main>
     </div>
+    <DialogHost />
     </MotionConfig>
   );
 }
@@ -238,12 +306,38 @@ export function App() {
         <Route path="instances/:id/edit" element={<EditInstancePage />} />
         <Route path="bedrock" element={<BedrockPage />} />
         <Route path="mods" element={<ModsPage />} />
+        <Route path="recipes" element={<RecipesPage />} />
+        <Route path="data" element={<DataPage />} />
+        <Route path="find-mod" element={<FindModPage />} />
+        <Route path="loot" element={<LootPage />} />
+        <Route path="goals" element={<GoalsPage />} />
+        <Route path="new-world" element={<NewWorldPage />} />
+        <Route path="making" element={<MakingPage />} />
+        <Route path="art" element={<ArtPage />} />
+        <Route path="perks" element={<PerksPage />} />
+        <Route path="terrain" element={<TerrainPage />} />
+        <Route path="textures" element={<TexturesPage />} />
+        <Route path="sounds" element={<SoundsPage />} />
+        <Route path="texts" element={<TextsPage />} />
+        <Route path="skins" element={<SkinsPage />} />
+        <Route path="progress" element={<ProgressPage />} />
+        <Route path="configs" element={<ConfigsPage />} />
         <Route path="accounts" element={<AccountsPage />} />
         <Route path="setup" element={<SetupPage />} />
         <Route path="logs" element={<LogsPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="diagnostics" element={<DiagnosticsPage />} />
-        <Route path="history" element={<HistoryPage />} />
+        <Route path="history" element={<StatsPage />} />
+        <Route path="explore" element={<ExplorePage />} />
+        <Route path="guide" element={<GuidePage />} />
+        <Route path="blueprints" element={<BlueprintsPage />} />
+        <Route path="lab" element={<LabPage />} />
+        <Route path="worlds" element={<WorldsPage />} />
+        <Route path="map" element={<MapPage />} />
+        <Route path="servers" element={<ServersPage />} />
+        <Route path="hosting" element={<HostingPage />} />
+        <Route path="screenshots" element={<ScreenshotsPage />} />
+        <Route path="storage" element={<StoragePage />} />
         {RECORDING_ENABLED && <Route path="recording" element={<RecordingPage />} />}
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

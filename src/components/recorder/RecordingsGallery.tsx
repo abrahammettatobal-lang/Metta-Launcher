@@ -1,3 +1,4 @@
+import { ask } from "../../ui/dialogs/ask";
 import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { convertFileSrc } from "@tauri-apps/api/core";
@@ -156,11 +157,9 @@ export function RecordingsGallery({
                   </MiniBtn>
                   <MiniBtn
                     onClick={() => {
-                      const next = prompt(
-                        "Nuevo nombre",
-                        item.name.replace(/\.[^.]+$/, ""),
-                      );
-                      if (next) onRename(item.path, next);
+                      void ask
+                        .text({ title: "Renombrar grabación", initial: item.name.replace(/\.[^.]+$/, "") })
+                        .then((next) => next && onRename(item.path, next));
                     }}
                   >
                     Renombrar
@@ -169,13 +168,14 @@ export function RecordingsGallery({
                   <MiniBtn
                     danger
                     onClick={() => {
-                      if (
-                        confirm(
-                          `¿Eliminar permanentemente «${item.name}»?`,
-                        )
-                      ) {
-                        onDelete(item.path);
-                      }
+                      void ask
+                        .confirm({
+                          title: `¿Eliminar «${item.name}»?`,
+                          message: "La grabación se borra del disco y no se puede recuperar.",
+                          confirmLabel: "Eliminar",
+                          danger: true,
+                        })
+                        .then((yes) => yes && onDelete(item.path));
                     }}
                   >
                     <IconTrash width={12} height={12} />

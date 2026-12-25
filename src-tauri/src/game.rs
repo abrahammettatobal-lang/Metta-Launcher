@@ -6,23 +6,34 @@ use serde::Serialize;
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
 use tauri::AppHandle;
 use tauri::Emitter;
 
-static RUNNING_PID: AtomicU32 = AtomicU32::new(0);
-
-fn instance_id_cell() -> &'static Mutex<String> {
-  static CELL: OnceLock<Mutex<String>> = OnceLock::new();
-  CELL.get_or_init(|| Mutex::new(String::new()))
+/// Partida en marcha. Cada instancia puede tener una como mucho.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RunningGame {
+  pub instance_id: String,
+  pub pid: u32,
+  pub started_at: String,
+  /// El usuario pidió cerrarla: el código de salida no es un fallo del juego.
+  #[serde(skip)]
+  pub stopping: bool,
 }
 
-pub fn set_current_instance_id(id: &str) {
-  if let Ok(mut g) = instance_id_cell().lock() {
-    *g = id.to_owned();
-  }
+fn games() -> &'static Mutex<Vec<RunningGame>> {
+  static CELL: OnceLock<Mutex<Vec<RunningGame>>> = OnceLock::new();
+  CELL.get_or_init(|| Mutex::new(Vec::new()))
 }
+
+fn lock_games() -> std::sync::MutexGuard<'static, Vec<RunningGame>> {
+  games().lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Tiempo que se espera a que Minecraft guarde el mundo antes de forzar el cierre.
+const GRACEFUL_STOP: Duration = Duration::from_secs(20);
 
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -39,43 +50,93 @@ pub struct GameExitPayload {
   pub instance_id: String,
   pub code: Option<i32>,
   pub success: bool,
+  /// `true` si la partida la cerró el usuario desde el launcher.
+  pub stopped_by_user: bool,
   /// Last lines from stdout+stderr for crash diagnosis (Minecraft logs mostly to stdout).
   pub log_tail: Vec<String>,
   #[serde(default)]
   pub stderr_tail: Vec<String>,
 }
 
-fn kill_pid(pid: u32) {
+/// Pide al proceso que se cierre (Minecraft guarda el mundo) o lo fuerza.
+pub(crate) fn signal_pid(pid: u32, force: bool) {
   if pid == 0 {
     return;
   }
   #[cfg(windows)]
   {
-    let _ = Command::new("taskkill").no_console()
-      .args(["/PID", &pid.to_string(), "/F", "/T"])
+    let id = pid.to_string();
+    let mut args = vec!["/PID", id.as_str(), "/T"];
+    if force {
+      args.push("/F");
+    }
+    let _ = Command::new("taskkill")
+      .no_console()
+      .args(args)
       .stdout(Stdio::null())
       .stderr(Stdio::null())
       .status();
   }
   #[cfg(unix)]
   {
-    let _ = Command::new("kill").no_console()
-      .args(["-9", &pid.to_string()])
+    let _ = Command::new("kill")
+      .args([if force { "-KILL" } else { "-TERM" }, &pid.to_string()])
       .stdout(Stdio::null())
       .stderr(Stdio::null())
       .status();
   }
 }
 
-pub fn stop_game_process() -> Result<(), String> {
-  let pid = RUNNING_PID.swap(0, Ordering::SeqCst);
-  kill_pid(pid);
-  Ok(())
+fn is_tracked(pid: u32) -> bool {
+  lock_games().iter().any(|g| g.pid == pid)
 }
 
+/// Cierra la partida de `instance_id`, o todas si es `None`. Espera a que terminen.
+pub fn stop_game_process(instance_id: Option<&str>) -> Result<(), String> {
+  let pids: Vec<u32> = {
+    let mut games = lock_games();
+    games
+      .iter_mut()
+      .filter(|g| instance_id.map_or(true, |id| g.instance_id == id))
+      .map(|g| {
+        g.stopping = true;
+        g.pid
+      })
+      .collect()
+  };
+  if pids.is_empty() {
+    return Ok(());
+  }
+  for pid in &pids {
+    signal_pid(*pid, false);
+  }
+  let started = Instant::now();
+  while started.elapsed() < GRACEFUL_STOP {
+    if !pids.iter().any(|p| is_tracked(*p)) {
+      return Ok(());
+    }
+    std::thread::sleep(Duration::from_millis(150));
+  }
+  for pid in pids.iter().filter(|p| is_tracked(**p)) {
+    signal_pid(*pid, true);
+  }
+  let forced = Instant::now();
+  while forced.elapsed() < Duration::from_secs(5) {
+    if !pids.iter().any(|p| is_tracked(*p)) {
+      return Ok(());
+    }
+    std::thread::sleep(Duration::from_millis(100));
+  }
+  Err("Minecraft no respondió al cierre. Ciérralo desde el administrador de tareas.".into())
+}
+
+/// PID de la última partida abierta (la grabadora sigue esa ventana).
 pub fn running_pid() -> Option<u32> {
-  let pid = RUNNING_PID.load(Ordering::SeqCst);
-  if pid == 0 { None } else { Some(pid) }
+  lock_games().last().map(|g| g.pid)
+}
+
+pub fn running_games() -> Vec<RunningGame> {
+  lock_games().clone()
 }
 
 fn push_log_tail(tail: &Arc<Mutex<Vec<String>>>, line: String) {
@@ -92,10 +153,19 @@ fn stream_game_output(
   app: AppHandle,
   instance_id: String,
   stream: &str,
-  reader: impl BufRead + Send + 'static,
+  mut reader: impl BufRead + Send + 'static,
   log_tail: Arc<Mutex<Vec<String>>>,
 ) {
-  for line in reader.lines().map_while(Result::ok) {
+  let mut raw = Vec::new();
+  // Por bytes y no con `lines()`: una línea que no sea UTF-8 cortaría la lectura,
+  // el pipe se llenaría y el juego se quedaría congelado.
+  loop {
+    raw.clear();
+    match reader.read_until(b'\n', &mut raw) {
+      Ok(0) | Err(_) => break,
+      Ok(_) => {}
+    }
+    let line = decode_log_line(&raw);
     push_log_tail(&log_tail, line.clone());
     let ts = chrono::Utc::now().to_rfc3339();
     let _ = app.emit(
@@ -110,8 +180,35 @@ fn stream_game_output(
   }
 }
 
+/// NeoForge colorea la consola con códigos (`\x1b[32m`) que aquí solo ensucian.
+fn without_colors(line: &str) -> String {
+  let mut parts = line.split("\x1b[");
+  let mut out = parts.next().unwrap_or_default().to_string();
+  for part in parts {
+    let end = part.find(|c: char| c.is_ascii_alphabetic()).map_or(part.len(), |i| i + 1);
+    out.push_str(&part[end..]);
+  }
+  out
+}
+
+fn decode_log_line(raw: &[u8]) -> String {
+  crate::crash::hide_secrets(without_colors(&String::from_utf8_lossy(raw)).trim_end_matches(['\r', '\n']))
+}
+
+/// Código de salida. En Linux y macOS, a un proceso que mata el sistema (sin memoria, un fallo
+/// del controlador gráfico) le corresponde 128 más la señal, como en la terminal.
+pub(crate) fn exit_code(status: &std::process::ExitStatus) -> Option<i32> {
+  #[cfg(unix)]
+  if let Some(signal) = std::os::unix::process::ExitStatusExt::signal(status) {
+    return Some(128 + signal);
+  }
+  status.code()
+}
+
+const ARG_FILE: &str = ".metta-java-args.txt";
+
 fn write_java_arg_file(cwd: &Path, args: &[String]) -> Result<PathBuf, String> {
-  let path = cwd.join(".metta-java-args.txt");
+  let path = cwd.join(ARG_FILE);
   let mut file = std::fs::File::create(&path).map_err(|e| e.to_string())?;
   for arg in args {
     let arg = paths::strip_extended_path_prefix(arg);
@@ -131,11 +228,9 @@ pub fn spawn_game_process(
   extra_env: Vec<(String, String)>,
   instance_id: String,
 ) -> Result<(), String> {
-  if RUNNING_PID.load(Ordering::SeqCst) != 0 {
-    return Err("Ya hay un proceso de juego en ejecución.".into());
+  if lock_games().iter().any(|g| g.instance_id == instance_id) {
+    return Err("Esta instancia ya está abierta.".into());
   }
-
-  set_current_instance_id(&instance_id);
 
   let cwd_path = PathBuf::from(&cwd);
   std::fs::create_dir_all(&cwd_path).map_err(|e| e.to_string())?;
@@ -172,7 +267,12 @@ pub fn spawn_game_process(
     .map_err(|e| java::map_java_spawn_error(&java, e))?;
 
   let pid = child.id();
-  RUNNING_PID.store(pid, Ordering::SeqCst);
+  lock_games().push(RunningGame {
+    instance_id: instance_id.clone(),
+    pid,
+    started_at: chrono::Utc::now().to_rfc3339(),
+    stopping: false,
+  });
 
   let stdout = child
     .stdout
@@ -203,11 +303,22 @@ pub fn spawn_game_process(
   let iid_wait = instance_id.clone();
   std::thread::spawn(move || {
     let status = child.wait().ok();
-    let _ = stdout_handle.join();
-    let _ = stderr_handle.join();
-    RUNNING_PID.store(0, Ordering::SeqCst);
-    let code = status.as_ref().and_then(|s| s.code());
-    let success = status.map(|s| s.success()).unwrap_or(false);
+    // Lleva la clave de la sesión: no se queda en el disco.
+    let _ = std::fs::remove_file(cwd_path.join(ARG_FILE));
+    // Un programa que abrió el juego puede seguir usando su salida: no se le espera para dar
+    // la partida por cerrada.
+    let closed = Instant::now();
+    while !(stdout_handle.is_finished() && stderr_handle.is_finished()) && closed.elapsed() < Duration::from_secs(3) {
+      std::thread::sleep(Duration::from_millis(20));
+    }
+    let stopped_by_user = {
+      let mut games = lock_games();
+      let stopping = games.iter().any(|g| g.pid == pid && g.stopping);
+      games.retain(|g| g.pid != pid);
+      stopping
+    };
+    let code = status.as_ref().and_then(exit_code);
+    let success = stopped_by_user || status.map(|s| s.success()).unwrap_or(false);
     if let Some(hid) = history_id {
       let _ = db.launch_history_finish(hid, code, success);
     }
@@ -227,6 +338,7 @@ pub fn spawn_game_process(
         instance_id: iid_wait,
         code,
         success,
+        stopped_by_user,
         log_tail: tail,
         stderr_tail: stderr_only,
       },
@@ -234,4 +346,40 @@ pub fn spawn_game_process(
   });
 
   Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn invalid_utf8_does_not_cut_the_line() {
+    assert_eq!(decode_log_line(b"[Chat] hola\r\n"), "[Chat] hola");
+    assert_eq!(decode_log_line(b"\x1b[m\x1b[1;32m[main/INFO]: hola\x1b[m\n"), "[main/INFO]: hola");
+    let line = decode_log_line(b"a\xf1o nuevo\n");
+    assert!(line.starts_with('a') && line.ends_with("o nuevo"));
+  }
+
+  #[test]
+  fn log_tail_keeps_only_the_last_lines() {
+    let tail = Arc::new(Mutex::new(Vec::new()));
+    for i in 0..200 {
+      push_log_tail(&tail, i.to_string());
+    }
+    let lines = tail.lock().unwrap();
+    assert_eq!(lines.len(), 96);
+    assert_eq!(lines.last().unwrap(), "199");
+  }
+
+  #[cfg(unix)]
+  #[test]
+  fn a_killed_game_has_an_exit_code() {
+    let run = |script: &str| exit_code(&Command::new("sh").args(["-c", script]).status().unwrap());
+    assert_eq!((run("kill -9 $$"), run("exit 3"), run("true")), (Some(137), Some(3), Some(0)));
+  }
+
+  #[test]
+  fn stopping_without_games_is_ok() {
+    assert!(stop_game_process(Some("no-existe")).is_ok());
+  }
 }

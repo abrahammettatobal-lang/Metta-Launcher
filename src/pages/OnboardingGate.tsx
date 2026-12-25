@@ -43,7 +43,7 @@ export function SetupPage() {
           const accounts = await accountsList();
           if (
             !accounts.some(
-              (a) => a.kind === "offline" && a.username === name.trim(),
+              (a) => a.kind === "offline" && a.username.toLowerCase() === name.trim().toLowerCase(),
             )
           )
             await accountAddOffline(name.trim());

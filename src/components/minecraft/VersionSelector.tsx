@@ -9,9 +9,9 @@ import { cx } from "../../ui/cx";
 
 const CATEGORY_TABS: { id: VersionCategoryId | "all"; label: string }[] = [
   { id: "all", label: "Todas" },
-  { id: "release", label: "Release" },
-  { id: "prerelease", label: "Pre-release" },
-  { id: "snapshot", label: "Snapshot" },
+  { id: "release", label: "Estables" },
+  { id: "prerelease", label: "Preliminares" },
+  { id: "snapshot", label: "Snapshots" },
   { id: "beta", label: "Beta" },
   { id: "alpha", label: "Alpha" },
 ];
@@ -28,7 +28,7 @@ export function VersionSelector({
   loading?: boolean;
 }) {
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState<VersionCategoryId | "all">("all");
+  const [category, setCategory] = useState<VersionCategoryId | "all">("release");
 
   const groups = useMemo(() => {
     if (!catalog) return [];
@@ -38,7 +38,7 @@ export function VersionSelector({
   const totalVisible = groups.reduce((n, g) => n + g.versions.length, 0);
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       <Field
         label="Buscar versión"
         placeholder="p. ej. 1.20.1, b1.7.3, 24w…"
@@ -47,19 +47,18 @@ export function VersionSelector({
         disabled={loading || !catalog}
       />
 
-      <div className="flex flex-wrap gap-1.5">
+      <div className="chips">
         {CATEGORY_TABS.map((tab) => (
           <button
             key={tab.id}
             type="button"
             disabled={loading || !catalog}
-            onClick={() => setCategory(tab.id)}
-            className={cx(
-              "rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors",
-              category === tab.id
-                ? "border-gold-500/50 bg-gold-haze text-gold-100"
-                : "border-line bg-canvas-deep/50 text-ink-muted hover:border-line-strong",
-            )}
+            onClick={() => {
+              setCategory(tab.id);
+              setQuery("");
+            }}
+            aria-pressed={category === tab.id}
+            className={cx("chip", category === tab.id && !query.trim() && "on")}
           >
             {tab.label}
           </button>
@@ -98,8 +97,7 @@ export function VersionSelector({
 
       {catalog && !loading && (
         <p className="text-[11.5px] text-ink-faint">
-          {catalog.all.length} versiones en el manifiesto oficial · mostrando{" "}
-          {totalVisible}
+          {totalVisible} de {catalog.all.length} versiones
         </p>
       )}
     </div>

@@ -44,7 +44,17 @@ pub fn write_instance_meta(db: &Db, row: &InstanceRow) -> Result<(), String> {
   let dir = instance_dir(&root, &row.instance_path);
   fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
   let json = serde_json::to_string_pretty(row).map_err(|e| e.to_string())?;
-  fs::write(meta_path(&dir), json).map_err(|e| e.to_string())
+  crate::paths::write_atomic(&meta_path(&dir), json.as_bytes())
+}
+
+/// La carpeta del launcher no está pero debería: un disco externo o de red sin conectar.
+/// Crearla vacía haría que desaparecieran todas las instancias de la biblioteca.
+pub fn root_lost(db: &Db, root: &Path) -> bool {
+  !root.join("instances").is_dir() && crate::db::instances_list(db).is_ok_and(|rows| !rows.is_empty())
+}
+
+pub fn lost_text(root: &Path) -> String {
+  format!("No se encuentra la carpeta «{}». Si está en otro disco, conéctalo y vuelve a intentarlo.", root.display())
 }
 
 /// Publish the new directory only after its worlds and metadata have been copied.
@@ -86,6 +96,7 @@ pub fn duplicate_instance(db: &Db, id: &str) -> Result<(), String> {
   crate::db::instance_upsert(db, &row)
 }
 
+/// Los enlaces se copian por dentro: con un enlace, jugar en la copia cambiaría los mundos de la otra.
 fn copy_instance_contents(src: &Path, dest: &Path, top: bool) -> std::io::Result<()> {
   for entry in fs::read_dir(src)? {
     let entry = entry?;
@@ -98,8 +109,13 @@ fn copy_instance_contents(src: &Path, dest: &Path, top: bool) -> std::io::Result
       copy_instance_contents(&entry.path(), &target, false)?;
     } else if kind.is_file() {
       fs::copy(entry.path(), target)?;
-    } else {
-      return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, format!("No se pudo copiar el enlace {:?}", entry.path())));
+    } else if let Ok(real) = dunce::canonicalize(entry.path()) {
+      if real.is_file() {
+        fs::copy(real, target)?;
+      } else if real.is_dir() && !dunce::canonicalize(src)?.starts_with(&real) && !dunce::canonicalize(dest)?.starts_with(&real) {
+        fs::create_dir(&target)?;
+        copy_instance_contents(&real, &target, false)?;
+      }
     }
   }
   Ok(())
@@ -165,7 +181,9 @@ pub fn remove_instance_files(db: &Db, row: &InstanceRow) -> Result<(), String> {
   let root = launcher_root(db);
   let dir = instance_dir(&root, &row.instance_path);
   if dir.exists() {
-    fs::remove_dir_all(&dir).map_err(|e| format!("No se pudo borrar la carpeta de la instancia: {e}"))?;
+    // La ficha viaja con la carpeta: al restaurarla, la biblioteca la reconoce.
+    write_instance_meta(db, row)?;
+    crate::trash::move_to_trash(&root, &dir, "instance")?;
   }
   Ok(())
 }
@@ -173,6 +191,9 @@ pub fn remove_instance_files(db: &Db, row: &InstanceRow) -> Result<(), String> {
 /// Import instance folders from disk into SQLite and drop stale DB rows.
 pub fn sync_instances_from_disk(db: &Db) -> Result<u32, String> {
   let root = launcher_root(db);
+  if root_lost(db, &root) {
+    return Err(lost_text(&root));
+  }
   let instances_root = root.join("instances");
   fs::create_dir_all(&instances_root).map_err(|e| e.to_string())?;
 
@@ -212,10 +233,10 @@ pub fn sync_instances_from_disk(db: &Db) -> Result<u32, String> {
 
     let rel = format!("instances/{id}");
     let dir = entry.path();
-    let mut row = read_instance_meta(&dir).unwrap_or_else(|| recovered_instance_row(&id, &rel));
+    // Lo último que se jugó solo sirve si no hay ficha: esta puede ser más nueva.
+    let mut row = read_instance_meta(&dir).unwrap_or_else(|| enrich_from_launch_cache(recovered_instance_row(&id, &rel), &dir));
     row.id = id.clone();
     row.instance_path = rel;
-    row = enrich_from_launch_cache(row, &dir);
     crate::db::instance_upsert(db, &row)?;
     write_instance_meta(db, &row)?;
     known_ids.insert(id);
@@ -254,6 +275,66 @@ mod tests {
     assert_eq!(copy.name, "Supervivencia (copia)");
     assert!(copy.last_played_at.is_none());
     assert!(!dest.join(".metta-java-args.txt").exists());
+    drop(db);
+    fs::remove_dir_all(root).unwrap();
+  }
+
+  fn library() -> (PathBuf, Db, InstanceRow) {
+    let root = std::env::temp_dir().join(format!("metta-lib-test-{}", Uuid::new_v4()));
+    fs::create_dir_all(&root).unwrap();
+    let db = Db::open(&root.join("test.db")).unwrap();
+    db.setting_set("launcherRoot", root.join("disco").to_str().unwrap()).unwrap();
+    let id = Uuid::new_v4().to_string();
+    let row = InstanceRow { name: "Mía".into(), minecraft_version: "1.21.11".into(), ..recovered_instance_row(&id, &format!("instances/{id}")) };
+    crate::db::instance_upsert(&db, &row).unwrap();
+    write_instance_meta(&db, &row).unwrap();
+    (root, db, row)
+  }
+
+  #[test]
+  fn an_unplugged_disk_does_not_empty_the_library() {
+    let (root, db, row) = library();
+    let (disk, away) = (launcher_root(&db), root.join("desconectado"));
+    db.launch_history_insert_start(&row.id).unwrap();
+    fs::rename(&disk, &away).unwrap();
+    assert!(sync_instances_from_disk(&db).unwrap_err().contains("conéctalo"));
+    // El punto de montaje sigue ahí, vacío.
+    fs::create_dir_all(&disk).unwrap();
+    assert!(sync_instances_from_disk(&db).is_err());
+    assert_eq!(crate::db::instances_list(&db).unwrap().len(), 1);
+    fs::remove_dir(&disk).unwrap();
+    fs::rename(&away, &disk).unwrap();
+    assert_eq!(sync_instances_from_disk(&db).unwrap(), 0);
+    // Borrada a mano, sí desaparece; pero si vuelve, sus partidas también.
+    let (dir, aside) = (instance_dir(&disk, &row.instance_path), root.join("aparte"));
+    fs::rename(&dir, &aside).unwrap();
+    sync_instances_from_disk(&db).unwrap();
+    assert!(crate::db::instances_list(&db).unwrap().is_empty());
+    fs::write(aside.join(".launch-cache.json"), r#"{"mcVersion":"1.20.1"}"#).unwrap();
+    fs::rename(&aside, &dir).unwrap();
+    assert_eq!(sync_instances_from_disk(&db).unwrap(), 1);
+    let back = crate::db::instance_get(&db, &row.id).unwrap().unwrap();
+    assert_eq!((back.name.as_str(), back.minecraft_version.as_str()), ("Mía", "1.21.11"));
+    assert_eq!(crate::system::launch_history_list(&db, 5).unwrap()[0].instance_name.as_deref(), Some("Mía"));
+    drop(db);
+    fs::remove_dir_all(root).unwrap();
+  }
+
+  #[cfg(unix)]
+  #[test]
+  fn linked_folders_are_copied_inside() {
+    let (root, db, row) = library();
+    let dir = instance_dir(&launcher_root(&db), &row.instance_path);
+    fs::create_dir_all(root.join("mundos/uno")).unwrap();
+    fs::write(root.join("mundos/uno/level.dat"), "x").unwrap();
+    std::os::unix::fs::symlink(root.join("mundos"), dir.join("saves")).unwrap();
+    std::os::unix::fs::symlink(&dir, dir.join("bucle")).unwrap();
+    std::os::unix::fs::symlink(root.join("nada"), dir.join("roto")).unwrap();
+    duplicate_instance(&db, &row.id).unwrap();
+    let copy = crate::db::instances_list(&db).unwrap().into_iter().find(|r| r.id != row.id).unwrap();
+    let dest = instance_dir(&launcher_root(&db), &copy.instance_path);
+    assert!(dest.join("saves/uno/level.dat").is_file() && !dest.join("saves").is_symlink());
+    assert!(!dest.join("bucle").exists() && !dest.join("roto").exists());
     drop(db);
     fs::remove_dir_all(root).unwrap();
   }

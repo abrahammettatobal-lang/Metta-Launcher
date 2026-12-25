@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { listDirCmd, pathExists, removeFileCmd } from "../bridge";
+import { listDirCmd, pathExists } from "../bridge";
 
 /** CurseForge suele publicar mods como .zip; Fabric solo carga .jar en mods/. */
 export function normalizeModpackModFileName(fileName: string): string {
@@ -26,11 +26,9 @@ export async function repairModpackModExtensions(instancePath: string): Promise<
     const jarName = `${e.name.slice(0, -4)}.jar`;
     const from = `${rel}/${e.name}`;
     const to = `${rel}/${jarName}`;
-    if (await pathExists(to)) {
-      await removeFileCmd(from);
-    } else {
-      await invoke("move_path_cmd", { from, to });
-    }
+    // Con los dos, ya se carga el .jar; el .zip es de la persona y puede ser otra cosa.
+    if (await pathExists(to)) continue;
+    await invoke("move_path_cmd", { from, to });
     fixed += 1;
   }
   return fixed;

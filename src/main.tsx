@@ -1,7 +1,8 @@
 import { Component, StrictMode, useEffect, type ErrorInfo, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { HashRouter } from "react-router-dom";
+import { createHashRouter, RouterProvider, useRouteError } from "react-router-dom";
 import "./index.css";
+import "./styles/lists.css";
 import { App } from "./App";
 import { ToastProvider, ToastBridge } from "./ui/Toast";
 import { UpdateProvider } from "./components/UpdateProvider";
@@ -54,6 +55,28 @@ function BootShell({ children }: { children: ReactNode }) {
   return children;
 }
 
+/** Los fallos de fuera de las pantallas los enseña RootErrorBoundary, no el enrutador. */
+function Rethrow(): never {
+  throw useRouteError();
+}
+
+// Las rutas se declaran en App; este enrutador permite además avisar antes de
+// salir de una pantalla con cambios sin guardar.
+const router = createHashRouter([
+  {
+    path: "*",
+    errorElement: <Rethrow />,
+    element: (
+      <ToastProvider>
+        <UpdateProvider>
+          <ToastBridge />
+          <App />
+        </UpdateProvider>
+      </ToastProvider>
+    ),
+  },
+]);
+
 const rootEl = document.getElementById("root");
 if (!rootEl) {
   hideBootFallback();
@@ -64,14 +87,7 @@ createRoot(rootEl).render(
   <StrictMode>
     <RootErrorBoundary>
       <BootShell>
-        <HashRouter>
-          <ToastProvider>
-            <UpdateProvider>
-              <ToastBridge />
-              <App />
-            </UpdateProvider>
-          </ToastProvider>
-        </HashRouter>
+        <RouterProvider router={router} />
       </BootShell>
     </RootErrorBoundary>
   </StrictMode>,

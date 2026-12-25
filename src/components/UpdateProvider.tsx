@@ -10,7 +10,10 @@ import {
 import { motion, AnimatePresence } from "framer-motion";
 import { settingGet } from "../services/bridge";
 import { subscribeLaunchProgress } from "../services/launchProgress";
-import { subscribeGameExit } from "../services/downloads/downloadEvents";
+import { getRunningGames, subscribeRunningGames } from "../services/runningGames";
+import { activeHosts, subscribeHosts } from "../services/hosting/hostStore";
+import { launchingInstance } from "../services/launchInstance";
+import { toastInfo } from "../utils/tap";
 import {
   checkAppUpdate,
   installAppUpdate,
@@ -18,6 +21,7 @@ import {
 } from "../services/updateService";
 import { MettaMark } from "../ui/icons";
 
+const SEEN = "metta.update.seen";
 const CHECK_INTERVAL_MS = 60 * 60 * 1000;
 /** Al volver a la ventana solo se comprueba si pasó al menos este tiempo. */
 const FOCUS_THROTTLE_MS = 10 * 60 * 1000;
@@ -98,6 +102,11 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
           }
         } else {
           setPhase("idle");
+          // No se puede instalar sola: se avisa una vez por versión.
+          if (!manual && status.updateAvailable && !status.native && status.latestVersion && localStorage.getItem(SEEN) !== status.latestVersion) {
+            localStorage.setItem(SEEN, status.latestVersion);
+            toastInfo(`Hay una versión nueva: ${status.latestVersion}`, "Descárgala desde Ajustes, en «Acerca de».");
+          }
         }
         return status;
       } catch (e) {
@@ -134,22 +143,27 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
     };
     const offProgress = subscribeLaunchProgress((p) => {
       const wasBusy = gameBusy.current;
-      gameBusy.current = !["idle", "done", "error"].includes(p.phase);
+      gameBusy.current =
+        getRunningGames().length > 0 || activeHosts().length > 0 || !["idle", "done", "error"].includes(p.phase);
       if (wasBusy && !gameBusy.current && p.phase === "error") installPending();
     });
     let exitTimer = 0;
-    const offExit = subscribeGameExit(() => {
-      gameBusy.current = false;
+    const recheck = () => {
+      gameBusy.current = getRunningGames().length > 0 || activeHosts().length > 0 || launchingInstance() !== null;
       window.clearTimeout(exitTimer);
-      exitTimer = window.setTimeout(installPending, 2000);
-    });
+      if (!gameBusy.current) exitTimer = window.setTimeout(installPending, 2000);
+    };
+    const offGames = subscribeRunningGames(recheck);
+    // Un servidor propio encendido también tiene gente jugando.
+    const offHosts = subscribeHosts(recheck);
     return () => {
       window.clearTimeout(bootTimer);
       window.clearTimeout(exitTimer);
       window.clearInterval(timer);
       window.removeEventListener("focus", onFocus);
       offProgress();
-      void offExit.then((off) => off());
+      offGames();
+      offHosts();
     };
   }, [runCheck, installNow]);
 

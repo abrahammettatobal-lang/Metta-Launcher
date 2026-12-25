@@ -6,6 +6,7 @@ import {
   readTextFile,
   writeTextFile,
 } from "../bridge";
+import { downloadBatch, type BatchFile } from "../api/downloads";
 import { ensureAssetIndex, ensureAssetObjects } from "./assetService";
 import {
   libraryArtifactRef,
@@ -27,10 +28,28 @@ export async function loadMergedVersionJson(
   if (!(await pathExists(vRel))) return null;
   try {
     const raw = JSON.parse(await readTextFile(vRel)) as McVersionJson;
-    return mergeInheritedVersionJson(raw);
+    return await mergeInheritedVersionJson(raw);
   } catch {
     return null;
   }
+}
+
+/** La ficha de la versión: la guardada o, si falta o está rota, la de Mojang. */
+export async function ensureVersionJson(minecraftVersion: string, onStep?: (msg: string) => void): Promise<McVersionJson> {
+  const saved = await loadMergedVersionJson(minecraftVersion);
+  if (saved) {
+    onStep?.("Ficha de la versión al día");
+    return saved;
+  }
+  const vRel = versionJsonRel(minecraftVersion);
+  await mkdirAllCmd(`shared/versions/${minecraftVersion}`);
+  onStep?.("Buscando la versión…");
+  const url = await fetchVersionJsonUrl(await fetchVersionManifest(), minecraftVersion);
+  onStep?.("Descargando la ficha de la versión…");
+  await downloadFileCmd(`version-json-${minecraftVersion}`, url, vRel, undefined);
+  const merged = await mergeInheritedVersionJson(JSON.parse(await readTextFile(vRel)) as McVersionJson);
+  await writeTextFile(vRel, JSON.stringify(merged, null, 2));
+  return merged;
 }
 
 export async function installVanillaSide(
@@ -40,53 +59,37 @@ export async function installVanillaSide(
   onStep?: (msg: string, done?: number, total?: number) => void,
   options?: { skipClientJar?: boolean },
 ): Promise<McVersionJson> {
-  const vRel = versionJsonRel(minecraftVersion);
-  await mkdirAllCmd(`shared/versions/${minecraftVersion}`);
-
-  let merged = await loadMergedVersionJson(minecraftVersion);
-
-  if (!merged) {
-    onStep?.("Fetching manifest…");
-    const man = await fetchVersionManifest();
-    const vUrl = await fetchVersionJsonUrl(man, minecraftVersion);
-    onStep?.("Downloading version JSON…");
-    await downloadFileCmd(`version-json-${minecraftVersion}`, vUrl, vRel, undefined);
-    const raw = JSON.parse(await readTextFile(vRel)) as McVersionJson;
-    merged = await mergeInheritedVersionJson(raw);
-    await writeTextFile(vRel, JSON.stringify(merged, null, 2));
-  } else {
-    onStep?.("Using cached version JSON…");
-  }
+  const merged = await ensureVersionJson(minecraftVersion, onStep);
 
   const client = merged.downloads?.client;
   if (!client?.url && !options?.skipClientJar) {
-    throw new Error("Version JSON missing client.jar");
+    throw new Error("La ficha de esta versión no trae el enlace de Minecraft. Repara la instancia.");
   }
   const jarRel = `shared/versions/${minecraftVersion}/${minecraftVersion}.jar`;
   if (options?.skipClientJar) {
     onStep?.("Client.jar personalizado: omitiendo descarga oficial…");
   } else if (!(await pathExists(jarRel))) {
-    onStep?.("Downloading client.jar…");
+    onStep?.("Descargando Minecraft…");
     await downloadFileCmd(`client-${minecraftVersion}`, client!.url, jarRel, client!.sha1);
   } else {
-    onStep?.("Using cached client.jar…");
+    onStep?.("Minecraft al día");
   }
 
   await ensureLibrariesDownloaded(merged, os, onStep);
 
-  onStep?.("Extracting natives…");
+  onStep?.("Preparando nativos…");
   const nativeCount = await extractNativesForVersion(merged.libraries, os, "", nativesRel);
-  onStep?.(`Extracted ${nativeCount} native bundles`);
+  onStep?.(`${nativeCount} paquetes de nativos listos`);
 
   const idx = merged.assetIndex;
-  if (!idx) throw new Error("Version JSON missing assetIndex");
-  onStep?.("Asset index…");
+  if (!idx) throw new Error("La ficha de esta versión no trae la lista de recursos. Repara la instancia.");
+  onStep?.("Lista de recursos…");
   const indexData = await ensureAssetIndex("", idx.id, idx.url, idx.sha1);
-  onStep?.("Asset objects…");
+  onStep?.("Comprobando recursos…");
   await ensureAssetObjects(
     "",
     indexData,
-    (d, t) => onStep?.(`assets ${d}/${t}`),
+    (d, t, batch) => onStep?.(batch?.totalBytes ? `assets ${d}/${t} ${batch.bytes}/${batch.totalBytes}` : `assets ${d}/${t}`),
     idx.id,
     idx.sha1,
   );
@@ -94,41 +97,28 @@ export async function installVanillaSide(
   return merged;
 }
 
+/** Paso repetido muchas veces por segundo: se enseña, pero no se guarda en los registros. */
+export const LIBRARY_STEP = "Descargando librerías…";
+
 /** Download any library artifacts from a merged version JSON that are not on disk yet. */
 export async function ensureLibrariesDownloaded(
   merged: McVersionJson,
   os: McOs,
   onStep?: (msg: string, done?: number, total?: number) => void,
 ): Promise<void> {
-  const libDownloads: Array<{ rel: string; url: string; sha1?: string; label: string }> = [];
+  const wanted = new Map<string, BatchFile>();
   for (const lib of merged.libraries) {
     const art = libraryArtifactRef(lib, os);
     if (!art?.url) continue;
-    libDownloads.push({
-      rel: `shared/libraries/${art.relPath}`.replace(/\\/g, "/"),
-      url: art.url,
-      sha1: art.sha1,
-      label: lib.name ?? art.relPath.split("/").pop() ?? art.relPath,
-    });
+    const path = `shared/libraries/${art.relPath}`.replace(/\\/g, "/");
+    wanted.set(path, { url: art.url, path, sha1: art.sha1 });
   }
-  const missingLibs = new Set(await missingPathsCmd(libDownloads.map((l) => l.rel)));
-  const pending = libDownloads.filter((l) => missingLibs.has(l.rel));
+  const missing = new Set(await missingPathsCmd([...wanted.keys()]));
+  const pending = [...wanted.values()].filter((f) => missing.has(f.path));
   if (pending.length === 0) {
-    onStep?.("Libraries already cached");
+    onStep?.("Librerías al día");
     return;
   }
-
-  onStep?.("Downloading libraries…", 0, pending.length);
-  let done = 0;
-  for (const lib of pending) {
-    onStep?.(`Downloading ${lib.label}…`, done, pending.length);
-    try {
-      await downloadFileCmd(`lib-${lib.rel}`, lib.url, lib.rel, lib.sha1 ?? null);
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      throw new Error(`No se pudo descargar ${lib.label}: ${msg}`);
-    }
-    done += 1;
-    onStep?.(`Downloaded ${lib.label}`, done, pending.length);
-  }
+  onStep?.(`Descargando ${pending.length} librerías…`, 0, pending.length);
+  await downloadBatch(pending, (p) => onStep?.(LIBRARY_STEP, p.done, p.total));
 }

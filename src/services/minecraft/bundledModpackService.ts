@@ -1,12 +1,9 @@
 import {
   appPaths,
-  extractArchiveCmd,
   instanceSave,
   modpackCopyTree,
   modpackCountModJars,
   modpackDetectRoot,
-  modpackInspectZip,
-  modpackPostprocessInstance,
   removeDirRecursive,
   type InstanceRow,
   type LoaderType,
@@ -132,7 +129,7 @@ export async function installBundledModpack(
       total: 1,
     });
     await modpackCopyTree(packRoot, row.instancePath);
-    return finalizeBundledImport(row, meta.modCount, onProgress);
+    return await finalizeBundledImport(row, meta.modCount, onProgress);
   } catch (e) {
     await cleanupFailedImport();
     const msg = e instanceof Error ? e.message : String(e);
@@ -150,60 +147,4 @@ export async function importBundledModpackFromPath(
     throw new Error("La carpeta no es un modpack preempaquetado reconocido.");
   }
   return installBundledModpack(detected.packRoot, detected, instanceName, onProgress);
-}
-
-export async function importBundledModpackFromZip(
-  zipPath: string,
-  instanceName: string,
-  onProgress?: (p: ModpackImportProgress) => void,
-): Promise<InstanceRow> {
-  const report = (p: ModpackImportProgress) => onProgress?.(p);
-
-  report({
-    phase: "detect",
-    message: "Analizando modpack…",
-    current: 0,
-    total: 1,
-  });
-
-  const detected = await modpackInspectZip(zipPath);
-  if (detected.kind !== "bundled") {
-    throw new Error("El ZIP no es un modpack preempaquetado reconocido.");
-  }
-
-  const meta = parseBundledDetectMeta(detected);
-  report({
-    phase: "prepare",
-    message: `Preparando instancia (${meta.minecraftVersion}, ${meta.loaderType})…`,
-    current: 0,
-    total: 1,
-  });
-
-  let row = buildBundledInstanceRow(detected, instanceName);
-  const root = (await appPaths()).launcherRoot;
-  row = await prepareNewInstancePaths(root, row);
-
-  async function cleanupFailedImport() {
-    try {
-      await removeDirRecursive(row.instancePath);
-    } catch {
-      /* ignore */
-    }
-  }
-
-  try {
-    report({
-      phase: "mods",
-      message: `Extrayendo modpack (${meta.modCount || "?"} mods)…`,
-      current: 0,
-      total: 1,
-    });
-    await extractArchiveCmd(zipPath, row.instancePath);
-    await modpackPostprocessInstance(row.instancePath);
-    return finalizeBundledImport(row, meta.modCount, onProgress);
-  } catch (e) {
-    await cleanupFailedImport();
-    const msg = e instanceof Error ? e.message : String(e);
-    throw new Error(msg);
-  }
 }

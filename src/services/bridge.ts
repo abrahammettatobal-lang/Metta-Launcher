@@ -22,6 +22,10 @@ export async function settingSet(key: string, value: string): Promise<void> {
   await invoke("setting_set", { key, value });
 }
 
+/** `null` si la carpeta del launcher está disponible; si no, qué le pasa. */
+export const rootProblem = () => invoke<string | null>("root_problem");
+export const rootRecreate = () => invoke<void>("root_recreate");
+
 export async function launcherSetRoot(path: string): Promise<void> {
   await invoke("launcher_set_root", { path });
 }
@@ -111,6 +115,12 @@ export interface AccountRow {
   createdAt: string;
   updatedAt: string;
 }
+
+/** Memoria en MB y núcleos del equipo. */
+export const machine = () => invoke<{ memoryMb: number | null; cores: number | null }>("machine");
+
+/** Memoria del equipo en MB, o `null` si no se conoce. */
+export const systemMemory = () => invoke<number | null>("system_memory");
 
 export async function accountsList(): Promise<AccountRow[]> {
   return invoke("accounts_list");
@@ -279,8 +289,9 @@ export async function spawnJavaGame(payload: {
   await invoke("spawn_java_game", { req: payload });
 }
 
-export async function stopJavaGame(): Promise<void> {
-  await invoke("stop_java_game");
+/** Cierra una partida; sin identificador, todas. */
+export async function stopJavaGame(instanceId?: string): Promise<void> {
+  await invoke("stop_java_game", { instanceId: instanceId ?? null });
 }
 
 export interface JavaCandidate {
@@ -292,12 +303,9 @@ export async function javaDetect(): Promise<JavaCandidate[]> {
   return invoke("java_detect");
 }
 
-export async function applyMicrosoftSkin(payload: {
-  accountId: string;
-  skinUrl: string;
-  variant: "classic" | "slim";
-}): Promise<void> {
-  return invoke("apply_microsoft_skin", payload);
+/** Versión de un ejecutable concreto; `null` si no existe o no es Java. */
+export async function javaProbe(path: string): Promise<JavaCandidate | null> {
+  return invoke("java_probe", { path });
 }
 
 export async function resetMicrosoftSkin(accountId: string): Promise<void> {
@@ -348,6 +356,10 @@ export interface SystemDiagnostic {
   appDataDir: string;
   tauriVersion: string;
   launcherVersion: string;
+  /** Se puede guardar en la carpeta del launcher. */
+  writable: boolean;
+  /** `null` si el sistema no lo dice. */
+  freeBytes: number | null;
 }
 
 export async function systemDiagnose(): Promise<SystemDiagnostic> {
@@ -360,6 +372,8 @@ export interface NetworkEndpoint {
   ok: boolean;
   latencyMs: number | null;
   error: string | null;
+  /** Segundos que el reloj del equipo va adelantado. */
+  clockSkew: number | null;
 }
 
 export async function networkCheck(): Promise<NetworkEndpoint[]> {
@@ -424,11 +438,38 @@ export async function recommendedJava(minecraftVersion: string): Promise<number>
   return invoke("recommended_java", { minecraftVersion });
 }
 
+export interface ModDependency {
+  modId: string;
+  range: string | null;
+  kind: "required" | "optional" | "breaks";
+}
+
 export interface ModMetadata {
   modId: string | null;
   name: string | null;
   version: string | null;
   loader: string | null;
+  description: string | null;
+  authors: string[];
+  homepage: string | null;
+  license: string | null;
+  icon: string | null;
+  dependencies: ModDependency[];
+  provides: string[];
+  side: "client" | "server" | null;
+}
+
+export interface ModProblem {
+  severity: "error" | "warning";
+  kind: "corrupt" | "loader" | "minecraft" | "missing" | "version" | "conflict" | "duplicate" | "server";
+  fileName: string;
+  modName: string;
+  message: string;
+  otherId: string | null;
+}
+
+export async function modsCheck(instancePath: string, loader: string, gameVersion: string): Promise<ModProblem[]> {
+  return invoke("mods_check", { instancePath, loader, gameVersion });
 }
 
 export async function modParseMetadata(jarPath: string): Promise<ModMetadata> {
@@ -473,13 +514,6 @@ export async function instanceRestoreBackup(
   await invoke("instance_restore_backup", { zipPath, instancePath });
 }
 
-export async function instanceImportZip(
-  zipPath: string,
-  folderName: string,
-): Promise<string> {
-  return invoke("instance_import_zip", { zipPath, folderName });
-}
-
 export interface ModpackDetectResult {
   packRoot: string;
   manifestPath: string | null;
@@ -495,21 +529,11 @@ export async function modpackDetectRoot(path: string): Promise<ModpackDetectResu
   return invoke("modpack_detect_root", { path });
 }
 
-export async function modpackInspectZip(zipPath: string): Promise<ModpackDetectResult> {
-  return invoke("modpack_inspect_zip", { zipPath });
-}
-
 export async function modpackCopyTree(
   packRoot: string,
   instancePath: string,
 ): Promise<void> {
   await invoke("modpack_copy_tree", { packRoot, instancePath });
-}
-
-export async function modpackPostprocessInstance(
-  instancePath: string,
-): Promise<void> {
-  await invoke("modpack_postprocess_instance", { instancePath });
 }
 
 export async function modpackCountModJars(instancePath: string): Promise<number> {
@@ -537,6 +561,8 @@ export interface CurseForgeDownloadInfo {
   fileId: number;
   downloadUrl: string;
   fileName: string;
+  folder: "mods" | "resourcepacks" | "shaderpacks";
+  sha1: string | null;
   dependencies: CurseForgeDependency[];
 }
 
@@ -551,6 +577,9 @@ export async function curseforgeGetDownloadInfo(
     apiKey,
   });
 }
+
+export const curseforgeProjectName = (projectId: number, apiKey: string) =>
+  invoke<string>("curseforge_project_name", { projectId, apiKey });
 
 export async function curseforgeFindCompatibleFile(
   projectId: number,

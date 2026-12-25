@@ -1,0 +1,93 @@
+/* Inventario de un jugador. */
+.slots {
+  display: grid;
+  grid-template-columns: repeat(9, 40px);
+  gap: 3px;
+}
+.bag-gear .slots {
+  grid-template-columns: 40px;
+}
+.slot {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  background: #131415;
+}
+button.slot:not(:disabled):hover {
+  background: #2c2d30;
+}
+.slot.on {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+.slot.magic {
+  background: #221c31;
+}
+.slot img {
+  width: 30px;
+  height: 30px;
+  object-fit: cover;
+  object-position: top;
+  image-rendering: pixelated;
+}
+.slot em {
+  font-size: 12px;
+  font-style: normal;
+  color: var(--faint);
+}
+.slot small {
+  position: absolute;
+  right: 3px;
+  bottom: 1px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 1px 1px 0 #000, 0 0 3px #000;
+  font-variant-numeric: tabular-nums;
+}
+.bag {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+.bag-info {
+  flex: 1 1 170px;
+  min-width: 0;
+  font-size: 13px;
+}
+.bag-info b {
+  font-size: 15px;
+  font-weight: 600;
+}
+.bag-info p {
+  margin-top: 3px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.bag-info ul {
+  margin-top: 8px;
+  color: #b7a3e6;
+}
+.bag-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 2px;
+  margin-top: 8px;
+}
+.bag-results button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 4px;
+  border-radius: 8px;
+  font-size: 13px;
+  text-align: left;
+}
+.bag-results button:hover {
+  background: #232427;
+}

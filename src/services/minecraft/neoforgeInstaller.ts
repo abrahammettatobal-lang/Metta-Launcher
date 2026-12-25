@@ -6,6 +6,7 @@ import {
   runJavaJar,
   writeTextFile,
 } from "../bridge";
+import { installWasInterrupted, runInstaller } from "./installerRun";
 import type { McVersionJson } from "./libraryService";
 import { readNeoForgeVersionJson } from "./loaderVersionJson";
 
@@ -44,14 +45,16 @@ export async function installNeoForgeSide(
   neoKey: string,
   onStep?: (msg: string) => void,
 ): Promise<McVersionJson> {
-  const existing = await readInstalledNeoForgeVersion(neoKey);
+  const slug = neoKey;
+  const workRel = `shared/neoforge_runs/${slug}`;
+  const interrupted = await installWasInterrupted(workRel);
+  const existing = interrupted ? null : await readInstalledNeoForgeVersion(neoKey);
+  if (interrupted) onStep?.("NeoForge: la instalación anterior no terminó; se repite.");
   if (existing) {
     onStep?.("NeoForge: usando instalación existente.");
     return existing;
   }
 
-  const slug = neoKey;
-  const workRel = `shared/neoforge_runs/${slug}`;
   const jarRel = `${workRel}/neoforge-installer.jar`;
   const installerUrl = `https://maven.neoforged.net/releases/net/neoforged/neoforge/${slug}/neoforge-${slug}-installer.jar`;
   await mkdirAllCmd(workRel);
@@ -62,13 +65,15 @@ export async function installNeoForgeSide(
   await ensureLauncherProfilesStub();
   const root = launcherRoot.replace(/\\/g, "/");
   onStep?.("NeoForge: ejecutando instalador…");
-  const output = await runJavaJar({
-    javaPath,
-    jarPath: jarRel,
-    workDir: workRel,
-    args: ["--installClient", root],
-    timeoutSecs: 900,
-  });
+  const output = await runInstaller(workRel, () =>
+    runJavaJar({
+      javaPath,
+      jarPath: jarRel,
+      workDir: workRel,
+      args: ["--installClient", root],
+      timeoutSecs: 900,
+    }),
+  );
   if (output.trim()) {
     onStep?.(output.trim().split(/\r?\n/).slice(-3).join(" "));
   }

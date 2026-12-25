@@ -1,3 +1,4 @@
+import { fetchVersionManifest as readVersionManifest } from "./versionManifestService";
 import {
   downloadFileCmd,
   mkdirAllCmd,
@@ -80,9 +81,6 @@ export interface ResolvedMinecraftVersion extends MinecraftVersionJson {
 
 // ─── Manifest ─────────────────────────────────────────────────────────────────
 
-const MANIFEST_URL =
-  "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
-
 let _manifestCache: MojangVersionManifest | null = null;
 
 /**
@@ -92,13 +90,8 @@ let _manifestCache: MojangVersionManifest | null = null;
 export async function getMojangVersionManifest(): Promise<MojangVersionManifest> {
   if (_manifestCache) return _manifestCache;
   console.log("[MojangManifest] Downloading version_manifest_v2.json");
-  const res = await fetch(MANIFEST_URL);
-  if (!res.ok) {
-    throw new Error(
-      `[MojangManifest] HTTP ${res.status} fetching manifest: ${MANIFEST_URL}`
-    );
-  }
-  _manifestCache = (await res.json()) as MojangVersionManifest;
+  // Sin conexión vale la lista guardada de la última vez.
+  _manifestCache = (await readVersionManifest()) as MojangVersionManifest;
   return _manifestCache;
 }
 

@@ -41,6 +41,8 @@ export interface GameExit {
   instanceId: string;
   code: number | null;
   success: boolean;
+  /** La cerró el usuario desde el launcher: no es un fallo. */
+  stoppedByUser?: boolean;
   logTail?: string[];
   stderrTail?: string[];
 }

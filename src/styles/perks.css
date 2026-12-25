@@ -1,0 +1,79 @@
+.perk-rows > li {
+  padding: 11px 0;
+  border-bottom: 1px solid rgb(255 255 255 / 0.06);
+}
+.perk-rows > li:last-child {
+  border-bottom: 0;
+}
+.perk-rows > li > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+.perk-rows > li > div:first-child > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.perk-rows .slot {
+  flex: none;
+}
+.perk-rows b,
+.perk-rows small {
+  display: block;
+}
+.perk-rows b {
+  font-size: 14px;
+  font-weight: 600;
+}
+.perk-rows small {
+  font-size: 13px;
+  color: var(--muted);
+}
+.perk-more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 10px 0 2px 49px;
+}
+.perk-more > :only-child {
+  flex: 1;
+}
+.perk-kit {
+  display: grid;
+  gap: 8px;
+}
+.perk-kit > div:not(:last-child) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+}
+.perk-kit > div:not(:last-child) > span:nth-child(2) {
+  flex: 1;
+}
+.perk-says {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 8px 24px;
+  font-size: 13.5px;
+}
+.perk-says li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  color: var(--muted);
+}
+.perk-says button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: #27282b;
+  color: var(--text, #ececee);
+}
+.perk-says button:hover {
+  background: #303135;
+}

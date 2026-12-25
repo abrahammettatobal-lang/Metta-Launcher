@@ -1,0 +1,46 @@
+.find-mod {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+  max-width: 640px;
+  font-size: 14px;
+}
+.find-mod h2 {
+  font-size: 22px;
+  font-weight: 600;
+}
+.find-mod h3 {
+  margin-top: 8px;
+  font-weight: 500;
+}
+.find-mod p,
+.find-mod summary,
+.find-mod-step span {
+  color: var(--muted);
+}
+.find-mod ol {
+  display: grid;
+  gap: 10px;
+  padding-left: 20px;
+  list-style: decimal;
+}
+.find-mod ul {
+  padding-left: 20px;
+  list-style: disc;
+}
+.find-mod details ul {
+  max-height: 260px;
+  margin-top: 10px;
+  overflow-y: auto;
+  font-size: 13px;
+}
+.find-mod summary {
+  cursor: pointer;
+}
+.find-mod-step,
+.find-mod-answers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}

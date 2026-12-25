@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 interface TopbarProps {
   eyebrow?: string;
-  title: string;
+  title: ReactNode;
   subtitle?: string;
   actions?: ReactNode;
 }

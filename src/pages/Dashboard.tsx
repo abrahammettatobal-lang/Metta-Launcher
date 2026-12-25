@@ -10,6 +10,7 @@ import {
   type InstanceRow,
 } from "../services/bridge";
 import {
+  resetLaunchProgress,
   subscribeLaunchProgress,
   type LaunchProgress,
 } from "../services/launchProgress";
@@ -17,22 +18,21 @@ import {
   subscribeDownloadProgress,
   onNativeEvent,
 } from "../services/downloads/downloadEvents";
-import { cancelCurrentLaunch, launchInstance } from "../services/launchInstance";
+import { cancelCurrentLaunch, launchInstance, stopInstance } from "../services/launchInstance";
+import { useRunningGames } from "../services/runningGames";
+import { instanceMetaList } from "../services/api/library";
 import {
   forgetServer,
   parseServerAddress,
   recentServers,
 } from "../services/minecraft/serverJoin";
-import { IconPlay, IconPlus, IconSliders, IconX } from "../ui/icons";
+import { IconPlay, IconPlus, IconRefresh, IconSliders, IconX } from "../ui/icons";
 import { formatBytes, loaderLabel } from "../utils/format";
 import { tap } from "../utils/tap";
+import { mineralClass } from "../utils/mineral";
 
 const selectionKey = "metta.selectedInstance";
 const ease = [0.22, 1, 0.36, 1] as const;
-
-export function mineralClass(loader: string): string {
-  return "m-" + (["vanilla", "fabric", "forge", "neoforge", "custom"].includes(loader) ? loader : "custom");
-}
 
 /** Paisaje de fondo del Inicio; va al body para no depender de transforms. */
 function Backdrop() {
@@ -54,15 +54,24 @@ export function Dashboard() {
   const [recents, setRecents] = useState<string[]>([]);
   const serverInput = useRef<HTMLInputElement>(null);
   const cur = instances.find((row) => row.id === selected);
+  const running = useRunningGames();
 
   const reload = useCallback(async () => {
     if (!isTauri()) return;
     try {
-      const [rows, accounts, servers] = await Promise.all([
+      const [list, accounts, servers, metas] = await Promise.all([
         instancesList(),
         accountsList(),
         recentServers(),
+        instanceMetaList(),
       ]);
+      // Favoritas primero; después, las jugadas más recientemente.
+      const favorite = new Set(metas.filter((m) => m.favorite).map((m) => m.instanceId));
+      const rows = [...list].sort(
+        (a, b) =>
+          Number(favorite.has(b.id)) - Number(favorite.has(a.id)) ||
+          (b.lastPlayedAt ?? "").localeCompare(a.lastPlayedAt ?? ""),
+      );
       setInstances(rows);
       setSelected((previous) => {
         const id = previous || localStorage.getItem(selectionKey);
@@ -82,6 +91,11 @@ export function Dashboard() {
     window.addEventListener("metta-session-ended", reload);
     return () => window.removeEventListener("metta-session-ended", reload);
   }, [reload]);
+  useEffect(() => {
+    const pick = (e: Event) => setSelected((e as CustomEvent<string>).detail);
+    window.addEventListener("metta-select-instance", pick);
+    return () => window.removeEventListener("metta-select-instance", pick);
+  }, []);
   useEffect(
     () => subscribeLaunchProgress((p) => setProgress(p.phase === "idle" ? null : p)),
     [],
@@ -102,10 +116,14 @@ export function Dashboard() {
     if (joinOpen) serverInput.current?.focus();
   }, [joinOpen]);
 
-  const playing = progress?.phase === "running";
-  const failed = progress?.phase === "error";
-  const busy =
-    pending || !!(progress && !["error", "done", "idle"].includes(progress.phase));
+  const isOpen = (id: string) => running.some((g) => g.instanceId === id);
+  const playing = isOpen(selected);
+  // El progreso es de una instancia concreta: las demás siguen disponibles.
+  const mine = !!progress && progress.instanceId === selected;
+  const preparing = !!progress && !["error", "done", "idle"].includes(progress.phase);
+  const failed = mine && progress.phase === "error";
+  const busy = playing || pending || (mine && preparing);
+  const otherPreparing = preparing && !mine;
   const serverValid = !server.trim() || !!parseServerAddress(server);
 
   const play = async (joinServer?: string) => {
@@ -123,12 +141,26 @@ export function Dashboard() {
   };
 
   const select = (id: string) => {
-    if (busy) return;
+    if (pending) return;
     setSelected(id);
     localStorage.setItem(selectionKey, id);
   };
 
   if (!loaded) return <div className="stage" />;
+
+  if (!cur && loadError)
+    return (
+      <div className="stage">
+        <Backdrop />
+        <div className="stage-center">
+          <h1 className="stage-title">No se pudo leer tu biblioteca</h1>
+          <p className="stage-meta">Tus instancias siguen en el disco. {loadError}</p>
+          <button type="button" className="play-pill" onClick={() => void reload()}>
+            Reintentar
+          </button>
+        </div>
+      </div>
+    );
 
   if (!cur) {
     return (
@@ -146,11 +178,6 @@ export function Dashboard() {
           <Link to="/create" className="play-pill">
             <IconPlus width={18} height={18} /> Crear instancia
           </Link>
-          {loadError && (
-            <button className="stage-link" onClick={() => void reload()}>
-              No se pudo leer tu biblioteca. Reintentar
-            </button>
-          )}
         </motion.div>
       </div>
     );
@@ -217,15 +244,25 @@ export function Dashboard() {
                   )}
                 </div>
               )}
-              <p className="launch-detail">{detail}</p>
+              <p className="launch-detail">{playing ? "Puedes abrir otra instancia mientras juegas." : detail}</p>
               <div className="launch-actions">
                 {busy && (
-                  <button onClick={() => void tap("Detener", cancelCurrentLaunch)}>
+                  <button type="button" onClick={() => void tap("Detener", () => (playing ? stopInstance(cur.id) : cancelCurrentLaunch()))}>
                     <IconX width={13} height={13} />
                     {playing ? "Cerrar juego" : "Cancelar"}
                   </button>
                 )}
+                {failed && (
+                  <button type="button" className="retry" onClick={() => void play()}>
+                    <IconRefresh width={13} height={13} /> Reintentar
+                  </button>
+                )}
                 <Link to="/logs">{failed ? "Ver registros" : "Ver consola"}</Link>
+                {failed && (
+                  <button type="button" onClick={resetLaunchProgress}>
+                    Cerrar
+                  </button>
+                )}
               </div>
             </motion.div>
           ) : (
@@ -241,10 +278,11 @@ export function Dashboard() {
                 className="play-pill"
                 whileHover={{ scale: 1.03 }}
                 whileTap={{ scale: 0.97 }}
+                disabled={otherPreparing}
                 onClick={() => void play()}
               >
                 <IconPlay width={18} height={18} />
-                {account ? "Jugar" : "Elegir perfil"}
+                {!account ? "Elegir perfil" : otherPreparing ? "Preparando otra…" : "Jugar"}
               </motion.button>
               <button
                 className="stage-link"
@@ -289,18 +327,14 @@ export function Dashboard() {
               {recents.length > 0 && (
                 <div className="join-recent">
                   {recents.map((r) => (
-                    <button
-                      key={r}
-                      type="button"
-                      title="Clic derecho para olvidarlo"
-                      onClick={() => setServer(r)}
-                      onContextMenu={(e) => {
-                        e.preventDefault();
-                        void forgetServer(r).then(() => recentServers().then(setRecents));
-                      }}
-                    >
-                      {r}
-                    </button>
+                    <span key={r}>
+                      <button type="button" onClick={() => setServer(r)}>
+                        {r}
+                      </button>
+                      <button type="button" aria-label={`Olvidar ${r}`} title="Olvidar" onClick={() => void forgetServer(r).then(() => recentServers().then(setRecents))}>
+                        <IconX width={11} height={11} />
+                      </button>
+                    </span>
                   ))}
                 </div>
               )}
@@ -320,11 +354,11 @@ export function Dashboard() {
             key={i.id}
             className={"shelf-item" + (i.id === selected ? " selected" : "")}
             aria-pressed={i.id === selected}
-            disabled={busy && i.id !== selected}
+            disabled={pending && i.id !== selected}
             onClick={() => select(i.id)}
             onDoubleClick={() => {
               select(i.id);
-              if (!busy) void play();
+              if (!busy && !otherPreparing) void play();
             }}
             title={`${i.name} · ${i.minecraftVersion}`}
             initial={{ opacity: 0, y: 12 }}
@@ -333,6 +367,7 @@ export function Dashboard() {
             whileHover={{ y: -4 }}
           >
             <span className={"shelf-block " + mineralClass(i.loaderType)} aria-hidden />
+            {isOpen(i.id) && <span className="shelf-live" title="En juego" />}
             <span className="shelf-name">{i.name}</span>
             {i.id === selected && (
               <motion.span layoutId="shelf-dot" className="shelf-dot" />

@@ -1,0 +1,363 @@
+/* Ayudas para jugar. */
+.recipes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 28px 44px;
+}
+.recipe figcaption {
+  max-width: 300px;
+  margin-top: 10px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.recipe-grid {
+  display: grid;
+  gap: 3px;
+}
+.recipe-cell {
+  position: relative;
+  border-radius: 6px;
+}
+.recipe-cell:hover .slot,
+.pick:hover .slot {
+  background: #2c2d30;
+}
+.recipe-cell > i {
+  position: absolute;
+  top: 0;
+  right: 4px;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+  color: var(--accent);
+}
+.pick {
+  border-radius: 8px;
+}
+.pick.on .slot {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+.rule-list.items > li {
+  gap: 14px;
+  justify-content: flex-start;
+}
+.rule-list.items > li > div {
+  flex: 1;
+  min-width: 0;
+}
+.enchants li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 50px;
+  font-size: 13.5px;
+}
+.enchants b {
+  font-weight: 600;
+}
+.enchants p {
+  font-size: 12px;
+  color: var(--muted);
+}
+.enchants .off b {
+  color: var(--faint);
+}
+.levels {
+  display: flex;
+  flex: none;
+  gap: 3px;
+}
+.levels button {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 9px;
+  border-radius: 8px;
+  background: #131415;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.levels button:hover:not(:disabled) {
+  background: #2c2d30;
+}
+.levels button.on {
+  background: var(--accent);
+  color: #17110d;
+  font-weight: 700;
+}
+.levels button:disabled {
+  opacity: 0.35;
+}
+.steps {
+  margin-top: 18px;
+  counter-reset: step;
+}
+.steps li {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 11px 0;
+  border-top: 1px solid #2a2b2e;
+  font-size: 13.5px;
+  counter-increment: step;
+}
+.steps li::before {
+  content: counter(step);
+  flex: none;
+  width: 14px;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+.steps li > div {
+  flex: 1;
+}
+.steps b {
+  font-weight: 600;
+}
+.steps p {
+  margin-top: 2px;
+  color: #b7a3e6;
+}
+.steps span {
+  flex: none;
+  color: var(--muted);
+}
+.ores li,
+.ore-foot {
+  display: grid;
+  grid-template-columns: 40px minmax(120px, 230px) 84px minmax(0, 2fr);
+  align-items: center;
+  gap: 14px;
+  padding: 7px 0;
+}
+.ore-name b {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.ore-name p {
+  font-size: 12px;
+  color: var(--muted);
+}
+.ores strong {
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ore-plot {
+  position: relative;
+  height: 40px;
+  border-bottom: 1px solid #333438;
+}
+.ore-plot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.ore-plot path {
+  fill: var(--accent);
+  fill-opacity: 0.55;
+}
+.ore-plot i {
+  position: absolute;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  height: 100%;
+}
+.ore-best {
+  background: var(--ink, #fff);
+}
+.ore-line {
+  background: #8b8c90;
+}
+.ore-tip {
+  position: absolute;
+  top: -4px;
+  margin-left: 6px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: #0f1011;
+  font-size: 11.5px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.ore-axis {
+  position: relative;
+  height: 18px;
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.ore-axis span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+.potions {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+}
+.potions li {
+  padding: 18px 20px;
+  font-size: 13px;
+}
+.potions h3 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.potions h3 small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.potions p {
+  margin-top: 4px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.potion-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 14px 0 6px;
+}
+.potions dl {
+  margin-top: 12px;
+}
+.potions dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 3px 0;
+}
+.potions dt {
+  color: var(--muted);
+}
+.potions dd {
+  text-align: right;
+}
+.shape-count {
+  margin-top: 22px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.shape-count dd:first-of-type {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+.portal-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #57a35a;
+}
+.portal-dot.nether {
+  background: #a04bd8;
+}
+.portal-link {
+  max-width: 46%;
+  text-align: right;
+  font-size: 13px;
+}
+.portal-link.warn {
+  color: #e8b25a;
+}
+.commands li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 0;
+  font-size: 13.5px;
+}
+.commands li + li {
+  border-top: 1px solid #2a2b2e;
+}
+.commands code {
+  display: block;
+  margin-top: 3px;
+  font-size: 12.5px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.command-star.on {
+  color: #f3a36b;
+}
+.command-star.on svg {
+  fill: currentColor;
+}
+.builder-kinds {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(205px, 1fr));
+  gap: 8px;
+}
+.builder-kinds .option-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 8px 12px;
+}
+.builder-kinds .slot {
+  flex: none;
+  margin: 0;
+  width: 30px;
+  height: 30px;
+}
+.builder-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  align-items: start;
+  gap: 16px 20px;
+  margin-top: 20px;
+}
+.builder-thing {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 5px 12px 5px 6px;
+  border-radius: 12px;
+  background: #2b2c2f;
+  font-size: 14px;
+  text-align: left;
+}
+.builder-thing:hover {
+  background: #323338;
+}
+.builder-out {
+  display: grid;
+  gap: 12px;
+  margin: 20px 0 0;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #18191b;
+}
+.builder-out + * {
+  margin-top: 12px;
+}
+.builder-out code {
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.builder-out > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.builder-fields .making-num .field {
+  width: 128px;
+}

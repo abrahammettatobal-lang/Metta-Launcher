@@ -12,7 +12,8 @@ pub struct JavaCandidate {
   pub version: Option<String>,
 }
 
-pub fn detect_java_candidates() -> Vec<JavaCandidate> {
+/// `launcher_root` permite encontrar los Java que descargó el propio launcher.
+pub fn detect_java_candidates(launcher_root: Option<&Path>) -> Vec<JavaCandidate> {
   let mut out: Vec<JavaCandidate> = Vec::new();
   #[cfg(windows)]
   {
@@ -23,6 +24,16 @@ pub fn detect_java_candidates() -> Vec<JavaCandidate> {
   #[cfg(target_os = "macos")]
   {
     macos_java_scan(&mut out);
+  }
+  #[cfg(target_os = "linux")]
+  linux_java_scan(&mut out);
+  if let Some(home) = std::env::var_os("JAVA_HOME").map(PathBuf::from) {
+    push_unique(&mut out, home.join("bin").join(JAVA_BIN));
+  }
+  if let Some(root) = launcher_root {
+    for home in java_homes_under(&root.join("shared/java"), 5) {
+      push_unique(&mut out, home.join("bin").join(JAVA_BIN));
+    }
   }
   if let Ok(path_var) = std::env::var("PATH") {
     for dir in std::env::split_paths(&path_var) {
@@ -46,7 +57,65 @@ pub fn detect_java_candidates() -> Vec<JavaCandidate> {
 
 fn parse_major_from_version(version: Option<&str>) -> Option<u32> {
   let v = version?;
-  v.split('"').nth(1)?.parse().ok()
+  let number = v.split('"').nth(1)?;
+  let mut parts = number.split(['.', '_', '-', '+']);
+  let first: u32 = parts.next()?.parse().ok()?;
+  // Hasta Java 8 la versión era «1.8.0_392».
+  if first == 1 {
+    return parts.next()?.parse().ok();
+  }
+  Some(first)
+}
+
+#[cfg(windows)]
+const JAVA_BIN: &str = "java.exe";
+#[cfg(not(windows))]
+const JAVA_BIN: &str = "java";
+
+/// Carpetas que contienen `bin/java`, buscando hasta `depth` niveles.
+fn java_homes_under(dir: &Path, depth: usize) -> Vec<PathBuf> {
+  let mut out = Vec::new();
+  if dir.join("bin").join(JAVA_BIN).is_file() {
+    out.push(dir.to_path_buf());
+    return out;
+  }
+  if depth == 0 {
+    return out;
+  }
+  let Ok(entries) = std::fs::read_dir(dir) else {
+    return out;
+  };
+  for entry in entries.flatten() {
+    let path = entry.path();
+    if path.is_dir() {
+      out.extend(java_homes_under(&path, depth - 1));
+    }
+  }
+  out
+}
+
+#[cfg(target_os = "linux")]
+fn linux_java_scan(out: &mut Vec<JavaCandidate>) {
+  let mut roots: Vec<PathBuf> = ["/usr/lib/jvm", "/usr/lib64/jvm", "/usr/java", "/opt/java", "/opt/jdk"]
+    .iter()
+    .map(PathBuf::from)
+    .collect();
+  if let Some(home) = dirs::home_dir() {
+    for rel in [
+      ".sdkman/candidates/java",
+      ".jdks",
+      ".local/share/mise/installs/java",
+      ".asdf/installs/java",
+      ".minecraft/runtime",
+    ] {
+      roots.push(home.join(rel));
+    }
+  }
+  for root in roots {
+    for home in java_homes_under(&root, 4) {
+      push_unique(out, home.join("bin").join(JAVA_BIN));
+    }
+  }
 }
 
 fn score_java_major(major: Option<u32>) -> i32 {
@@ -62,11 +131,15 @@ fn score_java_major(major: Option<u32>) -> i32 {
 }
 
 fn push_unique(out: &mut Vec<JavaCandidate>, path: PathBuf) {
-  let s = path.to_string_lossy().to_string();
-  if out.iter().any(|j| j.path == s) {
+  if !path.is_file() {
     return;
   }
-  if !path.is_file() {
+  // /usr/bin/java y /usr/lib/jvm/default-java son enlaces al mismo Java.
+  let real = dunce::canonicalize(&path).unwrap_or_else(|_| path.clone());
+  let s = path.to_string_lossy().to_string();
+  if out.iter().any(|j| {
+    j.path == s || dunce::canonicalize(&j.path).map(|p| p == real).unwrap_or(false)
+  }) {
     return;
   }
   // Omitir instalaciones a las que no podemos ejecutar java -version (permisos, ruta rota).
@@ -138,18 +211,27 @@ pub fn map_java_spawn_error(java: &str, err: io::Error) -> String {
   format!("No se pudo iniciar Java ({java}): {msg}")
 }
 
+/// Versión de un ejecutable concreto; `None` si no existe o no es Java.
+pub fn probe(path: &Path) -> Option<JavaCandidate> {
+  if !path.is_file() {
+    return None;
+  }
+  let version = read_java_version(path).ok()?;
+  Some(JavaCandidate { path: path.to_string_lossy().replace('\\', "/"), version: Some(version) })
+}
+
 fn read_java_version(java_exe: &Path) -> Result<String, String> {
   let output = std::process::Command::new(java_exe).no_console()
     .arg("-version")
     .output()
     .map_err(|e| e.to_string())?;
-  let stderr = String::from_utf8_lossy(&output.stderr);
-  let first = stderr.lines().next().unwrap_or("").trim().to_string();
-  if first.is_empty() {
-    Ok("desconocida".into())
-  } else {
-    Ok(first)
-  }
+  version_line(&String::from_utf8_lossy(&output.stderr)).ok_or_else(|| "No responde como un Java.".to_string())
+}
+
+/// `JAVA_TOOL_OPTIONS` añade un aviso antes de la versión. Una instalación rota solo
+/// escribe el error: no puede ofrecerse como si funcionara.
+fn version_line(output: &str) -> Option<String> {
+  output.lines().find(|l| l.contains("version \"")).map(|l| l.trim().to_string())
 }
 
 #[cfg(target_os = "macos")]
@@ -220,5 +302,47 @@ fn winreg_scan() -> Result<Vec<JavaCandidate>, String> {
       }
     }
   }
+  // Adoptium y Microsoft no usan «JavaHome»; estas carpetas las encuentran todas.
+  let programs = ["ProgramFiles", "ProgramFiles(x86)"].iter().filter_map(std::env::var_os).map(PathBuf::from);
+  for root in programs {
+    for maker in ["Java", "Eclipse Adoptium", "Microsoft", "Zulu", "Amazon Corretto", "BellSoft", "Semeru"] {
+      for home in java_homes_under(&root.join(maker), 2) {
+        push_unique(&mut found, home.join("bin").join(JAVA_BIN));
+      }
+    }
+  }
   Ok(found)
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn parses_old_and_new_version_schemes() {
+    let major = |v| parse_major_from_version(Some(v));
+    assert_eq!(major("openjdk version \"1.8.0_392\""), Some(8));
+    assert_eq!(major("openjdk version \"17.0.9\" 2023-10-17"), Some(17));
+    assert_eq!(major("openjdk version \"21.0.13.1\" 2026-11-17 LTS"), Some(21));
+    assert_eq!(major("openjdk version \"25\" 2025-09-16"), Some(25));
+    assert_eq!(major("openjdk version \"26-ea\""), Some(26));
+    assert_eq!(major("desconocida"), None);
+  }
+
+  #[test]
+  fn a_broken_java_is_not_offered() {
+    assert_eq!(version_line("Picked up JAVA_TOOL_OPTIONS: -Xmx1G\nopenjdk version \"21.0.1\" 2023\n").as_deref(), Some("openjdk version \"21.0.1\" 2023"));
+    assert_eq!(version_line("Error: could not find libjava.so"), None);
+  }
+
+  #[test]
+  fn finds_nested_java_homes() {
+    let root = std::env::temp_dir().join(format!("metta-java-{}", uuid::Uuid::new_v4()));
+    let home = root.join("corretto-jdk-21/amazon-corretto-21-linux-x64");
+    std::fs::create_dir_all(home.join("bin")).unwrap();
+    std::fs::write(home.join("bin").join(JAVA_BIN), b"").unwrap();
+    assert_eq!(java_homes_under(&root, 4), vec![home]);
+    assert!(java_homes_under(&root, 0).is_empty());
+    std::fs::remove_dir_all(root).unwrap();
+  }
 }

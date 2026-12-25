@@ -78,9 +78,13 @@ pub async fn forge_list_versions(
   state: State<'_, AppState>,
   mc_version: String,
 ) -> Result<Vec<String>, String> {
+  forge_versions(&state.http, &mc_version).await
+}
+
+/// Versiones de Forge para ese Minecraft, la más nueva primero.
+pub async fn forge_versions(http: &reqwest::Client, mc_version: &str) -> Result<Vec<String>, String> {
   let url = "https://maven.minecraftforge.net/net/minecraftforge/forge/maven-metadata.xml";
-  let text = state
-    .http
+  let text = http
     .get(url)
     .send()
     .await
@@ -109,9 +113,27 @@ pub async fn neoforge_list_versions(
   state: State<'_, AppState>,
   mc_version: Option<String>,
 ) -> Result<Vec<String>, String> {
+  let (stable, all) = neoforge_all(&state.http).await?;
+  if let Some(mc) = mc_version {
+    let filtered = neoforge_for_mc(&stable, &all, &mc);
+    if !filtered.is_empty() {
+      return Ok(filtered);
+    }
+  }
+
+  Ok(stable.into_iter().take(200).collect())
+}
+
+/// Versiones de NeoForge para ese Minecraft y ninguna otra, la más nueva primero.
+pub async fn neoforge_versions(http: &reqwest::Client, mc_version: &str) -> Result<Vec<String>, String> {
+  let (stable, all) = neoforge_all(http).await?;
+  Ok(neoforge_for_mc(&stable, &all, mc_version))
+}
+
+/// Las estables y todas, de la más nueva a la más vieja.
+async fn neoforge_all(http: &reqwest::Client) -> Result<(Vec<String>, Vec<String>), String> {
   let url = "https://maven.neoforged.net/api/maven/versions/releases/net/neoforged/neoforge";
-  let resp = state
-    .http
+  let resp = http
     .get(url)
     .send()
     .await
@@ -120,21 +142,8 @@ pub async fn neoforge_list_versions(
     .await
     .map_err(|e| format!("NeoForge metadata: {e}"))?;
 
-  let mut all_versions = resp.versions;
-  all_versions.sort_by(|a, b| cmp_version_desc(a, b));
-
-  let stable: Vec<String> = all_versions
-    .iter()
-    .filter(|v| is_stable_loader_version(v))
-    .cloned()
-    .collect();
-
-  if let Some(mc) = mc_version {
-    let filtered = neoforge_for_mc(&stable, &all_versions, &mc);
-    if !filtered.is_empty() {
-      return Ok(filtered);
-    }
-  }
-
-  Ok(stable.into_iter().take(200).collect())
+  let mut all = resp.versions;
+  all.sort_by(|a, b| cmp_version_desc(a, b));
+  let stable = all.iter().filter(|v| is_stable_loader_version(v)).cloned().collect();
+  Ok((stable, all))
 }

@@ -8,26 +8,14 @@ import {
   accountLogout,
   accountSetActive,
   accountsList,
-  applyMicrosoftSkin,
-  instancesList,
   logAppend,
   microsoftDevicePoll,
   microsoftDeviceStart,
-  resetMicrosoftSkin,
-  resolveMinecraftSkin,
 } from "../services/bridge";
-import type { AccountRow, InstanceRow, ResolvedSkin } from "../services/bridge";
-import {
-  applySkinAsResourcePack,
-  clearOfflineSkin,
-  loadOfflineSkin,
-  saveOfflineSkin,
-  type SavedOfflineSkin,
-  type SkinModel,
-} from "../services/minecraft/skinManager";
+import type { AccountRow } from "../services/bridge";
 import { Topbar } from "../ui/Topbar";
 import { Card } from "../ui/Card";
-import { Field, FieldSelect } from "../ui/Field";
+import { Field } from "../ui/Field";
 import { Avatar } from "../ui/Avatar";
 import { Empty } from "../ui/Empty";
 import {
@@ -60,77 +48,10 @@ export function AccountsPage() {
   } | null>(null);
   const [msBusy, setMsBusy] = useState(false);
   const [authLogs, setAuthLogs] = useState<AuthLog[]>([]);
-  const pollRef = useRef(false);
-
-  const [instances, setInstances] = useState<InstanceRow[]>([]);
-  const [skinName, setSkinName] = useState("");
-  const [skinInstance, setSkinInstance] = useState<string>("");
-  const [skinBusy, setSkinBusy] = useState(false);
-  const [resolved, setResolved] = useState<ResolvedSkin | null>(null);
-  const [resolving, setResolving] = useState(false);
-  const [resolveError, setResolveError] = useState<string | null>(null);
-
-  const [uploaded, setUploaded] = useState<{
-    name: string;
-    bytes: Uint8Array;
-    model: SkinModel;
-  } | null>(null);
-  const [savedSkin, setSavedSkin] = useState<SavedOfflineSkin | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
+  /** Intento de inicio de sesión en curso; 0 si no hay. Un intento viejo no sigue preguntando. */
+  const pollRef = useRef(0);
 
   const activeAccount = useMemo(() => rows.find((r) => r.isActive), [rows]);
-  const trimmedName = skinName.trim();
-
-  /** Skin elegida: PNG subido o skin del jugador Premium buscado. */
-  const source = useMemo(() => {
-    if (uploaded) return uploaded;
-    if (!resolved) return null;
-    return {
-      name: resolved.name,
-      bytes: new Uint8Array(resolved.skinBytes),
-      model: resolved.model,
-    };
-  }, [uploaded, resolved]);
-
-  useEffect(() => {
-    if (!activeAccount || activeAccount.kind !== "offline") {
-      setSavedSkin(null);
-      return;
-    }
-    let cancelled = false;
-    void loadOfflineSkin(activeAccount.id).then((s) => {
-      if (!cancelled) setSavedSkin(s);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [activeAccount]);
-
-  const uploadedBlobUrl = useMemo(() => {
-    if (!uploaded) return null;
-    return URL.createObjectURL(new Blob([uploaded.bytes as BlobPart], { type: "image/png" }));
-  }, [uploaded]);
-
-  useEffect(() => {
-    return () => {
-      if (uploadedBlobUrl) URL.revokeObjectURL(uploadedBlobUrl);
-    };
-  }, [uploadedBlobUrl]);
-
-  const onSkinFile = (file: File | undefined) => {
-    if (!file) return;
-    tap("Cargar skin", async () => {
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      const bmp = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
-      const ok = bmp.width === 64 && (bmp.height === 64 || bmp.height === 32);
-      const size = `${bmp.width}×${bmp.height}`;
-      bmp.close();
-      if (!ok) throw new Error(`La skin debe medir 64×64 (o 64×32); esta mide ${size}.`);
-      setSkinName("");
-      setUploaded({ name: file.name.replace(/\.png$/i, ""), bytes, model: "classic" });
-    });
-  };
-
   const pushAuthLog = useCallback((level: AuthLog["level"], message: string) => {
     setAuthLogs((prev) =>
       [{ at: new Date().toISOString(), level, message }, ...prev].slice(0, 8),
@@ -139,92 +60,19 @@ export function AccountsPage() {
   }, []);
 
   const load = useCallback(async () => {
-    const [accs, ins] = await Promise.all([accountsList(), instancesList()]);
-    setRows(accs);
+    setRows(await accountsList());
     window.dispatchEvent(new Event("metta-accounts-changed"));
-    setInstances(ins);
-    setSkinInstance((prev) =>
-      prev && ins.some((i) => i.id === prev) ? prev : ins[0]?.id ?? "",
-    );
   }, []);
 
   useEffect(() => {
     void load();
     return () => {
-      pollRef.current = false;
+      pollRef.current = 0;
     };
   }, [load]);
 
-  useEffect(() => {
-    if (!trimmedName) {
-      setResolving(false);
-      setResolved(null);
-      setResolveError(null);
-      return;
-    }
-    let cancelled = false;
-    setResolving(true);
-    setResolveError(null);
-    const handle = setTimeout(async () => {
-      try {
-        const r = await resolveMinecraftSkin(trimmedName);
-        if (!cancelled) {
-          setResolved(r);
-          setResolveError(null);
-        }
-      } catch (e) {
-        if (!cancelled) {
-          setResolved(null);
-          setResolveError(String(e));
-        }
-      } finally {
-        if (!cancelled) setResolving(false);
-      }
-    }, 450);
-    return () => {
-      cancelled = true;
-      clearTimeout(handle);
-    };
-  }, [trimmedName]);
-
-  const uuidWithDashes = useMemo(() => {
-    const u = resolved?.uuid ?? "";
-    if (!u || u.includes("-")) return u;
-    return `${u.slice(0, 8)}-${u.slice(8, 12)}-${u.slice(12, 16)}-${u.slice(16, 20)}-${u.slice(20)}`;
-  }, [resolved]);
-
-  const skinBlobUrl = useMemo(() => {
-    if (!resolved) return null;
-    const blob = new Blob([new Uint8Array(resolved.skinBytes)], {
-      type: "image/png",
-    });
-    return URL.createObjectURL(blob);
-  }, [resolved]);
-
-  useEffect(() => {
-    return () => {
-      if (skinBlobUrl) URL.revokeObjectURL(skinBlobUrl);
-    };
-  }, [skinBlobUrl]);
-
-  const remoteRenderUrls = useMemo(() => {
-    if (!resolved) return [];
-    return [
-      `https://api.mineatar.io/body/full/${resolved.uuid}?scale=8`,
-      `https://mc-heads.net/body/${uuidWithDashes}/right`,
-    ];
-  }, [resolved, uuidWithDashes]);
-
-  const [remoteIdx, setRemoteIdx] = useState(0);
-  const [remoteFailed, setRemoteFailed] = useState(false);
-
-  useEffect(() => {
-    setRemoteIdx(0);
-    setRemoteFailed(false);
-  }, [resolved?.uuid]);
-
   const cancelPoll = () => {
-    pollRef.current = false;
+    pollRef.current = 0;
     setDc(null);
     setMsBusy(false);
     pushAuthLog("info", "Inicio de sesión cancelado.");
@@ -232,11 +80,13 @@ export function AccountsPage() {
 
   const startMicrosoftLogin = () =>
     tap("Microsoft", async () => {
-      pollRef.current = false;
+      const attempt = Date.now();
+      pollRef.current = attempt;
       setMsBusy(true);
       pushAuthLog("info", "Solicitando código de dispositivo…");
       try {
         const s = await microsoftDeviceStart();
+        if (pollRef.current !== attempt) return;
         setDc({
           userCode: s.userCode,
           uri: s.verificationUri,
@@ -250,20 +100,26 @@ export function AccountsPage() {
         } catch {
           pushAuthLog("warn", "No se pudo abrir el navegador. Usa el enlace manual.");
         }
-        pollRef.current = true;
+        const deadline = attempt + (s.expiresIn || 900) * 1000;
         const tick = async () => {
-          if (!pollRef.current) return;
+          if (pollRef.current !== attempt) return;
           try {
+            if (Date.now() > deadline) throw new Error("El código expiró. Vuelve a intentarlo.");
             const r = await microsoftDevicePoll(s.deviceCode);
+            // Se canceló o se salió de la pantalla mientras Microsoft respondía.
+            if (pollRef.current !== attempt) {
+              if (r.kind === "success") window.dispatchEvent(new Event("metta-accounts-changed"));
+              return;
+            }
             if (r.kind === "success") {
-              pollRef.current = false;
+              pollRef.current = 0;
               setDc(null);
               pushAuthLog("info", `Sesión iniciada como ${r.username}.`);
               toastOk("Sesión iniciada", r.username);
               await load();
               setMsBusy(false);
             } else if (r.kind === "error") {
-              pollRef.current = false;
+              pollRef.current = 0;
               setDc(null);
               pushAuthLog("error", r.message);
               setMsBusy(false);
@@ -271,9 +127,10 @@ export function AccountsPage() {
               setTimeout(tick, (s.interval || 5) * 1000);
             }
           } catch (e) {
-            pollRef.current = false;
+            if (pollRef.current !== attempt) return;
+            pollRef.current = 0;
             setDc(null);
-            pushAuthLog("error", String(e));
+            pushAuthLog("error", e instanceof Error ? e.message : String(e));
             setMsBusy(false);
           }
         };
@@ -552,296 +409,15 @@ export function AccountsPage() {
         )}
       </Card>
 
-      <Card title="Skin">
-        <p className="text-[12.5px] leading-relaxed text-ink-muted">
-          Busca un jugador Premium o sube tu PNG. Con cuenta Microsoft se
-          cambia tu skin oficial; con cuenta offline se guarda en el launcher y
-          se instala sola al jugar.
-        </p>
-
-        <div className="mt-5 grid gap-5 lg:grid-cols-[260px,1fr]">
-          <div className="flex flex-col items-center gap-3 rounded-sm bg-canvas-deep p-5">
-            {uploaded && uploadedBlobUrl ? (
-              <>
-                <div className="flex h-64 w-full items-center justify-center">
-                  <img
-                    src={uploadedBlobUrl}
-                    alt={`Skin ${uploaded.name}`}
-                    className="h-56 w-56 [image-rendering:pixelated]"
-                  />
-                </div>
-                <div className="text-center">
-                  <div className="text-[15px] font-semibold tracking-tight text-ink">
-                    {uploaded.name}
-                  </div>
-                  <div className="mt-2 inline-flex overflow-hidden rounded-lg border border-line text-[11px] font-semibold">
-                    {(["classic", "slim"] as const).map((m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => setUploaded({ ...uploaded, model: m })}
-                        className={cx(
-                          "px-3 py-1",
-                          uploaded.model === m
-                            ? "bg-canvas-lift text-ink"
-                            : "text-ink-muted hover:text-ink",
-                        )}
-                      >
-                        {m === "slim" ? "Brazos finos" : "Brazos anchos"}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </>
-            ) : resolved ? (
-              <>
-                <div className="flex h-64 w-full items-center justify-center">
-                  {!remoteFailed && remoteIdx < remoteRenderUrls.length ? (
-                    <img
-                      key={remoteRenderUrls[remoteIdx]}
-                      src={remoteRenderUrls[remoteIdx]}
-                      alt={`Skin de ${resolved.name}`}
-                      className="h-64 w-auto [image-rendering:pixelated]"
-                      onError={() => {
-                        if (remoteIdx + 1 < remoteRenderUrls.length) {
-                          setRemoteIdx(remoteIdx + 1);
-                        } else {
-                          setRemoteFailed(true);
-                        }
-                      }}
-                    />
-                  ) : skinBlobUrl ? (
-                    <img
-                      src={skinBlobUrl}
-                      alt={`Skin de ${resolved.name}`}
-                      className="h-56 w-56 [image-rendering:pixelated]"
-                    />
-                  ) : null}
-                </div>
-                <div className="text-center">
-                  <div className="text-[15px] font-semibold tracking-tight text-ink">
-                    {resolved.name}
-                  </div>
-                  <div className="pill mt-2">
-                    Modelo {resolved.model === "slim" ? "Slim" : "Classic"}
-                  </div>
-                </div>
-              </>
-            ) : (
-              <div className="flex h-64 w-full items-center justify-center text-center text-[11.5px] text-ink-faint">
-                {resolving
-                  ? "Buscando jugador…"
-                  : resolveError
-                    ? resolveError
-                    : "Escribe un nombre para previsualizar."}
-              </div>
-            )}
-          </div>
-
-          <div className="flex flex-col gap-4">
-            <Field
-              label="Nombre de jugador"
-              placeholder="Nombre en Mojang"
-              value={skinName}
-              onChange={(e) => {
-                setUploaded(null);
-                setSkinName(e.target.value);
-              }}
-            />
-            <div className="-mt-2 flex items-center gap-2 text-[11.5px] text-ink-faint">
-              <span>o</span>
-              <button
-                type="button"
-                className="btn-ghost !px-2 !py-1 text-[11.5px]"
-                onClick={() => fileRef.current?.click()}
-              >
-                Subir mi propia skin (PNG)
-              </button>
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/png"
-                className="hidden"
-                onChange={(e) => {
-                  onSkinFile(e.target.files?.[0]);
-                  e.target.value = "";
-                }}
-              />
-            </div>
-
-            <div className="border-t border-line pt-4">
-              <div className="text-[13.5px] font-semibold text-ink">
-                Cuenta Microsoft
-              </div>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  className="btn-gold"
-                  disabled={
-                    skinBusy ||
-                    !resolved ||
-                    !activeAccount ||
-                    activeAccount.kind !== "microsoft"
-                  }
-                  onClick={() =>
-                    tap("Aplicar skin Microsoft", async () => {
-                      if (!activeAccount || !resolved) return;
-                      setSkinBusy(true);
-                      try {
-                        await applyMicrosoftSkin({
-                          accountId: activeAccount.id,
-                          skinUrl: resolved.skinUrl,
-                          variant: resolved.model,
-                        });
-                        toastOk("Skin aplicada", resolved.name);
-                      } finally {
-                        setSkinBusy(false);
-                      }
-                    })
-                  }
-                >
-                  Aplicar a Microsoft
-                </button>
-                <button
-                  type="button"
-                  className="btn-ghost"
-                  disabled={
-                    skinBusy ||
-                    !activeAccount ||
-                    activeAccount.kind !== "microsoft"
-                  }
-                  onClick={() =>
-                    tap("Restablecer skin", async () => {
-                      if (!activeAccount) return;
-                      setSkinBusy(true);
-                      try {
-                        await resetMicrosoftSkin(activeAccount.id);
-                        toastOk("Skin restablecida");
-                      } finally {
-                        setSkinBusy(false);
-                      }
-                    })
-                  }
-                >
-                  Restablecer
-                </button>
-              </div>
-            </div>
-
-            <div className="border-t border-line pt-4">
-              <div className="text-[13.5px] font-semibold text-ink">
-                Cuenta offline
-              </div>
-              {activeAccount?.kind === "offline" ? (
-                <>
-                  <p className="mt-2 text-[12px] leading-relaxed text-ink-muted">
-                    La skin se guarda en <span className="text-ink">{activeAccount.username}</span>{" "}
-                    y se instala sola en cada instancia al pulsar Jugar. La ves tú
-                    (en solitario y en servidores); los demás jugadores solo la ven
-                    si el servidor usa un plugin de skins.
-                  </p>
-                  {savedSkin && (
-                    <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-line bg-canvas-deep/50 px-3 py-2 text-[11.5px]">
-                      <span className="text-ink-muted">
-                        Skin actual:{" "}
-                        <span className="text-ink">{savedSkin.sourceName}</span> ·{" "}
-                        {savedSkin.model === "slim" ? "brazos finos" : "brazos anchos"}
-                      </span>
-                      <button
-                        type="button"
-                        className="btn-ghost !px-2 !py-1 text-[11px]"
-                        disabled={skinBusy}
-                        onClick={() =>
-                          tap("Quitar skin offline", async () => {
-                            await clearOfflineSkin(activeAccount.id);
-                            setSavedSkin(null);
-                            toastOk("Skin quitada", "Vuelve la skin por defecto");
-                          })
-                        }
-                      >
-                        <IconX width={12} height={12} /> Quitar
-                      </button>
-                    </div>
-                  )}
-                  <button
-                    type="button"
-                    className="btn-gold mt-3"
-                    disabled={skinBusy || !source}
-                    onClick={() =>
-                      tap("Guardar skin offline", async () => {
-                        if (!source) return;
-                        setSkinBusy(true);
-                        try {
-                          await saveOfflineSkin(
-                            activeAccount.id,
-                            source.bytes,
-                            source.model,
-                            source.name,
-                          );
-                          setSavedSkin(await loadOfflineSkin(activeAccount.id));
-                          toastOk("Skin guardada", "Se aplicará al jugar");
-                        } finally {
-                          setSkinBusy(false);
-                        }
-                      })
-                    }
-                  >
-                    <IconCheck width={14} height={14} /> Usar en {activeAccount.username}
-                  </button>
-                </>
-              ) : (
-                <p className="mt-2 text-[12px] leading-relaxed text-ink-muted">
-                  Activa una cuenta offline para guardarle una skin que se aplique
-                  sola al jugar.
-                </p>
-              )}
-
-              <div className="mt-4 border-t border-line pt-3 text-[11px] text-ink-faint">
-                Instalar solo en una instancia
-              </div>
-              <div className="mt-2 grid gap-2 sm:grid-cols-[1fr,auto]">
-                <FieldSelect
-                  value={skinInstance}
-                  onChange={(e) => setSkinInstance(e.target.value)}
-                >
-                  {instances.length === 0 ? (
-                    <option value="">Sin instancias</option>
-                  ) : (
-                    instances.map((i) => (
-                      <option key={i.id} value={i.id}>
-                        {i.name} · {i.minecraftVersion}
-                      </option>
-                    ))
-                  )}
-                </FieldSelect>
-                <button
-                  type="button"
-                  className="btn"
-                  disabled={skinBusy || !source || !skinInstance}
-                  onClick={() =>
-                    tap("Aplicar skin (pack)", async () => {
-                      const ins = instances.find((i) => i.id === skinInstance);
-                      if (!ins || !source) return;
-                      setSkinBusy(true);
-                      try {
-                        await applySkinAsResourcePack(
-                          ins.instancePath,
-                          source.bytes,
-                          source.model,
-                        );
-                        toastOk("Skin instalada en instancia", ins.name);
-                      } finally {
-                        setSkinBusy(false);
-                      }
-                    })
-                  }
-                >
-                  Instalar
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+      <Card
+        title="Skin"
+        action={
+          <Link to="/skins" className="btn">
+            Abrir el armario
+          </Link>
+        }
+      >
+        <p className="text-[12.5px] leading-relaxed text-ink-muted">Pinta tu skin en 3D, abre un PNG o copia la de otro jugador, y póntela con un clic.</p>
       </Card>
     </div>
   );

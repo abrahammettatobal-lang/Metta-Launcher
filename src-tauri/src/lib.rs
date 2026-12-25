@@ -1,18 +1,78 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use crate::proc_util::NoConsole;
 
+mod art;
 mod auth;
 mod bedrock;
+mod bedrock_worlds;
+mod bisect;
+mod blueprint;
+mod blueprint3d;
+mod chatlist;
+mod checkup;
+mod codelab;
+mod commands;
+mod crash;
+mod culprits;
+mod curseforge;
 mod db;
+mod diary;
 mod download;
+mod finder;
+mod foreign;
 mod game;
+mod gamedata;
+mod gamefiles;
+mod goals;
+mod hosting;
+mod instance_backup;
 mod instances;
 mod java;
 mod loaders;
+mod modconfig;
+mod modgame;
+mod modmeta;
+mod making;
+mod mirror;
+mod modpack;
+mod modsets;
+mod modrinth;
+mod modver;
+mod nbt;
+mod nbtedit;
+mod newworld;
+mod oldversions;
+mod options;
+mod ownrecipes;
+mod packs;
+mod packupdate;
 mod paths;
+mod perks;
+mod players;
+mod progress;
 mod proc_util;
+mod repair;
 mod recorder;
+mod rules;
+mod screenshots;
+mod skins;
+mod servers;
+mod stats;
+mod storage;
 mod system;
+mod loot;
+mod respack;
+mod shortcut;
+mod single;
+mod sounds;
+mod terrain;
+mod texts;
+mod textures;
+mod trash;
+mod vault;
+mod worldmap;
+mod worldpack;
+mod worlds;
 
 use loaders::{forge_list_versions, neoforge_list_versions};
 use recorder::{
@@ -69,9 +129,18 @@ fn launcher_root_path(db: &Db) -> PathBuf {
 
 const DEFAULT_JVM_ARGS: &str = "-XX:+UnlockExperimentalVMOptions\n-XX:+UseG1GC\n-XX:G1NewSizePercent=20\n-XX:G1ReservePercent=20\n-XX:MaxGCPauseMillis=50\n-XX:G1HeapRegionSize=16M";
 
-fn ensure_folders_and_defaults(db: &Db) -> Result<(), String> {
+fn ensure_folders(db: &Db) -> Result<(), String> {
   let root = launcher_root_path(db);
-  std::fs::create_dir_all(&root).map_err(|e| e.to_string())?;
+  if instances::root_lost(db, &root) {
+    return Err(instances::lost_text(&root));
+  }
+  create_folders(&root)?;
+  let _ = instances::sync_instances_from_disk(db);
+  Ok(())
+}
+
+fn create_folders(root: &Path) -> Result<(), String> {
+  std::fs::create_dir_all(root).map_err(|e| format!("No se pudo crear la carpeta «{}»: {e}", root.display()))?;
   for sub in [
     "shared/assets/indexes",
     "shared/assets/objects",
@@ -85,18 +154,21 @@ fn ensure_folders_and_defaults(db: &Db) -> Result<(), String> {
   ] {
     std::fs::create_dir_all(root.join(sub)).map_err(|e| e.to_string())?;
   }
+  Ok(())
+}
+
+fn set_defaults(db: &Db) -> Result<(), String> {
   let jvm = db.setting_get("globalJvmArgs")?;
   if jvm.as_ref().map(|s| s.trim().is_empty()).unwrap_or(true) {
     db.setting_set("globalJvmArgs", DEFAULT_JVM_ARGS)?;
   }
   let jp = db.setting_get("javaPath")?;
   if jp.as_ref().map(|s| s.trim().is_empty()).unwrap_or(true) {
-    let cand = java::detect_java_candidates();
+    let cand = java::detect_java_candidates(None);
     if let Some(f) = cand.first() {
       db.setting_set("javaPath", &f.path)?;
     }
   }
-  let _ = instances::sync_instances_from_disk(db);
   let auto_install = db.setting_get("autoInstallUpdates")?;
   if auto_install.is_none() {
     db.setting_set("autoInstallUpdates", "false")?;
@@ -106,7 +178,12 @@ fn ensure_folders_and_defaults(db: &Db) -> Result<(), String> {
 
 fn resolve_under_launcher_root(db: &Db, raw: &str) -> Result<PathBuf, String> {
   let root = launcher_root_path(db);
-  std::fs::create_dir_all(&root).map_err(|e| e.to_string())?;
+  if !root.is_dir() {
+    if instances::root_lost(db, &root) {
+      return Err(instances::lost_text(&root));
+    }
+    std::fs::create_dir_all(&root).map_err(|e| e.to_string())?;
+  }
   let candidate = Path::new(raw);
   let full = if candidate.is_absolute() {
     candidate.to_path_buf()
@@ -174,16 +251,40 @@ fn setting_set(state: State<'_, AppState>, key: String, value: String) -> Result
 }
 
 #[tauri::command]
-fn launcher_set_root(state: State<'_, AppState>, path: String) -> Result<(), String> {
-  let p = PathBuf::from(&path);
-  std::fs::create_dir_all(&p).map_err(|e| e.to_string())?;
+fn launcher_set_root(app: AppHandle, state: State<'_, AppState>, path: String) -> Result<(), String> {
+  let p = PathBuf::from(path.trim());
+  if !p.is_absolute() {
+    return Err("Escribe la ruta completa de la carpeta.".into());
+  }
+  if !game::running_games().is_empty() {
+    return Err("Cierra el juego antes de cambiar la carpeta.".into());
+  }
+  std::fs::create_dir_all(&p).map_err(|e| format!("No se pudo crear la carpeta: {e}"))?;
+  if !checkup::writable(&p) {
+    return Err("No se puede escribir en esa carpeta. Elige otra.".into());
+  }
   let simple = paths::normalize_launcher_root(&p);
-  state
-    .db
-    .setting_set("launcherRoot", &simple.to_string_lossy())
+  create_folders(&simple)?;
+  let _ = app.asset_protocol_scope().allow_directory(&simple, true);
+  state.db.setting_set("launcherRoot", &simple.to_string_lossy())?;
+  // La biblioteca pasa a ser la de esa carpeta.
+  instances::sync_instances_from_disk(&state.db).map(|_| ())
 }
 
-#[tauri::command]
+/// `None` si la carpeta del launcher está disponible; si no, qué pasa.
+#[tauri::command(async)]
+fn root_problem(state: State<'_, AppState>) -> Option<String> {
+  ensure_folders(&state.db).err()
+}
+
+/// Empezar de cero en la misma carpeta, cuando de verdad ya no existe.
+#[tauri::command(async)]
+fn root_recreate(state: State<'_, AppState>) -> Result<(), String> {
+  create_folders(&launcher_root_path(&state.db))?;
+  instances::sync_instances_from_disk(&state.db).map(|_| ())
+}
+
+#[tauri::command(async)]
 fn log_append(
   state: State<'_, AppState>,
   source: String,
@@ -194,7 +295,7 @@ fn log_append(
   state.db.log_insert(&source, instance_id.as_deref(), &level, &message)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn logs_query(
   state: State<'_, AppState>,
   limit: i64,
@@ -206,22 +307,22 @@ fn logs_query(
     .logs_query(limit, level.as_deref(), source.as_deref())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn logs_clear(state: State<'_, AppState>) -> Result<(), String> {
   state.db.logs_clear()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn instances_list(state: State<'_, AppState>) -> Result<Vec<InstanceRow>, String> {
   db::instances_list(&state.db)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn instance_get(state: State<'_, AppState>, id: String) -> Result<Option<InstanceRow>, String> {
   db::instance_get(&state.db, &id)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn instance_save(state: State<'_, AppState>, row: InstanceRow) -> Result<(), String> {
   db::instance_upsert(&state.db, &row)?;
   instances::write_instance_meta(&state.db, &row)
@@ -229,20 +330,27 @@ fn instance_save(state: State<'_, AppState>, row: InstanceRow) -> Result<(), Str
 
 #[tauri::command]
 async fn instance_duplicate(state: State<'_, AppState>, id: String) -> Result<(), String> {
+  if game::running_games().iter().any(|g| g.instance_id == id) {
+    return Err("Cierra el juego antes de duplicarla: el mundo se está guardando y la copia saldría a medias.".into());
+  }
   let db = state.db.clone();
   tauri::async_runtime::spawn_blocking(move || instances::duplicate_instance(&db, &id))
     .await.map_err(|e| e.to_string())?
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn instance_delete(state: State<'_, AppState>, id: String) -> Result<(), String> {
+  if game::running_games().iter().any(|g| g.instance_id == id) {
+    return Err("Cierra el juego antes de eliminar la instancia.".into());
+  }
   let row = db::instance_get(&state.db, &id)?
     .ok_or_else(|| "Instancia no encontrada.".to_string())?;
-  db::instance_delete(&state.db, &id)?;
-  instances::remove_instance_files(&state.db, &row)
+  // Primero los archivos: si algo falla, la instancia sigue en la biblioteca.
+  instances::remove_instance_files(&state.db, &row)?;
+  db::instance_delete(&state.db, &id)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn instances_sync(state: State<'_, AppState>) -> Result<u32, String> {
   instances::sync_instances_from_disk(&state.db)
 }
@@ -252,10 +360,22 @@ fn accounts_list(state: State<'_, AppState>) -> Result<Vec<AccountRow>, String> 
   db::accounts_list(&state.db)
 }
 
-#[tauri::command]
+/// Un perfil local no guarda nada en el llavero: no hay que abrirlo (puede pedir la contraseña).
+fn forget_session(db: &Db, account_id: &str) -> Result<(), String> {
+  let microsoft = db::accounts_list(db)?.iter().any(|a| a.id == account_id && a.kind == "microsoft");
+  if microsoft { auth::keyring_delete_minecraft(account_id) } else { Ok(()) }
+}
+
+#[tauri::command(async)]
 fn account_delete(state: State<'_, AppState>, id: String) -> Result<(), String> {
-  auth::keyring_delete_minecraft(&id)?;
-  db::account_delete(&state.db, &id)
+  forget_session(&state.db, &id)?;
+  db::account_delete(&state.db, &id)?;
+  // Sin ninguna elegida no se podría jugar.
+  let left = db::accounts_list(&state.db)?;
+  match left.first().filter(|_| !left.iter().any(|a| a.is_active)) {
+    Some(next) => db::account_set_active(&state.db, &next.id),
+    None => Ok(()),
+  }
 }
 
 #[tauri::command]
@@ -274,7 +394,11 @@ fn account_add_offline(
   state: State<'_, AppState>,
   payload: OfflineAccountRequest,
 ) -> Result<AccountRow, String> {
-  let name = paths::sanitize_instance_name(&payload.username)?;
+  let name = auth::valid_player_name(&payload.username)?;
+  let taken = db::accounts_list(&state.db)?;
+  if taken.iter().any(|a| a.kind == "offline" && a.username.eq_ignore_ascii_case(&name)) {
+    return Err(format!("Ya tienes una cuenta local llamada {name}."));
+  }
   let session = auth::offline_session(&name);
   let id = Uuid::new_v4().to_string();
   let now = Utc::now().to_rfc3339();
@@ -339,24 +463,25 @@ async fn get_launch_session(
     });
   }
   let secrets = auth::ensure_valid_secrets(&state.http, &state.db, &account_id).await?;
+  // Puede haber cambiado de nombre desde la última vez.
+  let username = db::accounts_list(&state.db)?.into_iter().find(|a| a.id == account_id).map_or(acc.username, |a| a.username);
   Ok(LaunchSession {
     access_token: secrets.minecraft_access_token,
     uuid: acc.uuid,
-    username: acc.username,
+    username,
     user_type: "msa".into(),
     xuid: secrets.xuid.unwrap_or_default(),
   })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn account_logout(state: State<'_, AppState>, account_id: String) -> Result<(), String> {
-  auth::keyring_delete_minecraft(&account_id)?;
+  forget_session(&state.db, &account_id)?;
   let accounts = db::accounts_list(&state.db)?;
   if accounts.iter().any(|a| a.id == account_id && a.is_active) {
-    let others: Vec<_> = accounts.iter().filter(|a| a.id != account_id).collect();
-    if let Some(next) = others.first() {
-      db::account_set_active(&state.db, &next.id)?;
-    }
+    // Si era la única, no queda ninguna elegida: sin sesión no se puede jugar con ella.
+    let next = accounts.iter().find(|a| a.id != account_id).map_or("", |a| a.id.as_str());
+    db::account_set_active(&state.db, next)?;
   }
   Ok(())
 }
@@ -366,7 +491,7 @@ fn instance_touch_last_played(state: State<'_, AppState>, id: String) -> Result<
   state.db.instance_touch_last_played(&id)
 }
 
-#[tauri::command(rename_all = "camelCase")]
+#[tauri::command(async, rename_all = "camelCase")]
 fn launch_history_list(state: State<'_, AppState>, limit: i64) -> Result<Vec<system::LaunchHistoryRow>, String> {
   system::launch_history_list(&state.db, limit)
 }
@@ -468,38 +593,30 @@ async fn download_file_cmd(
   Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn read_text_file(state: State<'_, AppState>, path: String) -> Result<String, String> {
   let p = resolve_under_launcher_root(&state.db, &path)?;
   std::fs::read_to_string(&p).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn write_text_file(state: State<'_, AppState>, path: String, content: String) -> Result<(), String> {
-  let p = resolve_under_launcher_root(&state.db, &path)?;
-  if let Some(parent) = p.parent() {
-    std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-  }
-  std::fs::write(&p, content.as_bytes()).map_err(|e| e.to_string())
+  paths::write_atomic(&resolve_under_launcher_root(&state.db, &path)?, content.as_bytes())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn write_binary_file(state: State<'_, AppState>, path: String, data: Vec<u8>) -> Result<(), String> {
-  let p = resolve_under_launcher_root(&state.db, &path)?;
-  if let Some(parent) = p.parent() {
-    std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-  }
-  std::fs::write(&p, &data).map_err(|e| e.to_string())
+  paths::write_atomic(&resolve_under_launcher_root(&state.db, &path)?, &data)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn path_exists(state: State<'_, AppState>, path: String) -> Result<bool, String> {
   let p = resolve_under_launcher_root(&state.db, &path)?;
   Ok(p.exists())
 }
 
 /// Returns relative paths (under launcher root) that are missing or not regular files.
-#[tauri::command]
+#[tauri::command(async)]
 fn missing_paths_cmd(state: State<'_, AppState>, paths: Vec<String>) -> Result<Vec<String>, String> {
   let mut missing = Vec::new();
   for path in paths {
@@ -515,19 +632,19 @@ fn missing_paths_cmd(state: State<'_, AppState>, paths: Vec<String>) -> Result<V
   Ok(missing)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn mkdir_all_cmd(state: State<'_, AppState>, path: String) -> Result<(), String> {
   let p = resolve_under_launcher_root(&state.db, &path)?;
   std::fs::create_dir_all(&p).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn remove_file_cmd(state: State<'_, AppState>, path: String) -> Result<(), String> {
   let p = resolve_under_launcher_root(&state.db, &path)?;
   std::fs::remove_file(&p).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn move_path_cmd(state: State<'_, AppState>, from: String, to: String) -> Result<(), String> {
   let a = resolve_under_launcher_root(&state.db, &from)?;
   let b = resolve_under_launcher_root(&state.db, &to)?;
@@ -543,7 +660,7 @@ pub struct DirEntryInfo {
   pub size: Option<u64>,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn list_dir_cmd(state: State<'_, AppState>, path: String) -> Result<Vec<DirEntryInfo>, String> {
   let p = resolve_under_launcher_root(&state.db, &path)?;
   let mut out = Vec::new();
@@ -567,24 +684,24 @@ fn list_dir_cmd(state: State<'_, AppState>, path: String) -> Result<Vec<DirEntry
   Ok(out)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn dir_disk_usage(state: State<'_, AppState>, path: String) -> Result<u64, String> {
   let p = resolve_under_launcher_root(&state.db, &path)?;
   du_dir(&p)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn sha1_file_cmd(state: State<'_, AppState>, path: String) -> Result<String, String> {
   let p = resolve_under_launcher_root(&state.db, &path)?;
   download::sha1_file_hex(&p)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn extract_zip_cmd(state: State<'_, AppState>, zip_path: String, dest_dir: String) -> Result<(), String> {
   extract_archive_cmd(state, zip_path, dest_dir)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn extract_archive_cmd(state: State<'_, AppState>, archive_path: String, dest_dir: String) -> Result<(), String> {
   let archive_p = resolve_import_archive_path(&state.db, &archive_path)?;
   let dest = resolve_under_launcher_root(&state.db, &dest_dir)?;
@@ -670,7 +787,7 @@ pub struct RunJavaRequest {
   pub timeout_secs: Option<u64>,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn run_java_jar(state: State<'_, AppState>, req: RunJavaRequest) -> Result<String, String> {
   let jar = resolve_under_launcher_root(&state.db, &req.jar_path)?;
   let cwd = resolve_under_launcher_root(&state.db, &req.work_dir)?;
@@ -760,7 +877,7 @@ pub struct SpawnLaunchRequest {
   pub instance_id: Option<String>,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn spawn_java_game(
   app: AppHandle,
   state: State<'_, AppState>,
@@ -793,41 +910,80 @@ fn spawn_java_game(
   result
 }
 
-#[tauri::command]
-fn stop_java_game() -> Result<(), String> {
-  game::stop_game_process()
+#[tauri::command(async)]
+fn stop_java_game(instance_id: Option<String>) -> Result<(), String> {
+  game::stop_game_process(instance_id.as_deref())
 }
 
 #[tauri::command]
-fn java_detect() -> Result<Vec<java::JavaCandidate>, String> {
-  Ok(java::detect_java_candidates())
+fn running_games() -> Vec<game::RunningGame> {
+  game::running_games()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
+fn java_detect(state: State<'_, AppState>) -> Result<Vec<java::JavaCandidate>, String> {
+  Ok(java::detect_java_candidates(Some(&launcher_root_path(&state.db))))
+}
+
+#[tauri::command(async)]
 fn remove_dir_recursive(state: State<'_, AppState>, path: String) -> Result<(), String> {
   let p = resolve_under_launcher_root(&state.db, &path)?;
+  // Una ruta vacía apunta a la carpeta del launcher entera.
+  if launcher_root_path(&state.db).starts_with(&p) {
+    return Err("Esa carpeta no se puede borrar.".into());
+  }
   std::fs::remove_dir_all(&p).map_err(|e| e.to_string())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+  let context = tauri::generate_context!();
+  // Al actualizarse, Metta se reinicia con los mismos argumentos: el juego ya se abrió.
+  let again = std::env::var_os(single::DONE).is_some();
+  let play = single::wanted(std::env::args().skip(1)).filter(|_| !again);
+  std::env::set_var(single::DONE, "1");
+  // La misma carpeta que `profile_data_dir`, que aquí todavía no se puede preguntar.
+  let data = paths::profile_dir().or_else(|| dirs::data_dir().map(|d| d.join(&context.config().identifier)));
+  if data.is_some_and(|dir| single::hand_over(&dir, play.as_deref())) {
+    return;
+  }
   tauri::Builder::default()
     .plugin(tauri_plugin_opener::init())
     .plugin(tauri_plugin_dialog::init())
     .plugin(tauri_plugin_updater::Builder::new().build())
     .plugin(tauri_plugin_process::init())
-    .setup(|app| {
+    .on_window_event(|window, event| {
+      if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+        if !hosting::may_close(window.app_handle()) {
+          api.prevent_close();
+        }
+      }
+    })
+    .setup(move |app| {
       let app_data = profile_data_dir(app.handle()).map_err(std::io::Error::other)?;
       std::fs::create_dir_all(&app_data).expect("create app data");
+      vault::init(&app_data);
+      single::start(app.handle(), &app_data, play.clone());
       let db_path = app_data.join("metta.db");
-      let db = Arc::new(Db::open(&db_path).expect("db open"));
-      ensure_folders_and_defaults(&db).expect("bootstrap folders and defaults");
+      let db = Arc::new(Db::open_or_restart(&db_path).map_err(std::io::Error::other)?);
+      set_defaults(&db).map_err(std::io::Error::other)?;
+      // Con la carpeta en un disco sin conectar, la app se abre igual y lo cuenta.
+      if let Err(e) = ensure_folders(&db) {
+        let _ = db.log_insert("launcher", None, "error", &e);
+      }
+      let instances = launcher_root_path(&db).join("instances");
+      let ended = |id: &str| instances.join(id).join("logs/latest.log").metadata().and_then(|m| m.modified()).ok().map(Into::into);
+      let _ = db.close_open_history(ended);
       let http = reqwest::Client::builder()
-        .user_agent("MettaLauncher/0.4 (+https://metta-launcher.vercel.app)")
+        .user_agent(concat!("MettaLauncher/", env!("CARGO_PKG_VERSION"), " (+https://metta-launcher.vercel.app)"))
         .connect_timeout(std::time::Duration::from_secs(30))
         .timeout(std::time::Duration::from_secs(300))
         .build()
         .expect("http client");
+      // Las capturas y miniaturas se muestran desde la carpeta del launcher, que en
+      // Linux cuelga de una carpeta oculta que el permiso general no cubre.
+      let root = launcher_root_path(&db);
+      let _ = app.asset_protocol_scope().allow_directory(&root, true);
       app.manage(AppState {
         db: db.clone(),
         http,
@@ -846,6 +1002,8 @@ pub fn run() {
       setting_get,
       setting_set,
       launcher_set_root,
+      root_problem,
+      root_recreate,
       log_append,
       logs_query,
       logs_clear,
@@ -884,12 +1042,238 @@ pub fn run() {
       neoforge_list_versions,
       spawn_java_game,
       stop_java_game,
+      running_games,
+      commands::worlds_list,
+      commands::java_probe,
+      commands::mods_check,
+      commands::world_rename,
+      commands::world_recover,
+      commands::world_copy,
+      commands::world_rules,
+      commands::world_rules_save,
+      hosting::host_rules,
+      hosting::host_rules_save,
+      commands::world_delete,
+      commands::world_backup,
+      commands::world_backups,
+      commands::world_backup_restore,
+      commands::world_backup_delete,
+      commands::world_import,
+      commands::world_export,
+      commands::worlds_auto_backup,
+      commands::datapacks_list,
+      commands::datapack_add,
+      commands::datapack_remove,
+      commands::packs_list,
+      commands::pack_add,
+      commands::pack_remove,
+      commands::pack_set_enabled,
+      commands::skin_pack_set,
+      commands::options_read,
+      commands::options_write,
+      commands::options_copy,
+      commands::keys_reset,
+      modgame::key_names,
+      commands::trash_list,
+      commands::trash_restore,
+      commands::trash_purge,
+      commands::trash_purge_old,
+      commands::trash_move,
+      commands::servers_read,
+      commands::servers_write,
+      commands::server_status,
+      commands::screenshots_list,
+      commands::screenshot_delete,
+      commands::screenshot_export,
+      commands::log_files_list,
+      commands::log_file_read,
+      commands::crash_summarize,
+      commands::text_export,
+      culprits::crash_culprits,
+      modsets::modsets_list,
+      modsets::modset_save,
+      modsets::modset_use,
+      modsets::modset_delete,
+      bisect::bisect_state,
+      bisect::bisect_start,
+      bisect::bisect_answer,
+      bisect::bisect_finish,
+      commands::play_stats,
+      commands::storage_report,
+      commands::storage_clean,
+      commands::instance_meta_list,
+      commands::instance_meta_save,
+      commands::modrinth_search,
+      commands::modrinth_project,
+      commands::modrinth_versions,
+      commands::modrinth_install,
+      commands::modrinth_identify,
+      commands::content_records,
+      commands::modrinth_updates,
+      commands::mrpack_inspect,
+      commands::mrpack_download,
+      commands::mrpack_install,
+      commands::mrpack_export,
+      commands::foreign_detect,
+      commands::foreign_inspect,
+      commands::foreign_import,
+      commands::system_memory,
+      commands::machine,
+      commands::download_batch,
+      commands::download_cancel,
+      commands::code_open,
+      commands::code_search,
+      commands::code_class,
+      commands::code_method,
+      commands::code_probe,
+      commands::code_recipe,
+      commands::code_recipe_save,
+      commands::code_prepare,
+      hosting::host_list,
+      hosting::host_create,
+      hosting::host_configure,
+      hosting::host_update,
+      hosting::host_delete,
+      hosting::host_accept_eula,
+      hosting::host_start,
+      hosting::host_tasks_save,
+      hosting::host_task_run,
+      hosting::host_icon,
+      hosting::host_icon_set,
+      hosting::host_stop,
+      hosting::host_send,
+      hosting::host_console,
+      hosting::host_active,
+      hosting::host_properties,
+      hosting::host_properties_save,
+      hosting::host_players,
+      hosting::host_player_set,
+      hosting::host_backups,
+      hosting::host_backup_create,
+      hosting::host_backup_restore,
+      hosting::host_backup_delete,
+      hosting::host_world_bring,
+      hosting::host_world_take,
+      hosting::host_world_reset,
+      hosting::host_mods_copy,
+      hosting::host_local_address,
+      hosting::host_quit,
+      hosting::addons::host_addons,
+      hosting::addons::host_addon_install,
+      hosting::addons::host_addon_updates,
+      hosting::addons::host_addon_add,
+      hosting::addons::host_addon_enable,
+      hosting::addons::host_addon_remove,
+      worldmap::map_info,
+      worldmap::map_tile,
+      worldmap::map_block,
+      blueprint::blueprint_list,
+      blueprint::blueprint_open,
+      blueprint::blueprint_view,
+      blueprint::blueprint_render,
+      blueprint::blueprint_import,
+      blueprint::blueprint_convert,
+      blueprint::blueprint_delete,
+      blueprint::blueprint_capture,
+      finder::world_find,
+      packupdate::pack_state,
+      packupdate::pack_installed,
+      packupdate::pack_link,
+      packupdate::pack_plan,
+      packupdate::pack_update,
+      loot::loot_tables,
+      loot::loot_read,
+      loot::loot_save,
+      loot::loot_export,
+      newworld::world_new_choices,
+      newworld::world_new,
+      chatlist::chat_commands_ready,
+      art::art_read,
+      art::art_save,
+      art::art_add_painting,
+      art::art_add_song,
+      perks::perks_read,
+      perks::perks_save,
+      perks::perks_export,
+      terrain::terrain_read,
+      terrain::terrain_save,
+      terrain::terrain_add_build,
+      terrain::terrain_export,
+      terrain::terrain_copy,
+      terrain::terrain_worlds,
+      oldversions::assets_prepare_old,
+      oldversions::client_log4j_config,
+      oldversions::forge_old_install,
+      making::making_read,
+      making::making_save,
+      making::making_export,
+      goals::goals_read,
+      goals::goals_save,
+      goals::goals_export,
+      mirror::backups_mirror,
+      mirror::backups_mirror_check,
+      shortcut::shortcut_create,
+      single::take_wanted_instance,
+      sounds::sound_list,
+      sounds::sound_clip,
+      sounds::sound_file,
+      sounds::sound_save,
+      sounds::sound_reset_all,
+      sounds::sound_export,
+      texts::text_list,
+      texts::text_save,
+      texts::text_splashes,
+      texts::text_reset_all,
+      texts::text_pack_export,
+      textures::texture_list,
+      textures::texture_open,
+      textures::texture_thumbs,
+      textures::texture_save,
+      textures::texture_reset,
+      textures::texture_export,
+      ownrecipes::own_recipes,
+      ownrecipes::own_recipes_save,
+      ownrecipes::own_recipes_export,
+      progress::world_progress,
+      modconfig::config_files,
+      modconfig::config_read,
+      modconfig::config_save,
+      modconfig::config_undo,
+      modconfig::config_search,
+      gamedata::game_data,
+      gamedata::game_items,
+      gamefiles::game_names,
+      modgame::mod_game_data,
+      modgame::mod_names,
+      gamefiles::game_icons,
+      players::players_list,
+      nbtedit::nbt_files,
+      nbtedit::nbt_view,
+      nbtedit::nbt_find,
+      nbtedit::nbt_save,
+      nbtedit::nbt_copies,
+      nbtedit::nbt_restore,
+      players::player_edit,
+      players::player_in_backup,
+      players::player_restore,
+      worldmap::map_export,
+      worldmap::map_prune_preview,
+      worldmap::map_prune,
       java_detect,
       bedrock_detect,
       bedrock_launch,
       bedrock_open_folder,
       bedrock_open_store,
-      apply_microsoft_skin,
+      bedrock_worlds::bedrock_worlds,
+      bedrock_worlds::bedrock_world_export,
+      bedrock_worlds::bedrock_world_backup,
+      bedrock_worlds::bedrock_world_delete,
+      bedrock_worlds::bedrock_backups,
+      bedrock_worlds::bedrock_backup_restore,
+      bedrock_worlds::bedrock_backup_delete,
+      bedrock_worlds::bedrock_import,
+      skins::skin_upload,
+      skins::skin_export,
       reset_microsoft_skin,
       resolve_minecraft_skin,
       account_logout,
@@ -907,14 +1291,13 @@ pub fn run() {
       ensure_launchable_client_jar,
       backups_list,
       instance_restore_backup,
-      instance_import_zip,
-      modpack_detect_root,
-      modpack_read_manifest,
-      modpack_copy_overrides,
-      modpack_inspect_zip,
-      modpack_copy_tree,
-      modpack_postprocess_instance,
-      modpack_count_mod_jars,
+      modpack::modpack_detect_root,
+      modpack::modpack_read_manifest,
+      modpack::modpack_copy_overrides,
+      modpack::modpack_copy_tree,
+      modpack::modpack_count_mod_jars,
+      curseforge_project_name,
+      diary::diary_read,
       curseforge_get_download_info,
       curseforge_find_compatible_file,
       recorder_get_settings,
@@ -937,36 +1320,45 @@ pub fn run() {
       recorder_delete_recording,
       recorder_rename_recording,
     ])
-    .run(tauri::generate_context!())
-    .expect("error while running tauri application");
+    .build(context)
+    .expect("error while running tauri application")
+    .run(|app, event| {
+      if let tauri::RunEvent::Exit = event {
+        hosting::on_exit(app);
+      }
+    });
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn system_diagnose(app: AppHandle, state: State<'_, AppState>) -> Result<system::SystemDiagnostic, String> {
   let app_data = profile_data_dir(&app)?;
   Ok(system::collect_diagnostics(&state.db, &app_data))
 }
 
 #[tauri::command]
-async fn network_check(state: State<'_, AppState>) -> Result<Vec<system::NetworkEndpoint>, String> {
-  Ok(system::check_network(&state.http).await)
+async fn network_check(state: State<'_, AppState>) -> Result<Vec<checkup::NetworkEndpoint>, String> {
+  Ok(checkup::network(&state.http).await)
 }
 
-#[tauri::command(rename_all = "camelCase")]
+#[tauri::command(async, rename_all = "camelCase")]
 fn cache_clear(state: State<'_, AppState>, include_old_logs: bool) -> Result<system::CacheClearResult, String> {
   system::clear_cache(&state.db, include_old_logs)
 }
 
-#[tauri::command(rename_all = "camelCase")]
+#[tauri::command(async, rename_all = "camelCase")]
 fn instance_repair(
   state: State<'_, AppState>,
   instance_path: String,
   minecraft_version: String,
 ) -> Result<system::RepairReport, String> {
-  Ok(system::repair_instance(&state.db, &instance_path, &minecraft_version))
+  let root = launcher_root_path(&state.db);
+  // Una versión es un nombre de carpeta, nunca una ruta.
+  paths::safe_relative(&root, &format!("shared/versions/{minecraft_version}"))?;
+  let instance = resolve_under_launcher_root(&state.db, &instance_path)?;
+  Ok(repair::run(&root, &instance, &minecraft_version))
 }
 
-#[tauri::command(rename_all = "camelCase")]
+#[tauri::command(async, rename_all = "camelCase")]
 fn instance_backup(
   state: State<'_, AppState>,
   instance_path: String,
@@ -1009,12 +1401,12 @@ fn recommended_java(minecraft_version: String) -> u8 {
   system::recommended_java_major(&minecraft_version)
 }
 
-#[tauri::command(rename_all = "camelCase")]
-fn mod_parse_metadata(jar_path: String) -> Result<system::ModMetadata, String> {
-  Ok(system::parse_mod_jar(Path::new(&jar_path)))
+#[tauri::command(async, rename_all = "camelCase")]
+fn mod_parse_metadata(jar_path: String) -> Result<modmeta::ModMetadata, String> {
+  Ok(modmeta::parse(Path::new(&jar_path)))
 }
 
-#[tauri::command(rename_all = "camelCase")]
+#[tauri::command(async, rename_all = "camelCase")]
 fn validate_client_jar(
   state: State<'_, AppState>,
   jar_path: String,
@@ -1023,7 +1415,7 @@ fn validate_client_jar(
   Ok(system::validate_client_jar(&p))
 }
 
-#[tauri::command(rename_all = "camelCase")]
+#[tauri::command(async, rename_all = "camelCase")]
 fn ensure_launchable_client_jar(
   state: State<'_, AppState>,
   jar_path: String,
@@ -1032,81 +1424,18 @@ fn ensure_launchable_client_jar(
   system::ensure_launchable_client_jar(&state.db, &p)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn backups_list(state: State<'_, AppState>) -> Result<Vec<system::BackupListItem>, String> {
   system::list_backups(&state.db)
 }
 
-#[tauri::command(rename_all = "camelCase")]
+#[tauri::command(async, rename_all = "camelCase")]
 fn instance_restore_backup(
   state: State<'_, AppState>,
   zip_path: String,
   instance_path: String,
 ) -> Result<(), String> {
   system::restore_instance_backup(&state.db, &zip_path, &instance_path)
-}
-
-#[tauri::command(rename_all = "camelCase")]
-fn instance_import_zip(
-  state: State<'_, AppState>,
-  zip_path: String,
-  folder_name: String,
-) -> Result<String, String> {
-  let _ = folder_name;
-  system::import_instance_zip(&state.db, &zip_path, &folder_name)
-}
-
-#[tauri::command(rename_all = "camelCase")]
-fn modpack_detect_root(path: String) -> Result<system::ModpackDetectResult, String> {
-  system::modpack_detect_root(&path)
-}
-
-#[tauri::command(rename_all = "camelCase")]
-fn modpack_inspect_zip(
-  state: State<'_, AppState>,
-  zip_path: String,
-) -> Result<system::ModpackDetectResult, String> {
-  let archive_p = resolve_import_archive_path(&state.db, &zip_path)?;
-  system::modpack_inspect_zip(&archive_p.to_string_lossy())
-}
-
-#[tauri::command(rename_all = "camelCase")]
-fn modpack_copy_tree(
-  state: State<'_, AppState>,
-  pack_root: String,
-  instance_path: String,
-) -> Result<(), String> {
-  system::modpack_copy_tree(&pack_root, &instance_path, &state.db)
-}
-
-#[tauri::command(rename_all = "camelCase")]
-fn modpack_postprocess_instance(
-  state: State<'_, AppState>,
-  instance_path: String,
-) -> Result<(), String> {
-  system::modpack_postprocess_instance(&instance_path, &state.db)
-}
-
-#[tauri::command(rename_all = "camelCase")]
-fn modpack_count_mod_jars(
-  state: State<'_, AppState>,
-  instance_path: String,
-) -> Result<u32, String> {
-  system::modpack_count_mod_jars(&instance_path, &state.db)
-}
-
-#[tauri::command(rename_all = "camelCase")]
-fn modpack_read_manifest(pack_root: String) -> Result<String, String> {
-  system::modpack_read_manifest(&pack_root)
-}
-
-#[tauri::command(rename_all = "camelCase")]
-fn modpack_copy_overrides(
-  state: State<'_, AppState>,
-  pack_root: String,
-  instance_path: String,
-) -> Result<(), String> {
-  system::modpack_copy_overrides(&pack_root, &instance_path, &state.db)
 }
 
 #[derive(Debug, Serialize)]
@@ -1123,6 +1452,9 @@ struct CurseForgeDownloadInfo {
   file_id: u32,
   download_url: String,
   file_name: String,
+  /// `mods`, `resourcepacks` o `shaderpacks`.
+  folder: &'static str,
+  sha1: Option<String>,
   dependencies: Vec<CurseForgeDependency>,
 }
 
@@ -1168,6 +1500,8 @@ fn curseforge_download_info_from_json(
     file_id,
     download_url,
     file_name,
+    folder: curseforge::folder_for(&file_json["data"]),
+    sha1: curseforge::sha1_of(&file_json["data"]),
     dependencies: parse_curseforge_dependencies(file_json),
   }
 }
@@ -1286,6 +1620,11 @@ async fn curseforge_mod_display_name(
     .and_then(|v| v.as_str())
     .unwrap_or("mod desconocido")
     .to_string()
+}
+
+#[tauri::command(rename_all = "camelCase")]
+async fn curseforge_project_name(state: State<'_, AppState>, project_id: u32, api_key: String) -> Result<String, String> {
+  Ok(curseforge_mod_display_name(&state.http, api_key.trim(), project_id).await)
 }
 
 fn curseforge_cdn_url(file_id: u32, file_name: &str) -> String {
@@ -1484,7 +1823,7 @@ async fn resolve_minecraft_skin(
   let lookup_res = state
     .http
     .get(&lookup_url)
-    .header("User-Agent", "MettaLauncher/0.4")
+    .header("User-Agent", concat!("MettaLauncher/", env!("CARGO_PKG_VERSION")))
     .send()
     .await
     .map_err(|e| format!("Mojang lookup: {e}"))?;
@@ -1515,7 +1854,7 @@ async fn resolve_minecraft_skin(
   let profile: serde_json::Value = state
     .http
     .get(&profile_url)
-    .header("User-Agent", "MettaLauncher/0.4")
+    .header("User-Agent", concat!("MettaLauncher/", env!("CARGO_PKG_VERSION")))
     .send()
     .await
     .map_err(|e| format!("Mojang session: {e}"))?
@@ -1560,7 +1899,7 @@ async fn resolve_minecraft_skin(
   let bytes = state
     .http
     .get(&skin_url)
-    .header("User-Agent", "MettaLauncher/0.4")
+    .header("User-Agent", concat!("MettaLauncher/", env!("CARGO_PKG_VERSION")))
     .send()
     .await
     .map_err(|e| format!("Descarga de skin: {e}"))?
@@ -1578,58 +1917,6 @@ async fn resolve_minecraft_skin(
     model: model.to_string(),
     skin_bytes: bytes,
   })
-}
-
-#[tauri::command(rename_all = "camelCase")]
-async fn apply_microsoft_skin(
-  state: State<'_, AppState>,
-  account_id: String,
-  skin_url: String,
-  variant: String,
-) -> Result<(), String> {
-  let secrets = auth::ensure_valid_secrets(&state.http, &state.db, &account_id).await?;
-
-  let variant = match variant.to_lowercase().as_str() {
-    "slim" => "slim",
-    _ => "classic",
-  };
-
-  let bytes = state
-    .http
-    .get(&skin_url)
-    .header("User-Agent", "MettaLauncher/0.4")
-    .send()
-    .await
-    .map_err(|e| format!("Descarga de skin: {e}"))?
-    .error_for_status()
-    .map_err(|e| format!("Descarga de skin: {e}"))?
-    .bytes()
-    .await
-    .map_err(|e| format!("Descarga de skin: {e}"))?;
-
-  let part = reqwest::multipart::Part::bytes(bytes.to_vec())
-    .file_name("skin.png")
-    .mime_str("image/png")
-    .map_err(|e| e.to_string())?;
-  let form = reqwest::multipart::Form::new()
-    .text("variant", variant.to_string())
-    .part("file", part);
-
-  let res = state
-    .http
-    .post("https://api.minecraftservices.com/minecraft/profile/skins")
-    .bearer_auth(&secrets.minecraft_access_token)
-    .multipart(form)
-    .send()
-    .await
-    .map_err(|e| format!("Mojang API: {e}"))?;
-
-  let status = res.status();
-  if !status.is_success() {
-    let body = res.text().await.unwrap_or_default();
-    return Err(format!("Mojang API {status}: {body}"));
-  }
-  Ok(())
 }
 
 #[tauri::command(rename_all = "camelCase")]

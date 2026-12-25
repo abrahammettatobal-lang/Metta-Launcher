@@ -1,18 +1,17 @@
+import { getJson } from "../../utils/net";
+
 export async function fetchFabricLoaderVersions(): Promise<string[]> {
-  const res = await fetch("https://meta.fabricmc.net/v2/versions/loader");
-  if (!res.ok) throw new Error(`Fabric loader list HTTP ${res.status}`);
-  const rows = (await res.json()) as Array<{ version: string; stable: boolean }>;
+  const rows = await getJson<{ version: string; stable: boolean }[]>("https://meta.fabricmc.net/v2/versions/loader", "Fabric");
   const stable = rows.filter((r) => r.stable).map((r) => r.version);
   if (stable.length) return stable;
   return rows.slice(0, 40).map((r) => r.version);
 }
 
 export async function fetchFabricLoaderVersionsForMc(mcVersion: string): Promise<string[]> {
-  const res = await fetch(
+  const rows = await getJson<{ loader: { version: string; stable: boolean } }[]>(
     `https://meta.fabricmc.net/v2/versions/loader/${encodeURIComponent(mcVersion)}`,
+    "Fabric",
   );
-  if (!res.ok) throw new Error(`Fabric loader list HTTP ${res.status} for ${mcVersion}`);
-  const rows = (await res.json()) as Array<{ loader: { version: string; stable: boolean } }>;
   const stable: string[] = [];
   const unstable: string[] = [];
   for (const row of rows) {
@@ -34,11 +33,7 @@ export async function validateFabricLoaderForMc(
   mcVersion: string,
   loaderVersion: string,
 ): Promise<void> {
-  const u = `https://meta.fabricmc.net/v2/versions/loader/${encodeURIComponent(mcVersion)}/${encodeURIComponent(loaderVersion)}/profile/json`;
-  const res = await fetch(u);
-  if (!res.ok) {
-    throw new Error(
-      `La versión Fabric ${loaderVersion} no está disponible para Minecraft ${mcVersion} en Fabric Meta.`,
-    );
-  }
+  const list = await fetchFabricLoaderVersionsForMc(mcVersion);
+  if (!list.length) throw new Error(`Fabric todavía no existe para Minecraft ${mcVersion}.`);
+  if (!list.includes(loaderVersion)) throw new Error(`Fabric ${loaderVersion} no está disponible para Minecraft ${mcVersion}.`);
 }

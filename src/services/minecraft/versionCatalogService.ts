@@ -28,9 +28,9 @@ export interface VersionCatalog {
 }
 
 const GROUP_LABELS: Record<VersionCategoryId, string> = {
-  release: "Release",
-  prerelease: "Pre-release",
-  snapshot: "Snapshot",
+  release: "Estables",
+  prerelease: "Preliminares",
+  snapshot: "Snapshots",
   beta: "Beta",
   alpha: "Alpha",
 };
@@ -74,7 +74,8 @@ export async function fetchVersionCatalog(): Promise<VersionCatalog> {
   const all: VersionCatalogEntry[] = manifest.versions.map((v) => ({
     id: v.id,
     type: v.type,
-    releaseTime: v.time,
+    // `time` es cuándo tocaron la ficha por última vez, a veces años después.
+    releaseTime: v.releaseTime ?? v.time,
     category: categorizeVersion(v.id, v.type),
   }));
 
@@ -107,7 +108,8 @@ export function filterCatalog(
 ): VersionCatalogGroup[] {
   const q = query.trim().toLowerCase();
   const source =
-    category === "all"
+    // Quien escribe una versión la quiere encontrar aunque sea de otra categoría.
+    category === "all" || q
       ? catalog.groups
       : catalog.groups.filter((g) => g.id === category);
 

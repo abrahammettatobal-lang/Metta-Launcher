@@ -2,10 +2,12 @@
 //!
 //! Detection, launching and folder discovery for `Microsoft.MinecraftUWP`.
 //! Strictly read-only over Microsoft Store / Xbox App installations.
+#[cfg(windows)]
 use crate::proc_util::NoConsole;
 
+#[cfg(windows)]
+use crate::bedrock_worlds::Places;
 use serde::Serialize;
-use std::path::PathBuf;
 #[cfg(windows)]
 use std::process::Command;
 
@@ -58,23 +60,9 @@ impl BedrockInstallation {
 }
 
 #[cfg(windows)]
-fn user_data_root() -> Option<PathBuf> {
-  let local = std::env::var("LOCALAPPDATA").ok()?;
-  let p = PathBuf::from(local).join("Packages").join(PACKAGE_FAMILY);
-  if p.exists() {
-    Some(p)
-  } else {
-    None
-  }
-}
-
-#[cfg(not(windows))]
-fn user_data_root() -> Option<PathBuf> {
-  None
-}
-
-#[cfg(windows)]
 fn run_powershell(script: &str) -> Result<String, String> {
+  // Sin esto, los nombres de usuario con tildes llegan rotos.
+  let script = format!("[Console]::OutputEncoding = [Text.Encoding]::UTF8; {script}");
   let output = Command::new("powershell.exe").no_console()
     .args([
       "-NoProfile",
@@ -82,7 +70,7 @@ fn run_powershell(script: &str) -> Result<String, String> {
       "-ExecutionPolicy",
       "Bypass",
       "-Command",
-      script,
+      &script,
     ])
     .output()
     .map_err(|e| format!("No se pudo ejecutar PowerShell: {e}"))?;
@@ -94,6 +82,11 @@ fn run_powershell(script: &str) -> Result<String, String> {
     ));
   }
   Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
+}
+
+#[cfg(windows)]
+fn folder(kind: &str) -> Option<String> {
+  Places::here().folder(kind).ok().map(|p| p.to_string_lossy().into_owned())
 }
 
 /// Detect Bedrock UWP install. Always returns; check `installed` to branch.
@@ -117,9 +110,7 @@ pub fn detect() -> BedrockInstallation {
       true,
     );
     info.package_family = Some(PACKAGE_FAMILY.to_string());
-    if let Some(root) = user_data_root() {
-      info.user_data_path = Some(root.to_string_lossy().into_owned());
-    }
+    info.user_data_path = folder("root");
     return info;
   }
   let value: serde_json::Value = match serde_json::from_str(&stdout) {
@@ -175,25 +166,6 @@ pub fn detect() -> BedrockInstallation {
   let architecture = get_str("Architecture");
   let pkg_full = get_str("PackageFullName");
 
-  let user_root = user_data_root();
-  let worlds = user_root
-    .as_ref()
-    .map(|r| r.join("LocalState/games/com.mojang/minecraftWorlds"));
-  let resource_packs = user_root
-    .as_ref()
-    .map(|r| r.join("LocalState/games/com.mojang/resource_packs"));
-  let behavior_packs = user_root
-    .as_ref()
-    .map(|r| r.join("LocalState/games/com.mojang/behavior_packs"));
-  let skin_packs = user_root
-    .as_ref()
-    .map(|r| r.join("LocalState/games/com.mojang/skin_packs"));
-  let screenshots = user_root
-    .as_ref()
-    .map(|r| r.join("LocalState/games/com.mojang/screenshots"));
-
-  let pb_str = |p: Option<PathBuf>| p.map(|p| p.to_string_lossy().into_owned());
-
   BedrockInstallation {
     installed: true,
     platform_supported: true,
@@ -204,12 +176,12 @@ pub fn detect() -> BedrockInstallation {
     version,
     publisher,
     architecture,
-    user_data_path: pb_str(user_root),
-    worlds_path: pb_str(worlds),
-    resource_packs_path: pb_str(resource_packs),
-    behavior_packs_path: pb_str(behavior_packs),
-    skin_packs_path: pb_str(skin_packs),
-    screenshots_path: pb_str(screenshots),
+    user_data_path: folder("root"),
+    worlds_path: folder("worlds"),
+    resource_packs_path: folder("resourcePacks"),
+    behavior_packs_path: folder("behaviorPacks"),
+    skin_packs_path: folder("skinPacks"),
+    screenshots_path: folder("screenshots"),
     diagnostic: None,
   }
 }
@@ -294,24 +266,9 @@ pub fn launch() -> Result<(), String> {
   Err("Minecraft Bedrock solo está disponible en Windows.".into())
 }
 
-fn resolve_folder(kind: &str) -> Result<PathBuf, String> {
-  let root = user_data_root()
-    .ok_or_else(|| "Bedrock no está instalado o sus datos no son accesibles.".to_string())?;
-  let sub = match kind {
-    "root" => return Ok(root),
-    "worlds" => "LocalState/games/com.mojang/minecraftWorlds",
-    "resourcePacks" | "resource_packs" => "LocalState/games/com.mojang/resource_packs",
-    "behaviorPacks" | "behavior_packs" => "LocalState/games/com.mojang/behavior_packs",
-    "skinPacks" | "skin_packs" => "LocalState/games/com.mojang/skin_packs",
-    "screenshots" => "LocalState/games/com.mojang/screenshots",
-    other => return Err(format!("Carpeta desconocida: {other}")),
-  };
-  Ok(root.join(sub))
-}
-
 #[cfg(windows)]
 pub fn open_folder(kind: &str) -> Result<String, String> {
-  let path = resolve_folder(kind)?;
+  let path = Places::here().folder(kind)?;
   if !path.exists() {
     let _ = std::fs::create_dir_all(&path);
   }

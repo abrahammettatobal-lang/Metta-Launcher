@@ -1,518 +1,362 @@
 import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
-import {
-  appPaths,
-  javaDetect,
-  launcherSetRoot,
-  logAppend,
-  openDevtools,
-  settingGet,
-  settingSet,
-} from "../services/bridge";
-import {
-  getHostPlatform,
-  hostArchLabel,
-  hostOsLabel,
-  type HostPlatformInfo,
-} from "../services/platform";
-import {
-  checkAppUpdate,
-  type AppUpdateStatus,
-} from "../services/updateService";
-import { useUpdater } from "../components/UpdateProvider";
-import { Topbar } from "../ui/Topbar";
-import { Card } from "../ui/Card";
-import { Field, FieldTextarea } from "../ui/Field";
-import { Toggle } from "../ui/Toggle";
-import {
-  IconBolt,
-  IconCheck,
-  IconFolder,
-  IconShield,
-  IconSliders,
-} from "../ui/icons";
-import { tap } from "../utils/tap";
-import { openPath } from "@tauri-apps/plugin-opener";
+import { useBlocker } from "react-router-dom";
 import { getVersion } from "@tauri-apps/api/app";
+import { open } from "@tauri-apps/plugin-dialog";
+import { openPath, openUrl } from "@tauri-apps/plugin-opener";
+import { appPaths, javaDetect, launcherSetRoot, openDevtools, systemMemory } from "../services/bridge";
+import { backupsMirrorCheck } from "../services/api/worlds";
+import { jvmWarnings } from "../services/minecraft/jvmPresets";
+import { getHostPlatform, hostArchLabel, hostOsLabel } from "../services/platform";
+import { changedKeys, loadSettings, saveSettings, type Settings } from "../services/settings";
+import { checkAppUpdate, type AppUpdateStatus } from "../services/updateService";
+import { MemorySlider } from "../components/instances/MemorySlider";
+import { useUpdater } from "../components/UpdateProvider";
+import { useAsync } from "../hooks/useAsync";
+import { Card } from "../ui/Card";
+import { ask } from "../ui/dialogs/ask";
+import { Field, FieldSelect, FieldTextarea } from "../ui/Field";
+import { IconBolt, IconFolder } from "../ui/icons";
+import { LoadError, Notice, Skeleton } from "../ui/Status";
+import { Toggle } from "../ui/Toggle";
+import { Topbar } from "../ui/Topbar";
+import { tap, toastInfo, toastOk } from "../utils/tap";
+import "../styles/hosting.css";
 
 export function SettingsPage() {
-  const [version, setVersion] = useState("…");
-  const [host, setHost] = useState<HostPlatformInfo | null>(null);
-  useEffect(() => {
-    void getVersion().then(setVersion).catch(() => setVersion("?"));
-    void getHostPlatform().then(setHost).catch(() => setHost(null));
-  }, []);
-  const [root, setRoot] = useState("");
-  const [defaultRoot, setDefaultRoot] = useState("");
-  const [dbPath, setDbPath] = useState("");
-  const [java, setJava] = useState("");
-  const [gmin, setGmin] = useState("1024");
-  const [gmax, setGmax] = useState("4096");
-  const [jvm, setJvm] = useState("");
-  const [closeOnLaunch, setCloseOnLaunch] = useState(false);
-  const [verboseGameLogs, setVerboseGameLogs] = useState(true);
-  const [autoCheckUpdates, setAutoCheckUpdates] = useState(true);
-  const [autoInstallUpdates, setAutoInstallUpdates] = useState(true);
-  const [msClientId, setMsClientId] = useState("");
-  const [curseforgeKey, setCurseforgeKey] = useState("");
-  const [detected, setDetected] = useState<
-    Array<{ path: string; version: string | null }>
-  >([]);
-  const [saved, setSaved] = useState<null | "ok" | "err">(null);
-  const [updateStatus, setUpdateStatus] = useState<AppUpdateStatus | null>(
-    null,
+  const { data: saved, error, reload, setData: setSaved } = useAsync(loadSettings, []);
+  return (
+    <div className="space-y-6 pb-20">
+      <Topbar title="Ajustes" subtitle="Carpeta de datos, Java, memoria por defecto y comportamiento del launcher." />
+      {/* Sin haber leído los ajustes no se enseña el formulario: guardarlo los borraría. */}
+      {error ? <LoadError message={error} onRetry={() => void reload()} /> : saved ? <Form saved={saved} onSaved={(s) => setSaved(() => s)} /> : <Skeleton rows={5} className="h-24" />}
+    </div>
   );
-  const [checkingUpdate, setCheckingUpdate] = useState(false);
-  const [pendingUpdate, setPendingUpdate] = useState<
-    AppUpdateStatus["native"]
-  >(null);
-  const { installNow, phase: updatePhase, progress: updateProgress } =
-    useUpdater();
+}
 
+function Form({ saved, onSaved }: { saved: Settings; onSaved: (s: Settings) => void }) {
+  const [draft, setDraft] = useState(saved);
+  const [busy, setBusy] = useState(false);
+  const { data: totalMemory } = useAsync(systemMemory, []);
+  const set = <K extends keyof Settings>(key: K, value: Settings[K]) => setDraft((d) => ({ ...d, [key]: value }));
+  const changes = changedKeys(saved, draft).length;
+
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => changes > 0 && currentLocation.pathname !== nextLocation.pathname);
   useEffect(() => {
-    void (async () => {
-      const p = await appPaths();
-      setDefaultRoot(p.defaultLauncherRoot);
-      setDbPath(p.dbPath);
-      setRoot((await settingGet("launcherRoot")) || p.launcherRoot);
-      setJava((await settingGet("javaPath")) || "");
-      setGmin((await settingGet("globalMinRamMb")) || "1024");
-      setGmax((await settingGet("globalMaxRamMb")) || "4096");
-      setJvm((await settingGet("globalJvmArgs")) || "");
-      setCloseOnLaunch((await settingGet("closeOnLaunch")) === "true");
-      setVerboseGameLogs(
-        (await settingGet("verboseGameLogs")) !== "false",
-      );
-      setAutoCheckUpdates((await settingGet("autoCheckUpdates")) !== "false");
-      setAutoInstallUpdates(
-        (await settingGet("autoInstallUpdates")) !== "false",
-      );
-      setMsClientId((await settingGet("microsoftClientId")) || "");
-      setCurseforgeKey((await settingGet("curseforgeApiKey")) || "");
-    })();
-  }, []);
+    if (blocker.state !== "blocked") return;
+    void ask
+      .confirm({ title: "¿Salir sin guardar?", message: "Los cambios en los ajustes se perderán.", confirmLabel: "Salir sin guardar", danger: true })
+      .then((yes) => (yes ? blocker.proceed() : blocker.reset()));
+  }, [blocker]);
 
-  async function saveAll() {
-    try {
-      if (!Number.isInteger(Number(gmin)) || !Number.isInteger(Number(gmax)) || Number(gmin) < 256 || Number(gmax) < Math.max(512,Number(gmin))) throw new Error("Comprueba el intervalo de RAM.");
-      await settingSet("globalMinRamMb", String(Math.max(256, Number(gmin) || 1024)));
-      await settingSet("globalMaxRamMb", String(Math.max(512, Number(gmax) || 4096)));
-      await settingSet("globalJvmArgs", jvm);
-      await settingSet("closeOnLaunch", String(closeOnLaunch));
-      await settingSet("verboseGameLogs", String(verboseGameLogs));
-      await settingSet("autoCheckUpdates", String(autoCheckUpdates));
-      await settingSet("autoInstallUpdates", String(autoInstallUpdates));
-      await settingSet("microsoftClientId", msClientId.trim());
-      await settingSet("curseforgeApiKey", curseforgeKey.trim());
-      await logAppend("launcher", "info", "Ajustes guardados");
-      window.dispatchEvent(new Event("metta-settings-changed"));
-      setSaved("ok");
-      setTimeout(() => setSaved(null), 2200);
-    } catch (e) {
-      window.dispatchEvent(new CustomEvent("metta-toast", { detail: {kind:"error",title:"No se pudieron guardar los ajustes",message:String(e)} }));
-      setSaved("err");
-      setTimeout(() => setSaved(null), 3200);
-    }
-  }
+  const save = () =>
+    tap("Guardar los ajustes", async () => {
+      setBusy(true);
+      try {
+        const next = await saveSettings(saved, draft);
+        onSaved(next);
+        setDraft(next);
+        toastOk("Ajustes guardados");
+      } finally {
+        setBusy(false);
+      }
+    });
 
   return (
-    <div className="space-y-6">
-      <Topbar
-        eyebrow="Preferencias"
-        title="Ajustes"
-        subtitle="Ruta de datos, Java, memoria por defecto y comportamiento del launcher."
-      />
-
+    <>
       <div className="grid gap-5 xl:grid-cols-[1.2fr_1fr]">
         <div className="space-y-5">
-          <Card
-            eyebrow="Almacenamiento"
-            title="Carpeta del launcher"
-            action={
-              <span className="pill">
-                <IconShield width={11} height={11} /> Seguro
-              </span>
-            }
-          >
-            <Field
-              label="Ruta raíz"
-              inputClassName="font-mono text-xs"
-              value={root}
-              onChange={(e) => setRoot(e.target.value)}
-              hint="Aquí se guardan instancias, assets, libraries y caché."
+          <RootCard />
+          <JavaCard value={draft.javaPath} onChange={(v) => set("javaPath", v)} />
+          <Card title="Memoria por defecto">
+            <p className="mb-4 text-[13px] text-ink-muted">Se usa al crear una instancia. Las que ya tienes mantienen la suya.</p>
+            <MemorySlider
+              min={draft.globalMinRamMb}
+              max={draft.globalMaxRamMb}
+              total={totalMemory}
+              modded={false}
+              onChange={(min, max) => setDraft((d) => ({ ...d, globalMinRamMb: min, globalMaxRamMb: max }))}
             />
-            <div className="mt-4 flex flex-wrap gap-2">
-              <button
-                type="button"
-                className="btn-gold"
-                onClick={() =>
-                  tap("Guardar raíz", async () => {
-                    await launcherSetRoot(root);
-                    await settingSet("launcherRoot", root);
-                  })
-                }
-              >
-                <IconCheck width={14} height={14} /> Aplicar ruta
-              </button>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => tap("Abrir carpeta", async () => openPath(root))}
-              >
-                <IconFolder width={14} height={14} /> Abrir
-              </button>
-              <button
-                type="button"
-                className="btn-ghost"
-                onClick={() => setRoot(defaultRoot)}
-              >
-                Restaurar predeterminada
-              </button>
-            </div>
-          </Card>
-
-          <Card eyebrow="Java" title="Runtime de ejecución">
-            <Field
-              label="Ejecutable de Java"
+            <FieldTextarea
+              label="Argumentos extra para Java, uno por línea"
+              className="mt-5"
               inputClassName="font-mono text-xs"
-              value={java}
-              onChange={(e) => setJava(e.target.value)}
-              hint="Ruta completa al binario java o javaw. Vacío = detección automática."
+              rows={4}
+              spellCheck={false}
+              value={draft.globalJvmArgs}
+              onChange={(e) => set("globalJvmArgs", e.target.value)}
+              hint="Se aplican a todas las instancias al jugar."
             />
-            <div className="mt-4 flex flex-wrap gap-2">
-              <button
-                type="button"
-                className="btn"
-                onClick={() =>
-                  tap("Detectar Java", async () => {
-                    const j = await javaDetect();
-                    setDetected(j);
-                    if (!j.length) alert("No se encontró Java instalado.");
-                  })
-                }
-              >
-                <IconBolt width={14} height={14} /> Detectar Java
-              </button>
-              <button
-                type="button"
-                className="btn-gold"
-                onClick={() =>
-                  tap("Guardar Java", async () => settingSet("javaPath", java))
-                }
-              >
-                <IconCheck width={14} height={14} /> Guardar Java
-              </button>
-              <button
-                type="button"
-                className="btn-ghost"
-                onClick={() => setJava("")}
-              >
-                Limpiar
-              </button>
-            </div>
-            {detected.length > 0 && (
-              <div className="mt-4 space-y-1.5">
-                {detected.map((d) => (
-                  <button
-                    key={d.path}
-                    type="button"
-                    onClick={() => setJava(d.path)}
-                    className="flex w-full items-center justify-between gap-3 rounded-xl border border-line bg-canvas-deep/40 px-3 py-2 text-left text-[12px] transition-all duration-200 hover:border-gold-500/40 hover:bg-canvas-card/80"
-                  >
-                    <span className="truncate font-mono text-ink-soft">
-                      {d.path}
-                    </span>
-                    <span className="shrink-0 text-[11.5px] font-semibold text-gold-300">
-                      {d.version ?? "?"}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
+            {jvmWarnings(draft.globalJvmArgs, null).map((w) => (
+              <Notice key={w} tone="warn">
+                {w}
+              </Notice>
+            ))}
           </Card>
         </div>
 
         <div className="space-y-5">
-          <Card eyebrow="Rendimiento" title="Memoria por defecto">
-            <p className="text-[12px] text-ink-muted">
-              Estas cantidades se usan al crear una nueva instancia. Las
-              instancias existentes mantienen su propio valor.
-            </p>
-            <div className="mt-4 grid grid-cols-2 gap-3">
-              <Field
-                label="RAM mín (MB)"
-                type="number"
-                min={256}
-                step={256}
-                value={gmin}
-                onChange={(e) => setGmin(e.target.value)}
-              />
-              <Field
-                label="RAM máx (MB)"
-                type="number"
-                min={512}
-                step={256}
-                value={gmax}
-                onChange={(e) => setGmax(e.target.value)}
-              />
+          <Card title="Mientras juegas">
+            <div className="divide-y divide-white/5">
+              <Switch checked={draft.closeOnLaunch} onChange={(v) => set("closeOnLaunch", v)} title="Minimizar al jugar" help="Esconde el launcher en la barra de tareas al abrir el juego." />
+              <Switch checked={draft.verboseGameLogs} onChange={(v) => set("verboseGameLogs", v)} title="Guardar la consola del juego" help="Lo que escribe Minecraft se queda también en Registros → Launcher." />
             </div>
-            <FieldTextarea
-              label="JVM extra (una bandera por línea)"
-              className="mt-3"
-              inputClassName="font-mono text-xs"
-              rows={5}
-              value={jvm}
-              onChange={(e) => setJvm(e.target.value)}
-              hint="Se aplican a todas las instancias al lanzar."
-            />
           </Card>
 
-          <Card eyebrow="Comportamiento" title="Mientras juegas">
-            <ToggleRow
-              checked={closeOnLaunch}
-              onChange={setCloseOnLaunch}
-              title="Minimizar al jugar"
-              description="Esconde el launcher en la barra de tareas tras lanzar el juego."
-            />
-            <div className="my-3 h-px w-full bg-line" />
-            <ToggleRow
-              checked={verboseGameLogs}
-              onChange={setVerboseGameLogs}
-              title="Registrar consola del juego"
-              description="Captura stdout / stderr de Minecraft en la pestaña Registros."
-            />
-            <div className="my-3 h-px w-full bg-line" />
-            <ToggleRow
-              checked={autoCheckUpdates}
-              onChange={setAutoCheckUpdates}
-              title="Buscar actualizaciones automáticamente"
-              description="Comprueba si hay versión nueva al abrir Metta y cada hora en segundo plano."
-            />
-            <div className="my-3 h-px w-full bg-line" />
-            <ToggleRow
-              checked={autoInstallUpdates}
-              onChange={setAutoInstallUpdates}
-              title="Instalar actualizaciones automáticamente"
-              description="Si hay versión nueva, Metta la descarga, la instala encima de la actual y se reinicia solo. Si estás jugando, espera a que cierres Minecraft."
-            />
-          </Card>
-
-          <Card eyebrow="Integraciones" title="CurseForge">
-            <Field
-              label="API Key"
-              type="password"
-              placeholder="Pega tu API key de CurseForge for Studios"
-              inputClassName="font-mono text-xs"
-              value={curseforgeKey}
-              onChange={(e) => setCurseforgeKey(e.target.value)}
-              hint="Obligatoria para importar modpacks (p. ej. Prominence II). Obtén una en console.curseforge.com."
-            />
-          </Card>
-
-          <Card
-            eyebrow="Microsoft auth"
-            title="Cuenta de Azure (avanzado)"
-          >
-            <Field
-              label="Client ID personalizado"
-              placeholder="dejar vacío para usar el de Mojang"
-              inputClassName="font-mono text-xs"
-              value={msClientId}
-              onChange={(e) => setMsClientId(e.target.value)}
-              hint="Si recibes AADSTS700016 al iniciar sesión, registra una App pública en portal.azure.com (permitir flujos de cliente público, cuentas personales) y pega aquí su Application (client) ID."
-            />
-          </Card>
-
-          <Card eyebrow="Acerca de" title="Metta Launcher">
-            <p className="text-[12px] leading-relaxed text-ink-muted">
-              Comprueba la versión instalada y las actualizaciones disponibles.
-            </p>
-            <div className="mt-4 grid grid-cols-2 gap-3">
-              <Info label="Versión" value={version} />
-              <Info
-                label="Plataforma"
-                value={
-                  host
-                    ? `${hostOsLabel(host.os)} · ${hostArchLabel(host.arch)}`
-                    : "…"
-                }
-              />
-            </div>
-            {host?.os === "macos" && (
-              <div className="mt-3">
-                <button
-                  type="button"
-                  className="btn text-[12px]"
-                  onClick={() => tap("Abrir inspector", () => openDevtools())}
-                >
-                  Abrir inspector WebKit (macOS)
-                </button>
-              </div>
-            )}
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                className="btn text-[12px]"
-                disabled={checkingUpdate || updatePhase === "downloading"}
-                onClick={() =>
-                  tap("Comprobar actualizaciones", async () => {
-                    setCheckingUpdate(true);
-                    setUpdateStatus(null);
-                    setPendingUpdate(null);
-                    try {
-                      const status = await checkAppUpdate();
-                      setUpdateStatus(status);
-                      setPendingUpdate(status.native);
-                    } finally {
-                      setCheckingUpdate(false);
-                    }
-                  })
-                }
+          <Card title="Copias de tus mundos">
+            <Switch checked={draft.autoBackupWorlds} onChange={(v) => set("autoBackupWorlds", v)} title="Copiar antes de jugar" help="Guarda una copia de los mundos que cambiaron desde la anterior." />
+            {draft.autoBackupWorlds && (
+              <FieldSelect
+                className="mt-4"
+                label="Copias que se conservan de cada mundo"
+                value={draft.autoBackupKeep}
+                onChange={(e) => set("autoBackupKeep", Number(e.target.value))}
+                hint="Al hacer una nueva se borra la automática más antigua. Las que haces tú no se tocan."
               >
-                {checkingUpdate ? "Comprobando…" : "Comprobar ahora"}
-              </button>
-              {updateStatus?.updateAvailable && pendingUpdate && (
-                <button
-                  type="button"
-                  className="btn-gold text-[12px]"
-                  disabled={updatePhase === "downloading"}
-                  onClick={() =>
-                    tap("Actualizar ahora", async () => {
-                      await installNow(pendingUpdate);
-                    })
-                  }
-                >
-                  Actualizar a v{updateStatus.latestVersion}
-                </button>
-              )}
-            </div>
-            {(updatePhase === "downloading" || updatePhase === "restarting") && (
-              <div className="mt-3">
-                <div className="mb-1 flex justify-between text-[11.5px] text-ink-faint">
-                  <span>
-                    {updatePhase === "restarting"
-                      ? "Reiniciando…"
-                      : "Instalando actualización…"}
-                  </span>
-                  <span>{updateProgress}%</span>
-                </div>
-                <div className="h-1.5 overflow-hidden rounded-full bg-canvas-deep">
-                  <div
-                    className="h-full rounded-full bg-gold-500 transition-all duration-300"
-                    style={{ width: `${updateProgress}%` }}
-                  />
-                </div>
-              </div>
+                {[...new Set([3, 5, 10, 20, draft.autoBackupKeep])].sort((a, b) => a - b).map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </FieldSelect>
             )}
-            {updateStatus && (
-              <div className="mt-3 rounded-xl border border-line bg-canvas-deep/40 p-3 text-[11.5px] text-ink-soft">
-                {updateStatus.updateAvailable ? (
-                  <p>
-                    Hay una versión nueva:{" "}
-                    <span className="text-gold-200">
-                      v{updateStatus.latestVersion}
-                    </span>{" "}
-                    (tienes v{updateStatus.currentVersion}).
-                    {pendingUpdate
-                      ? autoInstallUpdates
-                        ? " Se instalará automáticamente en segundo plano."
-                        : " Pulsa «Actualizar» para instalarla sin desinstalar."
-                      : " Solo disponible en builds oficiales instaladas (no en modo desarrollo)."}
-                  </p>
-                ) : (
-                  <p>
-                    Estás en la última versión publicada (v
-                    {updateStatus.currentVersion}).
-                  </p>
-                )}
-                {updateStatus.notes && (
-                  <p className="mt-2 line-clamp-4 whitespace-pre-wrap text-ink-muted">
-                    {updateStatus.notes.slice(0, 400)}
-                    {updateStatus.notes.length > 400 ? "…" : ""}
-                  </p>
-                )}
-              </div>
-            )}
-            <div className="mt-3 space-y-1.5 rounded-xl border border-line bg-canvas-deep/40 p-3 text-[11px]">
-              <Row label="Datos" value={root} />
-              <Row label="Base SQLite" value={dbPath} />
-            </div>
+            <MirrorField value={draft.backupMirrorDir} onChange={(v) => set("backupMirrorDir", v)} />
           </Card>
+
+          <Card title="CurseForge">
+            <Field
+              label="Clave de CurseForge"
+              type="password"
+              autoComplete="off"
+              inputClassName="font-mono text-xs"
+              value={draft.curseforgeApiKey}
+              onChange={(e) => set("curseforgeApiKey", e.target.value)}
+              hint="Hace falta para importar modpacks de CurseForge. Se consigue gratis en console.curseforge.com."
+            />
+          </Card>
+
+          <Card title="Inicio de sesión con Microsoft">
+            <Field
+              label="Identificador propio de Azure"
+              placeholder="Vacío: el del launcher"
+              inputClassName="font-mono text-xs"
+              value={draft.microsoftClientId}
+              onChange={(e) => set("microsoftClientId", e.target.value)}
+              hint="Solo si al iniciar sesión sale el error AADSTS700016: registra una app pública para cuentas personales en portal.azure.com y pega aquí su «Application (client) ID»."
+            />
+          </Card>
+
+          <UpdatesCard draft={draft} set={set} />
         </div>
       </div>
+      {changes > 0 && (
+        <div className="save-bar" role="status">
+          <span>{changes === 1 ? "1 cambio sin guardar" : `${changes} cambios sin guardar`}</span>
+          <button type="button" className="btn" disabled={busy} onClick={() => setDraft(saved)}>
+            Descartar
+          </button>
+          <button type="button" className="btn-gold" disabled={busy} onClick={() => void save()}>
+            Guardar
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
 
-      <div className="flex items-center justify-end gap-3 border-t border-line pt-5">
-        {saved === "ok" && (
-          <span className="pill-gold">
-            <IconCheck width={11} height={11} /> Guardado
-          </span>
-        )}
-        {saved === "err" && (
-          <span className="pill" style={{ color: "#fca5a5" }}>
-            Error al guardar
-          </span>
-        )}
-        <motion.button
+/** La carpeta se cambia aparte: afecta a todo el launcher en el momento. */
+function RootCard() {
+  const { data: paths, reload } = useAsync(appPaths, []);
+  const change = (to: string) =>
+    tap("Cambiar la carpeta", async () => {
+      if (!paths || to === paths.launcherRoot) return;
+      const yes = await ask.confirm({
+        title: "¿Cambiar la carpeta del launcher?",
+        message: `Metta usará «${to}». Tus instancias y mundos no se mueven: siguen en «${paths.launcherRoot}». Para llevártelos, copia antes esa carpeta a la nueva.`,
+        confirmLabel: "Cambiarla",
+      });
+      if (!yes) return;
+      await launcherSetRoot(to);
+      await reload();
+      toastOk("Carpeta cambiada");
+    });
+  return (
+    <Card title="Carpeta del launcher">
+      <p className="break-all font-mono text-[12.5px]">{paths?.launcherRoot ?? "…"}</p>
+      <p className="mt-1.5 text-[13px] text-ink-muted">Aquí se guardan las instancias, los mundos y lo que se descarga.</p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button
           type="button"
-          whileTap={{ scale: 0.99 }}
-          className="btn-gold !px-7 !py-3"
-          onClick={() => tap("Guardar ajustes", async () => saveAll())}
+          className="btn"
+          disabled={!paths}
+          onClick={() => void open({ directory: true, defaultPath: paths?.launcherRoot }).then((to) => (typeof to === "string" ? change(to) : undefined))}
         >
-          <IconSliders width={14} height={14} /> Guardar ajustes
-        </motion.button>
+          Elegir otra…
+        </button>
+        <button type="button" className="btn-ghost" disabled={!paths} onClick={() => void tap("Abrir carpeta", async () => openPath(paths!.launcherRoot))}>
+          <IconFolder width={14} height={14} /> Abrir
+        </button>
+        {paths && paths.launcherRoot !== paths.defaultLauncherRoot && (
+          <button type="button" className="btn-ghost" onClick={() => void change(paths.defaultLauncherRoot)}>
+            Volver a la de fábrica
+          </button>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+/** Si se estropea el disco, las copias que están en él se pierden con los mundos. */
+function MirrorField({ value, onChange }: { value: string; onChange: (dir: string) => void }) {
+  const choose = () =>
+    tap("Elegir la carpeta", async () => {
+      const dir = await open({ directory: true, defaultPath: value || undefined });
+      if (typeof dir !== "string") return;
+      await backupsMirrorCheck(dir);
+      onChange(dir);
+    });
+  return (
+    <div className="mt-3 border-t border-white/5 pt-4">
+      <b className="text-[13.5px] font-medium">Guardarlas también en otra carpeta</b>
+      <p className="mt-0.5 text-[12.5px] text-ink-muted">Un USB, otro disco o una carpeta que se suba a la nube. Se ponen al día con cada copia nueva.</p>
+      {value && <p className="mt-2 break-all font-mono text-[12.5px]">{value}</p>}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" className="btn" onClick={() => void choose()}>
+          {value ? "Cambiar…" : "Elegir carpeta…"}
+        </button>
+        {value && (
+          <button type="button" className="btn-ghost" onClick={() => onChange("")}>
+            Dejar de usarla
+          </button>
+        )}
       </div>
     </div>
   );
 }
 
-function ToggleRow({
-  checked,
-  onChange,
-  title,
-  description,
-}: {
-  checked: boolean;
-  onChange: (v: boolean) => void;
-  title: string;
-  description: string;
-}) {
+function JavaCard({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [found, setFound] = useState<Awaited<ReturnType<typeof javaDetect>>>([]);
+  const detect = () =>
+    tap("Detectar Java", async () => {
+      const list = await javaDetect();
+      setFound(list);
+      if (!list.length) toastInfo("No hay Java instalado", "Metta descarga el que haga falta al jugar.");
+    });
   return (
-    <div className="flex items-start justify-between gap-4">
-      <div className="min-w-0">
-        <div className="text-[13px] font-semibold tracking-tight text-ink">
-          {title}
+    <Card title="Java">
+      <Field
+        label="Java que se usa siempre"
+        placeholder="Automático"
+        inputClassName="font-mono text-xs"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        hint="Vacío es lo mejor: cada versión de Minecraft usa el suyo."
+      />
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="button" className="btn" onClick={() => void detect()}>
+          <IconBolt width={14} height={14} /> Ver los instalados
+        </button>
+        {value && (
+          <button type="button" className="btn-ghost" onClick={() => onChange("")}>
+            Automático
+          </button>
+        )}
+      </div>
+      {found.length > 0 && (
+        <ul className="mt-4 divide-y divide-white/5">
+          {found.map((j) => (
+            <li key={j.path}>
+              <button type="button" className="flex w-full items-center justify-between gap-3 py-2.5 text-left hover:underline" aria-pressed={j.path === value} onClick={() => onChange(j.path)}>
+                <span className="truncate font-mono text-[12.5px]">{j.path}</span>
+                <span className="shrink-0 text-[12.5px] text-ink-muted">{j.version ?? "?"}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+function UpdatesCard({ draft, set }: { draft: Settings; set: <K extends keyof Settings>(key: K, value: Settings[K]) => void }) {
+  const { data: version } = useAsync(getVersion, []);
+  const { data: host } = useAsync(getHostPlatform, []);
+  const { data: paths } = useAsync(appPaths, []);
+  const { installNow, phase, progress } = useUpdater();
+  const [status, setStatus] = useState<AppUpdateStatus | null>(null);
+  const [checking, setChecking] = useState(false);
+  const working = phase === "downloading" || phase === "restarting";
+  const check = () =>
+    tap("Comprobar actualizaciones", async () => {
+      setChecking(true);
+      setStatus(null);
+      try {
+        setStatus(await checkAppUpdate());
+      } finally {
+        setChecking(false);
+      }
+    });
+  return (
+    <Card title="Versión y actualizaciones">
+      <p className="text-[13.5px]">
+        Metta Launcher {version ?? "…"}
+        {host && <span className="text-ink-muted"> · {`${hostOsLabel(host.os)} ${hostArchLabel(host.arch)}`}</span>}
+      </p>
+      <div className="mt-2 divide-y divide-white/5">
+        <Switch checked={draft.autoCheckUpdates} onChange={(v) => set("autoCheckUpdates", v)} title="Buscar actualizaciones" help="Al abrir Metta y cada hora." />
+        <Switch checked={draft.autoInstallUpdates} onChange={(v) => set("autoInstallUpdates", v)} title="Instalarlas solas" help="Se instalan encima y Metta se reinicia. Si estás jugando, espera a que termines." />
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button type="button" className="btn" disabled={checking || working} onClick={() => void check()}>
+          {checking ? "Comprobando…" : "Comprobar ahora"}
+        </button>
+        {status?.native && (
+          <button type="button" className="btn-gold" disabled={working} onClick={() => void tap("Actualizar", () => installNow(status.native!))}>
+            Actualizar a la {status.latestVersion}
+          </button>
+        )}
+        {status?.updateAvailable && !status.native && status.releaseUrl && (
+          <button type="button" className="btn-gold" onClick={() => void tap("Abrir la descarga", () => openUrl(status.releaseUrl!))}>
+            Ir a la descarga
+          </button>
+        )}
+        {host?.os === "macos" && (
+          <button type="button" className="btn-ghost" onClick={() => void tap("Abrir inspector", () => openDevtools())}>
+            Abrir el inspector
+          </button>
+        )}
+      </div>
+      {working && (
+        <div className="mt-4" role="status">
+          <p className="mb-1.5 flex justify-between text-[12.5px] text-ink-muted">
+            <span>{phase === "restarting" ? "Reiniciando…" : "Instalando la actualización…"}</span>
+            <span className="num">{progress}%</span>
+          </p>
+          <progress className="w-full" max={100} value={progress} />
         </div>
-        <p className="mt-0.5 text-[11.5px] leading-relaxed text-ink-muted">
-          {description}
-        </p>
+      )}
+      {status && (
+        <div className="mt-3 text-[13px] text-ink-muted">
+          <p>
+            {status.updateAvailable
+              ? `Hay una versión nueva: la ${status.latestVersion}.${status.native ? "" : " Esta instalación no se puede actualizar sola: descárgala e instálala encima."}`
+              : "Tienes la última versión."}
+          </p>
+          {status.notes && <p className="mt-2 line-clamp-6 whitespace-pre-wrap">{status.notes}</p>}
+        </div>
+      )}
+      {paths && <p className="mt-4 break-all text-[12px] text-ink-faint">Base de datos: {paths.dbPath}</p>}
+    </Card>
+  );
+}
+
+function Switch({ checked, onChange, title, help }: { checked: boolean; onChange: (v: boolean) => void; title: string; help: string }) {
+  return (
+    <div className="flex items-center justify-between gap-4 py-3">
+      <div className="min-w-0">
+        <b className="text-[13.5px] font-medium">{title}</b>
+        <p className="mt-0.5 text-[12.5px] text-ink-muted">{help}</p>
       </div>
       <Toggle checked={checked} onChange={onChange} label={title} />
-    </div>
-  );
-}
-
-function Info({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-xl border border-line bg-canvas-deep/40 px-3 py-2">
-      <div className="text-[11.5px] font-semibold text-ink-faint">
-        {label}
-      </div>
-      <div className="text-[13px] font-semibold tracking-tight text-ink">
-        {value}
-      </div>
-    </div>
-  );
-}
-
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-start gap-2">
-      <span className="w-20 shrink-0 text-[11.5px] font-semibold text-ink-faint">
-        {label}
-      </span>
-      <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-ink-soft">
-        {value}
-      </span>
     </div>
   );
 }

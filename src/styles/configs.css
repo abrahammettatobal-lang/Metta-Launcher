@@ -1,0 +1,140 @@
+.configs {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  align-items: start;
+  gap: 36px;
+}
+.configs > aside {
+  position: sticky;
+  top: 0;
+  display: grid;
+  gap: 12px;
+}
+.configs nav {
+  display: grid;
+  gap: 1px;
+  max-height: calc(100vh - 230px);
+  overflow-y: auto;
+}
+.configs nav button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 11px;
+  border-radius: 9px;
+  text-align: left;
+  font-size: 13.5px;
+  color: var(--soft);
+  overflow-wrap: anywhere;
+}
+.configs nav button:hover {
+  background: #232427;
+}
+.configs nav button.on {
+  background: #3a2114;
+  color: var(--ink);
+}
+.configs nav i {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 9px;
+  background: var(--accent);
+}
+.configs nav h2 {
+  padding: 14px 11px 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--faint);
+}
+.configs nav small {
+  display: block;
+  font-size: 12px;
+  color: var(--faint);
+}
+.configs nav p {
+  padding: 8px 11px;
+  font-size: 13px;
+  color: var(--faint);
+}
+.configs > section {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.configs-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.configs-head h2 {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.setting-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 400px;
+}
+.setting-section h3 {
+  margin-bottom: 4px;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.setting-section li.marked {
+  margin: 0 -12px;
+  padding-inline: 12px;
+  border-radius: 10px;
+  background: #2b1d14;
+}
+.setting-field {
+  flex: none;
+  width: 210px;
+}
+.wide > .setting-field {
+  width: 100%;
+}
+.setting-reset {
+  margin-top: 5px;
+  font-size: 12.5px;
+  color: var(--soft);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.setting-number {
+  flex: none;
+  width: 250px;
+}
+.setting-number > div {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+}
+.setting-number .field {
+  width: 92px;
+  flex: none;
+  text-align: right;
+}
+.setting-number small {
+  display: block;
+  margin-top: 4px;
+  text-align: right;
+  font-size: 12px;
+  color: var(--faint);
+}
+.setting-number small.bad {
+  color: #f0857a;
+}
+@media (max-width: 1000px) {
+  .configs {
+    grid-template-columns: 180px minmax(0, 1fr);
+    gap: 22px;
+  }
+  .setting-number,
+  .setting-field {
+    width: 170px;
+  }
+}

@@ -4,6 +4,8 @@ use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::sync::Mutex;
 
+const MAX_LOGS: i64 = 20_000;
+
 pub struct Db {
   pub conn: Mutex<Connection>,
 }
@@ -92,6 +94,13 @@ CREATE TABLE IF NOT EXISTS logs (
   message TEXT NOT NULL,
   created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS instance_meta (
+  instance_id TEXT PRIMARY KEY,
+  favorite INTEGER NOT NULL DEFAULT 0,
+  group_name TEXT NOT NULL DEFAULT '',
+  notes TEXT NOT NULL DEFAULT '',
+  sort_order INTEGER NOT NULL DEFAULT 0
+);
 CREATE INDEX IF NOT EXISTS idx_instances_name ON instances(name);
 CREATE INDEX IF NOT EXISTS idx_logs_created ON logs(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_launch_history_instance ON launch_history(instance_id);
@@ -99,9 +108,56 @@ CREATE INDEX IF NOT EXISTS idx_launch_history_instance ON launch_history(instanc
       )
       .map_err(|e| e.to_string())?;
     Self::migrate_schema(&conn)?;
+    // Sin esto los registros crecían para siempre.
+    conn
+      .execute("DELETE FROM logs WHERE id <= (SELECT MAX(id) FROM logs) - ?1", params![MAX_LOGS])
+      .map_err(|e| e.to_string())?;
     Ok(Db {
       conn: Mutex::new(conn),
     })
+  }
+
+  /// Como `open`, pero si el archivo está dañado lo aparta y empieza uno nuevo: las instancias
+  /// se recuperan de sus carpetas y, sin esto, el launcher no volvería a abrirse.
+  pub fn open_or_restart(path: &Path) -> Result<Self, String> {
+    let sound = || -> Result<(), rusqlite::Error> {
+      Connection::open(path)?.query_row("PRAGMA quick_check(1)", [], |r| r.get::<_, String>(0)).and_then(|s| if s == "ok" { Ok(()) } else { Err(rusqlite::Error::InvalidQuery) })
+    };
+    use rusqlite::{Error, ErrorCode};
+    let broken = path.is_file()
+      && match sound() {
+        Err(Error::SqliteFailure(e, _)) => matches!(e.code, ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase),
+        Err(Error::InvalidQuery) => true,
+        _ => false,
+      };
+    if broken {
+      let aside = path.with_extension(format!("dañada-{}.db", Utc::now().format("%Y%m%d-%H%M%S")));
+      std::fs::rename(path, &aside).map_err(|e| format!("No se pudo apartar la base de datos dañada: {e}"))?;
+      for tail in ["-journal", "-wal", "-shm"] {
+        let _ = std::fs::remove_file(format!("{}{tail}", path.display()));
+      }
+    }
+    let db = Self::open(path)?;
+    if broken {
+      let _ = db.log_insert("launcher", None, "error", "La base de datos estaba dañada y se ha empezado una nueva. La anterior se guardó a su lado; hay que volver a añadir las cuentas.");
+    }
+    Ok(db)
+  }
+
+  /// Partidas que quedaron sin final porque el launcher se cerró con el juego abierto: saldrían
+  /// «En curso» para siempre. `ended` dice cuándo se escribió por última vez en su registro.
+  pub fn close_open_history(&self, ended: impl Fn(&str) -> Option<chrono::DateTime<Utc>>) -> Result<(), String> {
+    let conn = self.conn.lock().map_err(|e| e.to_string())?;
+    let mut stmt = conn.prepare("SELECT id, instance_id, started_at FROM launch_history WHERE finished_at IS NULL").map_err(|e| e.to_string())?;
+    let open: Vec<(i64, String, String)> =
+      stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).and_then(Iterator::collect).map_err(|e| e.to_string())?;
+    for (id, instance, started) in open {
+      let start = chrono::DateTime::parse_from_rfc3339(&started).ok().map(|d| d.with_timezone(&Utc));
+      let end = ended(&instance).filter(|e| start.is_some_and(|s| *e > s && *e - s < chrono::Duration::hours(24)));
+      let end = end.map_or(started, |e| e.to_rfc3339());
+      conn.execute("UPDATE launch_history SET finished_at = ?1, success = 0 WHERE id = ?2", params![end, id]).map_err(|e| e.to_string())?;
+    }
+    Ok(())
   }
 
   fn migrate_schema(conn: &Connection) -> Result<(), String> {
@@ -405,11 +461,10 @@ pub fn instance_get(db: &Db, id: &str) -> Result<Option<InstanceRow>, String> {
     .map_err(|e| e.to_string())
 }
 
+/// La quita de la biblioteca. Sus partidas, su grupo y sus notas se conservan: puede volver
+/// de la papelera o de un disco que no estaba conectado.
 pub fn instance_delete(db: &Db, id: &str) -> Result<(), String> {
   let conn = db.conn.lock().map_err(|e| e.to_string())?;
-  conn
-    .execute("DELETE FROM launch_history WHERE instance_id = ?1", params![id])
-    .map_err(|e| e.to_string())?;
   conn
     .execute("DELETE FROM instances WHERE id = ?1", params![id])
     .map_err(|e| e.to_string())?;
@@ -608,4 +663,130 @@ pub fn downloads_upsert(
     )
     .map_err(|e| e.to_string())?;
   Ok(())
+}
+
+/// Datos de organización de la biblioteca. Aparte de `instances` para que
+/// versiones anteriores del launcher sigan abriendo la misma base de datos.
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct InstanceMeta {
+  pub instance_id: String,
+  #[serde(default)]
+  pub favorite: bool,
+  #[serde(default)]
+  pub group_name: String,
+  #[serde(default)]
+  pub notes: String,
+  #[serde(default)]
+  pub sort_order: i64,
+}
+
+pub fn instance_meta_list(db: &Db) -> Result<Vec<InstanceMeta>, String> {
+  let conn = db.conn.lock().map_err(|e| e.to_string())?;
+  let mut stmt = conn
+    .prepare("SELECT instance_id, favorite, group_name, notes, sort_order FROM instance_meta")
+    .map_err(|e| e.to_string())?;
+  let rows = stmt
+    .query_map([], |r| {
+      Ok(InstanceMeta {
+        instance_id: r.get(0)?,
+        favorite: r.get::<_, i64>(1)? != 0,
+        group_name: r.get(2)?,
+        notes: r.get(3)?,
+        sort_order: r.get(4)?,
+      })
+    })
+    .map_err(|e| e.to_string())?;
+  rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
+}
+
+pub fn instance_meta_save(db: &Db, meta: &InstanceMeta) -> Result<(), String> {
+  let conn = db.conn.lock().map_err(|e| e.to_string())?;
+  conn
+    .execute(
+      "INSERT INTO instance_meta(instance_id, favorite, group_name, notes, sort_order)
+       VALUES(?1, ?2, ?3, ?4, ?5)
+       ON CONFLICT(instance_id) DO UPDATE SET favorite = excluded.favorite,
+         group_name = excluded.group_name, notes = excluded.notes, sort_order = excluded.sort_order",
+      params![meta.instance_id, meta.favorite as i64, meta.group_name.trim(), meta.notes, meta.sort_order],
+    )
+    .map_err(|e| e.to_string())?;
+  Ok(())
+}
+
+#[cfg(test)]
+mod meta_tests {
+  use super::*;
+
+  #[test]
+  fn a_broken_file_does_not_stop_the_launcher() {
+    let dir = std::env::temp_dir().join(format!("metta-db-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("metta.db");
+    std::fs::write(&path, vec![b'x'; 9000]).unwrap();
+    let db = Db::open_or_restart(&path).unwrap();
+    db.setting_set("a", "1").unwrap();
+    drop(db);
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2);
+    // Una sana se queda como está.
+    let db = Db::open_or_restart(&path).unwrap();
+    assert_eq!(db.setting_get("a").unwrap().as_deref(), Some("1"));
+    drop(db);
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2);
+    std::fs::remove_dir_all(dir).unwrap();
+  }
+
+  #[test]
+  fn unfinished_sessions_end_with_their_log() {
+    let path = std::env::temp_dir().join(format!("metta-db-{}.db", uuid::Uuid::new_v4()));
+    let db = Db::open(&path).unwrap();
+    for id in ["con", "sin", "viejo"] {
+      db.launch_history_insert_start(id).unwrap();
+    }
+    let now = Utc::now();
+    db.close_open_history(|id| match id {
+      "con" => Some(now + chrono::Duration::minutes(40)),
+      "viejo" => Some(now - chrono::Duration::days(3)),
+      _ => None,
+    })
+    .unwrap();
+    let rows = crate::system::launch_history_list(&db, 9).unwrap();
+    let minutes = |id: &str| {
+      let r = rows.iter().find(|r| r.instance_id == id).unwrap();
+      let at = |s: &str| chrono::DateTime::parse_from_rfc3339(s).unwrap();
+      (at(r.finished_at.as_ref().unwrap()) - at(&r.started_at)).num_minutes()
+    };
+    assert!((39..=40).contains(&minutes("con")));
+    assert_eq!((minutes("sin"), minutes("viejo")), (0, 0));
+    drop(db);
+    std::fs::remove_file(path).unwrap();
+  }
+
+  #[test]
+  fn meta_round_trip() {
+    let path = std::env::temp_dir().join(format!("metta-db-{}.db", uuid::Uuid::new_v4()));
+    let db = Db::open(&path).unwrap();
+    let mut meta = InstanceMeta {
+      instance_id: "a".into(),
+      favorite: true,
+      group_name: "Con amigos".into(),
+      notes: "Semilla 123".into(),
+      sort_order: 2,
+    };
+    instance_meta_save(&db, &meta).unwrap();
+    meta.favorite = false;
+    instance_meta_save(&db, &meta).unwrap();
+    assert_eq!(instance_meta_list(&db).unwrap(), vec![meta]);
+    drop(db);
+    // Los registros viejos se retiran al abrir.
+    let db = Db::open(&path).unwrap();
+    for (id, text) in [(1, "viejo"), (MAX_LOGS, "limite"), (MAX_LOGS + 1, "nuevo")] {
+      db.conn.lock().unwrap().execute("INSERT INTO logs(id, source, level, message, created_at) VALUES(?1, 'x', 'info', ?2, '')", params![id, text]).unwrap();
+    }
+    drop(db);
+    let db = Db::open(&path).unwrap();
+    assert_eq!(db.logs_query(9, None, None).unwrap().iter().map(|l| l.message.clone()).collect::<Vec<_>>(), ["nuevo", "limite"]);
+    drop(db);
+    std::fs::remove_file(path).unwrap();
+  }
 }

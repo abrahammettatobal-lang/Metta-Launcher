@@ -3,11 +3,11 @@ import {
   listDirCmd,
   modParseMetadata,
   pathExists,
-  removeFileCmd,
   type ModMetadata,
 } from "./bridge";
 import { invoke } from "@tauri-apps/api/core";
 import { fullPath } from "../utils/full-path";
+import { trashMove } from "./api/library";
 
 export interface ModEntry {
   fileName: string;
@@ -36,21 +36,20 @@ export async function listMods(instancePath: string): Promise<ModEntry[]> {
     });
   }
   out.sort((a, b) => a.fileName.localeCompare(b.fileName));
-  await enrichModMetadata(out, instancePath);
+  await enrichModMetadata(out);
   markDuplicates(out);
   return out;
 }
 
-async function enrichModMetadata(
-  mods: ModEntry[],
-  instancePath: string,
-): Promise<void> {
+async function enrichModMetadata(mods: ModEntry[]): Promise<void> {
+  if (!mods.length) return;
+  const root = await fullPath("");
   await Promise.all(
     mods.map(async (m) => {
-      if (!m.enabled && !m.fileName.endsWith(".jar")) return;
+      if (!/\.jar$/i.test(m.fileName)) return;
       try {
-        const abs = await fullPath(`${instancePath}/mods/${m.fileName}`);
-        m.metadata = await modParseMetadata(abs);
+        // relPath incluye «.disabled»: es el archivo que hay en disco.
+        m.metadata = await modParseMetadata(root + m.relPath);
       } catch {
         /* sin metadata */
       }
@@ -96,8 +95,9 @@ export async function setModEnabled(
   }
 }
 
+/** Va a la papelera del launcher: se puede recuperar. */
 export async function deleteMod(relPath: string): Promise<void> {
-  await removeFileCmd(relPath);
+  await trashMove(relPath, "mod");
 }
 
 export async function modFolderDisk(instancePath: string): Promise<number> {

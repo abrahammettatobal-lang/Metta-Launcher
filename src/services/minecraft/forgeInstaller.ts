@@ -7,7 +7,9 @@ import {
   runJavaJar,
   writeTextFile,
 } from "../bridge";
+import { installOldForge } from "../api/oldVersions";
 import { subscribeDownloadProgress } from "../downloads/downloadEvents";
+import { installWasInterrupted, runInstaller } from "./installerRun";
 import type { McVersionJson } from "./libraryService";
 import { readForgeVersionJson } from "./loaderVersionJson";
 
@@ -124,13 +126,15 @@ export async function installForgeSide(
     onStep?.(`Forge: versión normalizada a ${slug}.`);
   }
 
-  const existing = await readInstalledForgeVersion(slug);
+  const workRel = `shared/forge_runs/${slug}`;
+  const interrupted = await installWasInterrupted(workRel);
+  const existing = interrupted ? null : await readInstalledForgeVersion(slug);
+  if (interrupted) onStep?.("Forge: la instalación anterior no terminó; se repite.");
   if (existing) {
     onStep?.("Forge: usando instalación existente.");
     return existing;
   }
 
-  const workRel = `shared/forge_runs/${slug}`;
   const jarRel = `${workRel}/forge-installer.jar`;
   const installerUrl = `https://maven.minecraftforge.net/net/minecraftforge/forge/${slug}/forge-${slug}-installer.jar`;
   await mkdirAllCmd(workRel);
@@ -138,16 +142,23 @@ export async function installForgeSide(
   if (!(await pathExists(jarRel))) {
     await downloadForgeInstaller(slug, installerUrl, jarRel, onStep);
   }
+  const old = await runInstaller(workRel, () => installOldForge(jarRel, slug));
+  if (old) {
+    onStep?.("Forge: instalado.");
+    return old;
+  }
   await ensureLauncherProfilesStub();
   const root = launcherRoot.replace(/\\/g, "/");
-  onStep?.("Forge: ejecutando instalador (en 1.7.10 puede tardar varios minutos)…");
-  const output = await runJavaJar({
-    javaPath,
-    jarPath: jarRel,
-    workDir: workRel,
-    args: ["--installClient", root],
-    timeoutSecs: 900,
-  });
+  onStep?.("Forge: ejecutando instalador (puede tardar varios minutos)…");
+  const output = await runInstaller(workRel, () =>
+    runJavaJar({
+      javaPath,
+      jarPath: jarRel,
+      workDir: workRel,
+      args: ["--installClient", root],
+      timeoutSecs: 900,
+    }),
+  );
   if (output.trim()) {
     onStep?.(output.trim().split(/\r?\n/).slice(-3).join(" "));
   }

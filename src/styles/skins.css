@@ -1,0 +1,139 @@
+.skin-stage.turns {
+  cursor: grab;
+  touch-action: none;
+}
+.skin-stage.turns:active {
+  cursor: grabbing;
+}
+.skin-worn {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+.skin-worn h2 {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.skin-worn p {
+  max-width: 52ch;
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.skin-none {
+  display: grid;
+  place-items: center;
+  width: 150px;
+  height: 180px;
+  color: var(--faint);
+}
+.skin-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(164px, 1fr));
+  gap: 12px;
+}
+.skin-grid li {
+  padding: 12px;
+  border-radius: 16px;
+  background: #1d1e20;
+}
+.skin-open {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  border-radius: 12px;
+}
+.skin-open:hover {
+  background: #26272a;
+}
+.skin-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 8px 0;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.skin-title > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.skin-paper {
+  position: relative;
+  height: calc(100vh - 230px);
+  min-height: 420px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #131415;
+}
+.skin-easel {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+  touch-action: none;
+}
+.skin-looks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 12px;
+}
+.skin-hint {
+  margin-top: 10px;
+  font-size: 12.5px;
+  color: var(--faint);
+}
+.skin-looks + .skin-hint {
+  text-align: center;
+}
+.skin-name {
+  width: 100%;
+  padding: 3px 8px;
+  margin-left: -8px;
+  border-radius: 9px;
+  background: none;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.skin-name:hover,
+.skin-name:focus {
+  background: #1d1e20;
+}
+.skin-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.skin-new {
+  display: flex;
+  gap: 28px;
+  align-items: center;
+}
+.skin-new > div {
+  flex: 1;
+}
+.skin-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.skin-row > span {
+  width: 74px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.skin-row .studio-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+}
+.skin-row .studio-swatches button {
+  width: 24px;
+}

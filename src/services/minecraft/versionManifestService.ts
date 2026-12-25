@@ -2,7 +2,7 @@ import { pathExists, readTextFile, writeTextFile } from "../bridge";
 
 export interface VersionManifestV2 {
   latest: { release: string; snapshot: string };
-  versions: Array<{ id: string; type: string; url: string; time: string }>;
+  versions: Array<{ id: string; type: string; url: string; time: string; releaseTime?: string }>;
 }
 
 const MANIFEST_URL =

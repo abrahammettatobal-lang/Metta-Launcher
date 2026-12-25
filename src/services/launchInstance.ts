@@ -2,6 +2,7 @@ import { RECORDING_ENABLED } from "../config/features";
 import {
   appPaths,
   getLaunchSession,
+  instanceSave,
   instancesList,
   logAppend,
   mkdirAllCmd,
@@ -14,14 +15,17 @@ import {
 import type { InstanceRow } from "./bridge";
 import { installFabricSide } from "./minecraft/fabricInstaller";
 import { installForgeSide, listForgeVersions, normalizeForgeKey } from "./minecraft/forgeInstaller";
-import { installNeoForgeSide } from "./minecraft/neoforgeInstaller";
-import { buildLaunchCommand, filterLaunchArgsForJava, type LaunchReplacements } from "./minecraft/launchCommandService";
+import { installNeoForgeSide, listNeoForgeVersions } from "./minecraft/neoforgeInstaller";
+import { fetchFabricLoaderVersionsForMc } from "./minecraft/fabricMeta";
+import { clientLog4jConfig, prepareOldAssets } from "./api/oldVersions";
+import { buildLaunchCommand, filterLaunchArgsForJava, needsLog4jPatch, type LaunchReplacements } from "./minecraft/launchCommandService";
 import {
   libraryArtifactRef,
   libraryDedupKey,
   mergeInheritedVersionJson,
   type McVersionJson,
 } from "./minecraft/libraryService";
+import { commandsReady } from "./tools/favourites";
 import { applySavedOfflineSkin } from "./minecraft/skinManager";
 import {
   formatServerAddress,
@@ -30,11 +34,19 @@ import {
   rememberServer,
 } from "./minecraft/serverJoin";
 import { detectMcOs } from "./minecraft/os";
-import { installVanillaSide, ensureLibrariesDownloaded } from "./minecraft/vanillaInstaller";
+import { ensureLibrariesDownloaded, installVanillaSide, LIBRARY_STEP } from "./minecraft/vanillaInstaller";
+import { formatBytes } from "../utils/format";
+import { ask } from "../ui/dialogs/ask";
+import { acceptProblems, blockingProblems, describeProblems } from "./minecraft/modGate";
 import { uuidWithHyphens } from "./minecraft/uuidFmt";
 import { ensureJava } from "./minecraft/javaManager";
 import { writeLaunchCache } from "./minecraft/launchCache";
+import { prepareModifiedClient } from "./codelab/recipe";
 import { simplifyPath } from "../utils/full-path";
+import { parseGameArgs, parseJvmArgs, parseResolution } from "./minecraft/launchArgs";
+import { isGameRunning, refreshRunningGames } from "./runningGames";
+import { toastWarn } from "../utils/tap";
+import { backupsMirror, worldsAutoBackup } from "./api/worlds";
 import {
   profiler,
   progressPreparing,
@@ -50,6 +62,7 @@ import {
   isLaunchAborted,
   resetAbortFlag,
   abortLaunch,
+  setLaunchTarget,
 } from "./launchProgress";
 import { recorderGetSettings, recorderStart } from "./recorder/recorderService";
 import { repairModpackModExtensions } from "./minecraft/modpackModFiles";
@@ -69,88 +82,63 @@ function abs(root: string, rel: string): string {
   return `${a}/${b}`;
 }
 
-function parseJvmExtra(s: string): string[] {
-  return s
-    .split(/\r?\n/)
-    .map((x) => x.trim())
-    .filter(Boolean);
+interface CurrentLaunch {
+  instanceId: string;
+  task: Promise<void>;
 }
+let current: CurrentLaunch | null = null;
 
-function parseGameExtra(s: string): string[] {
-  return s
-    .split(/\r?\n/)
-    .map((x) => x.trim())
-    .filter(Boolean);
-}
+/** Instancia que se está preparando ahora mismo, si hay alguna. */
+export const launchingInstance = () => current?.instanceId ?? null;
 
-let activeGame: { id: string } | null = null;
-let _currentLaunch: Promise<void> | null = null;
-
-export function handleGameExit(instanceId: string): void {
-  if (activeGame?.id === instanceId) {
-    activeGame = null;
-    resetLaunchProgress();
-  }
-}
-
-/** Stop a running game and wait for an in-flight installation to unwind. */
+/** Cancela la preparación en curso. Las partidas abiertas no se tocan. */
 export async function cancelCurrentLaunch(): Promise<void> {
+  if (!current) return;
   abortLaunch();
-  try {
-    await stopJavaGame();
-  } catch (e) {
-    console.warn("[launch] stopJavaGame failed (likely no process):", e);
-  }
-  if (_currentLaunch) {
-    try {
-      await _currentLaunch;
-    } catch {
-      /* expected — prior launch threw after abort */
-    }
-  }
+  // La preparación termina con error al detectar la cancelación: es lo esperado.
+  await current.task.catch(() => {});
+}
+
+/** Cierra la partida de una instancia y deja las demás abiertas. */
+export async function stopInstance(instanceId: string): Promise<void> {
+  if (current?.instanceId === instanceId) await cancelCurrentLaunch();
+  if (isGameRunning(instanceId)) await stopJavaGame(instanceId);
+  await refreshRunningGames();
 }
 
 export interface LaunchOptions {
   /** Servidor al que entrar nada más abrir el juego (host[:puerto]). */
   joinServer?: string;
+  /** Mundo (carpeta) que abrir directamente. Minecraft 1.20 o posterior. */
+  joinWorld?: string;
 }
 
 export async function launchInstance(
   instanceId: string,
   options: LaunchOptions = {},
 ): Promise<void> {
-  // Politely cancel anything already in flight (install pipeline OR a running
-  // game process). We do not want concurrent launches.
-  if (_currentLaunch) {
-    progressPreparing("Cancelando instancia previa…");
-    await logAppend(
-      "launcher",
-      "info",
-      "Cancelando instancia previa antes de lanzar una nueva",
-      instanceId,
+  if (current) {
+    throw new Error(
+      current.instanceId === instanceId
+        ? "Esta instancia ya se está preparando."
+        : "Espera a que termine de prepararse la otra instancia, o cancélala.",
     );
-    await cancelCurrentLaunch();
-  } else {
-    // No tracked launch task, but there might still be a stale game process.
-    try {
-      await stopJavaGame();
-    } catch {
-      /* noop — usually nothing was running */
-    }
   }
-
   const task = runLaunchPipeline(instanceId, options);
-  _currentLaunch = task;
-  // Clear the slot when the launch finishes — only if we're still the
-  // active task (a later launch may have replaced us in the meantime).
+  const mine: CurrentLaunch = { instanceId, task };
+  current = mine;
+  setLaunchTarget(instanceId);
   try {
     await task;
   } catch (error) {
-    if (isLaunchAborted()) resetLaunchProgress();
-    else progressError(error instanceof Error ? error.message : String(error));
+    if (isLaunchAborted()) {
+      resetLaunchProgress();
+      return;
+    }
+    progressError(error instanceof Error ? error.message : String(error));
     throw error;
   } finally {
-    if (_currentLaunch === task) _currentLaunch = null;
+    if (current === mine) current = null;
   }
 }
 
@@ -159,12 +147,57 @@ async function log(level: string, msg: string, instanceId: string) {
   await logAppend("launcher", level, msg, instanceId);
 }
 
+/** Si los mods impedirían arrancar, deja elegir antes de esperar a que el juego falle. */
+async function confirmModProblems(inst: InstanceRow): Promise<void> {
+  const problems = await blockingProblems(inst);
+  if (!problems.length) return;
+  const answer = await ask.choose({
+    title: problems.length === 1 ? "Un mod puede impedir que el juego arranque" : `${problems.length} problemas pueden impedir que el juego arranque`,
+    message: describeProblems(problems),
+    confirmLabel: "Continuar",
+    initial: "review",
+    options: [
+      { value: "review", label: "Revisar los mods", detail: "Te lleva a la lista, con los botones para arreglarlo." },
+      { value: "play", label: "Jugar igualmente", detail: "No se volverá a avisar de estos mismos problemas." },
+    ],
+  });
+  if (answer === "play") return acceptProblems(inst.id, problems);
+  if (answer === "review") window.location.hash = `#/mods?i=${encodeURIComponent(inst.id)}`;
+  abortLaunch();
+  throw new Error("Lanzamiento cancelado por el usuario");
+}
+
+const LOADERS: Partial<Record<InstanceRow["loaderType"], { name: string; versions: (mc: string) => Promise<string[]> }>> = {
+  fabric: { name: "Fabric", versions: fetchFabricLoaderVersionsForMc },
+  forge: { name: "Forge", versions: listForgeVersions },
+  neoforge: { name: "NeoForge", versions: listNeoForgeVersions },
+};
+
+/** Una instancia traída de otro sitio puede no decir la versión de su cargador: se elige la más nueva y se recuerda. */
+async function withLoaderVersion(inst: InstanceRow): Promise<InstanceRow> {
+  const loader = LOADERS[inst.loaderType];
+  if (inst.loaderVersion.trim() || !loader) return inst;
+  const { name, versions } = loader;
+  progressPreparing(`${name}: buscando la versión para ${inst.minecraftVersion}…`);
+  const [newest] = await versions(inst.minecraftVersion);
+  if (!newest) throw new Error(`${name} todavía no existe para Minecraft ${inst.minecraftVersion}.`);
+  const next = { ...inst, loaderVersion: newest };
+  await instanceSave(next);
+  await log("info", `${name}: la instancia no decía qué versión usar; se elige la ${newest}.`, inst.id);
+  return next;
+}
+
 async function runLaunchPipeline(
   instanceId: string,
   options: LaunchOptions,
 ): Promise<void> {
-  resetLaunchProgress();
   resetAbortFlag();
+  setLaunchTarget(instanceId);
+  resetLaunchProgress();
+  // Por si la partida se abrió antes de recargar la ventana.
+  if ((await refreshRunningGames()).some((g) => g.instanceId === instanceId)) {
+    throw new Error("Esta instancia ya está abierta.");
+  }
 
   const checkAbort = () => {
     if (isLaunchAborted()) {
@@ -178,11 +211,13 @@ async function runLaunchPipeline(
   const paths = await appPaths();
   const root = paths.launcherRoot;
   const list = await instancesList();
-  const inst = list.find((i) => i.id === instanceId);
-  if (!inst) throw new Error("Instance not found");
+  const found = list.find((i) => i.id === instanceId);
+  if (!found) throw new Error("Esa instancia ya no existe. Recarga la biblioteca.");
+  const inst = await withLoaderVersion(found);
+  await confirmModProblems(inst);
   const accounts = await accountsList();
   const active = accounts.find((a) => a.isActive);
-  if (!active) throw new Error("No active account");
+  if (!active) throw new Error("Elige un perfil antes de jugar.");
   if (active.kind === "offline") {
     await log(
       "warn",
@@ -201,20 +236,16 @@ async function runLaunchPipeline(
   await mkdirAllCmd(`${inst.instancePath}/saves`);
   await mkdirAllCmd(`${inst.instancePath}/resourcepacks`);
   await mkdirAllCmd(`${inst.instancePath}/shaderpacks`);
-  if (active.kind === "offline") {
-    try {
-      const skin = await applySavedOfflineSkin(active.id, inst.instancePath);
-      if (skin) {
-        await log(
-          "info",
-          `Skin offline aplicada (${skin.sourceName}, ${skin.model === "slim" ? "slim" : "classic"}).`,
-          instanceId,
-        );
-      }
-    } catch (e) {
-      await log("warn", `No se pudo aplicar la skin offline: ${String(e)}`, instanceId);
+  try {
+    // Con cuenta Microsoft el juego baja la skin oficial: solo se retira la local.
+    const skin = await applySavedOfflineSkin(active.kind === "offline" ? active.id : null, inst.instancePath, inst.minecraftVersion);
+    if (skin) {
+      await log("info", `Skin local aplicada (${skin.sourceName}, ${skin.model === "slim" ? "brazos finos" : "clásica"}).`, instanceId);
     }
+  } catch (e) {
+    await log("warn", `No se pudo preparar la skin: ${String(e)}`, instanceId);
   }
+  await commandsReady(inst.instancePath, inst.minecraftVersion).catch((e) => log("warn", `No se pudieron preparar tus comandos: ${String(e)}`, instanceId));
   if (inst.loaderType !== "vanilla") {
     const fixed = await repairModpackModExtensions(inst.instancePath);
     if (fixed > 0) {
@@ -233,32 +264,41 @@ async function runLaunchPipeline(
       );
     }
   }
+  if ((await settingGet("autoBackupWorlds")) === "true") {
+    progressPreparing("Copiando tus mundos…");
+    try {
+      const keep = Number(await settingGet("autoBackupKeep")) || 5;
+      const made = await worldsAutoBackup(inst.instancePath, keep);
+      if (made > 0) await log("info", `Copia automática de ${made} mundo(s).`, instanceId);
+    } catch (e) {
+      toastWarn("No se pudieron copiar todos tus mundos", String(e));
+      await log("warn", `No se pudieron copiar los mundos: ${String(e)}`, instanceId);
+    }
+    // Sin esperar: un USB lento no tiene que retrasar el juego.
+    void backupsMirror(inst.instancePath).catch((e) => {
+      toastWarn("Tus mundos no están en la otra carpeta", String(e));
+      void log("warn", `No se pudo hacer la segunda copia: ${String(e)}`, instanceId);
+    });
+  }
   profiler.end("Preparando");
 
   const vanillaProgress = (instanceId: string) => async (m: string, done?: number, total?: number) => {
     if (m.startsWith("assets ")) {
-      const [, rest] = m.split(" ");
-      const [d, t] = rest.split("/");
-      if (t && d) {
-        profiler.end("Librerías");
-        profiler.start("Assets");
-        progressAssets(Number(d), Number(t));
-      }
+      const [, count, size] = m.split(" ");
+      const [d, t] = count.split("/").map(Number);
+      const [got, all] = (size ?? "").split("/").map(Number);
+      profiler.end("Librerías");
+      profiler.start("Assets");
+      progressAssets(d, t, all ? `${formatBytes(got)} de ${formatBytes(all)}` : undefined);
       // Una línea por asset llenaba los registros: solo se guarda el final.
-      if (Number(d) < Number(t)) return;
-    } else if (m.includes("native")) {
+      if (d < t) return;
+    } else if (m.includes("nativos")) {
       profiler.end("Assets");
       profiler.start("Natives");
       progressNatives(m);
-    } else if (
-      m.includes("librar") ||
-      m.startsWith("Downloading ") ||
-      m.startsWith("Downloaded ") ||
-      m.startsWith("Fetching ") ||
-      m.startsWith("Using cached") ||
-      m.startsWith("Asset ")
-    ) {
+    } else {
       progressLibraries(m, done, total);
+      if (m === LIBRARY_STEP) return;
     }
     await log("info", m, instanceId);
   };
@@ -267,7 +307,7 @@ async function runLaunchPipeline(
   checkAbort();
   profiler.start("Java");
   progressJava("Buscando Java instalado…");
-  const { javaPath } = await ensureJava(inst.javaPath, inst.minecraftVersion, async (msg) => {
+  const { javaPath, major: javaMajor } = await ensureJava(inst.javaPath, inst.minecraftVersion, async (msg) => {
     progressJava(msg);
     await log("info", msg, instanceId);
   });
@@ -319,7 +359,7 @@ async function runLaunchPipeline(
     merged = await installFabricSide(inst.minecraftVersion, inst.loaderVersion);
     await ensureLibrariesDownloaded(merged, os, async (m, done, total) => {
       progressLibraries(m, done, total);
-      await log("info", m, instanceId);
+      if (m !== LIBRARY_STEP) await log("info", m, instanceId);
     });
     profiler.end("Loader");
   } else if (inst.loaderType === "forge") {
@@ -333,18 +373,7 @@ async function runLaunchPipeline(
     );
     profiler.end("Natives");
     profiler.start("Loader");
-    let forgeKey = normalizeForgeKey(inst.minecraftVersion, inst.loaderVersion.trim());
-    if (!forgeKey) {
-      progressLoader(`Forge: buscando versión para ${inst.minecraftVersion}…`);
-      const versions = await listForgeVersions(inst.minecraftVersion);
-      forgeKey = versions[0] ?? "";
-      if (!forgeKey) {
-        throw new Error(
-          `No se encontró Forge para Minecraft ${inst.minecraftVersion}. ` +
-            "Abre la instancia y elige una versión de Forge.",
-        );
-      }
-    }
+    const forgeKey = normalizeForgeKey(inst.minecraftVersion, inst.loaderVersion.trim());
     progressLoader(`Forge: instalando ${forgeKey}…`);
     merged = await installForgeSide(
       javaPath,
@@ -359,7 +388,7 @@ async function runLaunchPipeline(
     merged = await mergeInheritedVersionJson(merged);
     await ensureLibrariesDownloaded(merged, os, async (m, done, total) => {
       progressLibraries(m, done, total);
-      await log("info", m, instanceId);
+      if (m !== LIBRARY_STEP) await log("info", m, instanceId);
     });
     profiler.end("Loader");
   } else if (inst.loaderType === "neoforge") {
@@ -386,11 +415,11 @@ async function runLaunchPipeline(
     merged = await mergeInheritedVersionJson(merged);
     await ensureLibrariesDownloaded(merged, os, async (m, done, total) => {
       progressLibraries(m, done, total);
-      await log("info", m, instanceId);
+      if (m !== LIBRARY_STEP) await log("info", m, instanceId);
     });
     profiler.end("Loader");
   } else {
-    throw new Error("Unknown loader");
+    throw new Error(`Loader desconocido: ${String(inst.loaderType)}`);
   }
 
   // ─── Classpath ───────────────────────────────────────────────────────────────
@@ -437,12 +466,16 @@ async function runLaunchPipeline(
   if (clientJar.fallbackNote) {
     await log("warn", clientJar.fallbackNote, instanceId);
   }
-  const versionJarAbs = clientJar.absPath;
+  progressLibraries("Aplicando los cambios del Laboratorio…");
+  const modifiedJar = await prepareModifiedClient(inst, clientJar.absPath, (m) => log("info", m, instanceId));
+  const versionJarAbs = modifiedJar ?? clientJar.absPath;
   cpParts.push(versionJarAbs);
   const classpath = cpParts.filter((p): p is string => p !== null).join(cpSep);
   profiler.end("Classpath");
 
   const session = await getLaunchSession(active.id);
+  // Se cambió el nombre en minecraft.net.
+  if (session.username !== active.username) window.dispatchEvent(new Event("metta-accounts-changed"));
   const uuid = uuidWithHyphens(session.uuid);
   const versionType = merged.type ?? "release";
 
@@ -450,6 +483,7 @@ async function runLaunchPipeline(
     auth_player_name: session.username,
     auth_uuid: uuid,
     auth_access_token: session.accessToken,
+    game_assets: await prepareOldAssets(merged.assetIndex?.id, inst.instancePath),
     auth_xuid: session.xuid ?? "",
     version_type: versionType,
     user_type: session.userType,
@@ -464,7 +498,7 @@ async function runLaunchPipeline(
     assets_root: abs(root, "shared/assets"),
     assets_index_name: merged.assetIndex?.id ?? "legacy",
     launcher_name: "MettaLauncher",
-    launcher_version: "0.9.0",
+    launcher_version: __APP_VERSION__,
     classpath,
     library_directory: abs(root, libraryDirectoryRel(inst.loaderType)),
     natives_directory: abs(root, nativesRel),
@@ -473,13 +507,14 @@ async function runLaunchPipeline(
   };
 
   const globalJvm = (await settingGet("globalJvmArgs")) || "";
-  const extraJvm = [...parseJvmExtra(globalJvm), ...parseJvmExtra(inst.jvmArgs)];
-  const extraGame = parseGameExtra(inst.gameArgs);
-  const res = inst.gameResolution;
-  if (res && res.includes("x")) {
-    const [w, h] = res.split("x");
-    extraGame.push("--width", w.trim(), "--height", h.trim());
+  const extraJvm = [...parseJvmArgs(globalJvm), ...parseJvmArgs(inst.jvmArgs)];
+  const extraGame = parseGameArgs(inst.gameArgs);
+  const res = parseResolution(inst.gameResolution);
+  if (res) extraGame.push("--width", String(res.width), "--height", String(res.height));
+  else if (inst.gameResolution?.trim()) {
+    await log("warn", `Resolución ignorada («${inst.gameResolution}»): usa el formato 1920x1080.`, instanceId);
   }
+  if (options.joinWorld) extraGame.push("--quickPlaySingleplayer", options.joinWorld);
   if (options.joinServer?.trim()) {
     const address = parseServerAddress(options.joinServer);
     if (!address) {
@@ -497,6 +532,16 @@ async function runLaunchPipeline(
     );
   }
 
+  if (inst.loaderType === "forge" && /^1\.[1-7](\.|$)/.test(inst.minecraftVersion)) {
+    // Java ya no acepta la firma de entonces y Forge se niega a abrir. El archivo se
+    // comprueba al descargarlo, así que se sabe que es el de Mojang.
+    extraJvm.unshift("-Dfml.ignoreInvalidMinecraftCertificates=true");
+  }
+  if (needsLog4jPatch(inst.minecraftVersion, merged.logging)) {
+    // Delante de los de la persona: si pone su propia configuración, manda la suya.
+    extraJvm.unshift("-Dlog4j2.formatMsgNoLookups=true", `-Dlog4j.configurationFile=${await clientLog4jConfig()}`);
+    await log("info", "Protección contra el fallo de seguridad Log4Shell activada.", instanceId);
+  }
   const argv = filterLaunchArgsForJava(
     buildLaunchCommand(
       merged,
@@ -507,7 +552,7 @@ async function runLaunchPipeline(
       Number(inst.minRamMb),
       Number(inst.maxRamMb),
     ),
-    javaPath,
+    javaMajor,
   );
 
   // ─── Log profiler timings ────────────────────────────────────────────────────
@@ -519,28 +564,27 @@ async function runLaunchPipeline(
   checkAbort();
   progressStarting(`Iniciando Java en ${javaPath}…`);
   await log("info", `Starting Java: ${javaPath}`, instanceId);
-  const gameRun = { id: instanceId };
-  activeGame = gameRun;
-  try {
-    await spawnJavaGame({
-      javaPath,
-      cwd: rep.game_directory,
-      args: argv,
-      env: [["METTA_LAUNCHER", "1"]],
-      instanceId,
-    });
-  } catch (error) {
-    if (activeGame === gameRun) activeGame = null;
-    throw error;
+  await spawnJavaGame({
+    javaPath,
+    cwd: rep.game_directory,
+    args: argv,
+    env: [["METTA_LAUNCHER", "1"]],
+    instanceId,
+  });
+  await refreshRunningGames();
+  if (isLaunchAborted()) {
+    // Cancelado justo mientras arrancaba Java.
+    if (isGameRunning(instanceId)) await stopJavaGame(instanceId);
+    throw new Error("Lanzamiento cancelado por el usuario");
   }
-  if (activeGame !== gameRun) return;
   profiler.end("Proceso Java");
   progressRunning();
+  resetLaunchProgress();
   try {
     const rec = RECORDING_ENABLED ? await recorderGetSettings() : null;
     if (rec?.autoRecordOnLaunch) {
       window.setTimeout(() => {
-        if (activeGame === gameRun && !isLaunchAborted()) void recorderStart(rec).catch(console.warn);
+        if (isGameRunning(instanceId)) void recorderStart(rec).catch(console.warn);
       }, 8000);
     }
   } catch {
@@ -563,7 +607,7 @@ async function runLaunchPipeline(
 
   // Honor user preference: minimize the launcher window while the game runs.
   const closeOnLaunch = (await settingGet("closeOnLaunch")) === "true";
-  if (closeOnLaunch && activeGame === gameRun) {
+  if (closeOnLaunch && isGameRunning(instanceId)) {
     try {
       const win = (await import("@tauri-apps/api/window")).getCurrentWindow();
       await win.minimize();

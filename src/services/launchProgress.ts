@@ -22,6 +22,8 @@ export interface LaunchProgress {
   /** 0-100 overall progress. null = indeterminate */
   percent: number | null;
   detail?: string;
+  /** Instancia que se prepara. */
+  instanceId?: string | null;
 }
 
 // ─── LaunchProfiler ──────────────────────────────────────────────────────────
@@ -79,9 +81,23 @@ const listeners = new Set<ProgressListener>();
 
 let _current: LaunchProgress = { phase: "idle", label: "", percent: null };
 let _abortFlag = false;
+let _target: string | null = null;
+
+export function setLaunchTarget(instanceId: string): void {
+  _target = instanceId;
+}
+
+const abortListeners = new Set<() => void>();
 
 export function abortLaunch(): void {
   _abortFlag = true;
+  abortListeners.forEach((cb) => cb());
+}
+
+/** Avisa al cancelar, para detener lo que esté en marcha. Devuelve cómo dejar de escuchar. */
+export function onLaunchAbort(cb: () => void): () => void {
+  abortListeners.add(cb);
+  return () => abortListeners.delete(cb);
 }
 
 export function isLaunchAborted(): boolean {
@@ -99,8 +115,11 @@ export function subscribeLaunchProgress(cb: ProgressListener): () => void {
 }
 
 export function emitLaunchProgress(p: LaunchProgress): void {
-  _current = p;
-  listeners.forEach((cb) => cb(p));
+  // Los cargadores vuelven a bajar librerías después de los recursos: la barra no retrocede.
+  const onward = !["idle", "preparing", "error"].includes(p.phase) && p.percent !== null && p.phase !== "running";
+  const percent = onward ? Math.max(p.percent!, _current.percent ?? 0) : p.percent;
+  _current = { ...p, percent, instanceId: _target };
+  listeners.forEach((cb) => cb(_current));
 }
 
 export function resetLaunchProgress(): void {
@@ -119,9 +138,10 @@ export function progressJava(detail?: string): void {
 }
 
 export function progressLibraries(detail?: string, done?: number, total?: number): void {
-  let percent = 30;
+  // Orden real: librerías (8–30), nativos (32), recursos (35–85), loader (88).
+  let percent = 8;
   if (done !== undefined && total !== undefined && total > 0) {
-    percent = 22 + Math.round((done / total) * 10);
+    percent = 8 + Math.round((done / total) * 22);
   }
   emitLaunchProgress({
     phase: "libraries",
@@ -132,7 +152,7 @@ export function progressLibraries(detail?: string, done?: number, total?: number
 }
 
 export function progressAssets(done: number, total: number, detail?: string): void {
-  const pct = total > 0 ? Math.round(5 + (done / total) * 55) : null;
+  const pct = total > 0 ? Math.round(35 + (done / total) * 50) : null;
   emitLaunchProgress({
     phase: "assets",
     label: "Descargando recursos…",
@@ -142,7 +162,7 @@ export function progressAssets(done: number, total: number, detail?: string): vo
 }
 
 export function progressNatives(detail?: string): void {
-  emitLaunchProgress({ phase: "natives", label: "Extrayendo nativos…", percent: 82, detail });
+  emitLaunchProgress({ phase: "natives", label: "Extrayendo nativos…", percent: 32, detail });
 }
 
 export function progressLoader(detail?: string): void {

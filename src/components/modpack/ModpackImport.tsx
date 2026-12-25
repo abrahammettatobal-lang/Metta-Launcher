@@ -1,3 +1,4 @@
+import { ask } from "../../ui/dialogs/ask";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -10,7 +11,6 @@ import {
   detectModpack,
   type ModpackImportProgress,
 } from "../../services/minecraft/curseforgeModpackService";
-import { modpackInspectZip } from "../../services/bridge";
 import { parseBundledDetectMeta } from "../../services/minecraft/bundledModpackService";
 import { cx } from "../../ui/cx";
 
@@ -18,16 +18,6 @@ async function defaultInstanceName(
   path: string,
   fallback: string,
 ): Promise<string> {
-  try {
-    const inspected = await modpackInspectZip(path).catch(() => null);
-    if (inspected?.kind === "bundled") {
-      const meta = parseBundledDetectMeta(inspected);
-      return meta.suggestedName || fallback;
-    }
-  } catch {
-    /* folder or unreadable zip */
-  }
-
   try {
     const detected = await detectModpack(path);
     if (detected.kind === "bundled") {
@@ -50,16 +40,25 @@ export function useModpackImport() {
 
   async function importModpackFolder(path: string, suggestedName: string) {
     const defaultName = await defaultInstanceName(path, suggestedName);
-    const name =
-      prompt("Nombre de la instancia:", defaultName)?.trim() || defaultName;
+    const name = await ask.text({
+      title: "Importar modpack",
+      label: "Nombre de la instancia",
+      initial: defaultName,
+      confirmLabel: "Importar",
+    });
+    if (!name) return;
     const row = await importModpackFromPath(path, name, setProgress);
     nav(`/instances/${row.id}/edit`);
   }
 
-  async function importModpackZip(path: string, suggestedName: string) {
-    const defaultName = await defaultInstanceName(path, suggestedName);
-    const name =
-      prompt("Nombre de la instancia:", defaultName)?.trim() || defaultName;
+  async function importModpackZip(path: string, defaultName: string) {
+    const name = await ask.text({
+      title: "Importar modpack",
+      label: "Nombre de la instancia",
+      initial: defaultName,
+      confirmLabel: "Importar",
+    });
+    if (!name) return;
     const row = await importModpackFromZip(path, name, setProgress);
     nav(`/instances/${row.id}/edit`);
   }
@@ -95,6 +94,11 @@ export function useModpackImport() {
       filters: [{ name: "Modpack / ZIP", extensions: ["zip"] }],
     });
     if (!picked || Array.isArray(picked)) return;
+    await importZip(picked);
+  }
+
+  /** Importa un ZIP ya elegido. */
+  async function importZip(picked: string) {
     const base =
       picked.split(/[/\\]/).pop()?.replace(/\.zip$/i, "") ?? "Modpack";
     setBusy(true);
@@ -111,7 +115,7 @@ export function useModpackImport() {
     }
   }
 
-  return { busy, progress, error, pickFolder, pickZip };
+  return { busy, progress, error, pickFolder, pickZip, importZip };
 }
 
 export function ModpackImportProgressBar({

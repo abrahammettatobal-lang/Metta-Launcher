@@ -285,3 +285,247 @@ export function MettaMark({
     />
   );
 }
+
+export function IconSearch(p: Props) {
+  return (
+    <svg {...base} {...p}>
+      <circle cx="10.5" cy="10.5" r="6.5" />
+      <path d="m15.5 15.5 5 5" />
+    </svg>
+  );
+}
+
+export function IconStar({ filled, ...p }: Props & { filled?: boolean }) {
+  return (
+    <svg {...base} {...p} fill={filled ? "currentColor" : "none"}>
+      <path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8L12 3.5z" />
+    </svg>
+  );
+}
+
+export function IconCompass(p: Props) {
+  return (
+    <svg {...base} {...p}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="m15.5 8.5-2 5-5 2 2-5 5-2z" />
+    </svg>
+  );
+}
+
+export function IconGlobe(p: Props) {
+  return (
+    <svg {...base} {...p}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z" />
+    </svg>
+  );
+}
+
+export function IconServer(p: Props) {
+  return (
+    <svg {...base} {...p}>
+      <rect x="4" y="4" width="16" height="7" rx="1.5" />
+      <rect x="4" y="13" width="16" height="7" rx="1.5" />
+      <path d="M8 7.5h.01M8 16.5h.01M12 7.5h4M12 16.5h4" />
+    </svg>
+  );
+}
+
+/** Una torre con antena: el servidor que tienes en casa. */
+export function IconArrowLeft(p: Props) {
+  return (
+    <svg {...base} {...p}>
+      <path d="M19 12H5M11 6l-6 6 6 6" />
+    </svg>
+  );
+}
+
+export function IconMap(p: Props) {
+  return (
+    <svg {...base} {...p}>
+      <path d="M9 4.5 3.5 6.8v12.7L9 17.2l6 2.3 5.5-2.3V4.5L15 6.8z" />
+      <path d="M9 4.5v12.7M15 6.8v12.7" />
+    </svg>
+  );
+}
+
+export function IconHost(p: Props) {
+  return (
+    <svg {...base} {...p}>
+      <rect x="6" y="9" width="12" height="11.5" rx="1.5" />
+      <path d="M9.5 13h5M9.5 16.5h.01" />
+      <path d="M12 9V6.5M8.6 5.4a4.8 4.8 0 0 1 6.8 0M10.3 3.2a7.6 7.6 0 0 1 3.4 0" />
+    </svg>
+  );
+}
+
+export function IconImage(p: Props) {
+  return (
+    <svg {...base} {...p}>
+      <rect x="3.5" y="5" width="17" height="14" rx="2" />
+      <circle cx="9" cy="10" r="1.5" />
+      <path d="m4 17 5-4 3 2.5 4-4 4.5 4" />
+    </svg>
+  );
+}
+
+export function IconChart(p: Props) {
+  return (
+    <svg {...base} {...p}>
+      <path d="M4 20h16M7 16v-4M12 16V6M17 16V9" />
+    </svg>
+  );
+}
+
+export function IconDisk(p: Props) {
+  return (
+    <svg {...base} {...p}>
+      <ellipse cx="12" cy="6" rx="8" ry="3" />
+      <path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" />
+    </svg>
+  );
+}
+
+export function IconWarning(p: Props) {
+  return (
+    <svg {...base} {...p}>
+      <path d="M12 4 2.8 19.5h18.4L12 4zM12 10v4.5M12 17h.01" />
+    </svg>
+  );
+}
+
+export function IconStop(p: Props) {
+  return (
+    <svg {...base} {...p}>
+      <rect x="6.5" y="6.5" width="11" height="11" rx="1.5" />
+    </svg>
+  );
+}
+
+export function IconPencil(p: Props) {
+  return (
+    <svg {...base} {...p}>
+      <path d="m4 20 1-4.5L16 4.5 19.5 8 8.5 19 4 20zM13.5 7l3.5 3.5" />
+    </svg>
+  );
+}
+
+export function IconUpload(p: Props) {
+  return (
+    <svg {...base} {...p}>
+      <path d="M12 16V4M7 9l5-5 5 5M5 20h14" />
+    </svg>
+  );
+}
+
+export function IconFlask(p: Props) {
+  return (
+    <svg {...base} {...p}>
+      <path d="M9.5 3.5h5M10.5 3.5v6L5 18.6a1.3 1.3 0 0 0 1.1 1.9h11.8a1.3 1.3 0 0 0 1.1-1.9L13.5 9.5v-6M7.8 14.5h8.4" />
+    </svg>
+  );
+}
+
+export function IconBlueprint(p: Props) {
+  return (
+    <svg {...base} {...p}>
+      <path d="M4 6.5 12 3l8 3.5v11L12 21l-8-3.5zM4 6.5l8 3.5 8-3.5M12 10v11M4 12l8 3.5 8-3.5" />
+    </svg>
+  );
+}
+
+export function IconBook(p: Props) {
+  return (
+    <svg {...base} {...p}>
+      <path d="M12 6.5C10.4 5.2 7.8 4.5 4 4.5v13c3.8 0 6.4.7 8 2 1.6-1.3 4.2-2 8-2v-13c-3.8 0-6.4.7-8 2zM12 6.5v13" />
+    </svg>
+  );
+}
+
+export function IconArrowRight(p: Props) {
+  return (
+    <svg {...base} {...p}>
+      <path d="M5 12h14M13 6l6 6-6 6" />
+    </svg>
+  );
+}
+
+export function IconTrophy(p: Props) {
+  return (
+    <svg {...base} {...p}>
+      <path d="M8 4h8v6a4 4 0 0 1-8 0V4zM8 6H4.5c0 3 1.2 4.6 3.7 5M16 6h3.5c0 3-1.2 4.6-3.7 5M12 14v3.5M8.5 20h7" />
+    </svg>
+  );
+}
+
+export function IconChevronDown(p: Props) {
+  return (
+    <svg {...base} {...p}>
+      <path d="m6 9.5 6 6 6-6" />
+    </svg>
+  );
+}
+
+export function IconWand(p: Props) {
+  return (
+    <svg {...base} {...p}>
+      <path d="M4.5 19.5 14.5 9.5M12.2 7.2l4.6 4.6M17 2.8v3.6M15.2 4.6h3.6M20 9.6v2.6M18.7 10.9h2.6M8.5 4v2.4M7.3 5.2h2.4" />
+    </svg>
+  );
+}
+
+export function IconFlag(p: Props) {
+  return (
+    <svg {...base} {...p}>
+      <path d="M5.5 21V4M5.5 4.8c4-2 7 2 13 0v9.4c-6 2-9-2-13 0" />
+    </svg>
+  );
+}
+
+export function IconUndo(p: Props) {
+  return (
+    <svg {...base} {...p}>
+      <path d="M8.5 5 4.5 9l4 4M4.5 9H14a5.5 5.5 0 0 1 0 11h-3.5" />
+    </svg>
+  );
+}
+
+export function IconRedo(p: Props) {
+  return (
+    <svg {...base} {...p}>
+      <path d="M15.5 5l4 4-4 4M19.5 9H10a5.5 5.5 0 0 0 0 11h3.5" />
+    </svg>
+  );
+}
+
+export function IconEraser(p: Props) {
+  return (
+    <svg {...base} {...p}>
+      <path d="M8.5 19.5 3.9 14.9a1.4 1.4 0 0 1 0-2l8.5-8.5a1.4 1.4 0 0 1 2 0l5.2 5.2a1.4 1.4 0 0 1 0 2l-7.9 7.9zM8.5 8.3l7.2 7.2M8.5 19.5H20" />
+    </svg>
+  );
+}
+
+export function IconBucket(p: Props) {
+  return (
+    <svg {...base} {...p}>
+      <path d="M11 3.5 4.2 10.300a1.500 1.500 0 0 0 0 2.100l5.400 5.400a1.500 1.500 0 0 0 2.100 0L18.500 11 11 3.500zM4 11.500h14M20 15.500c1 1.400 1.500 2.300 1.500 3a1.500 1.500 0 0 1-3 0c0-.700.500-1.600 1.500-3z" />
+    </svg>
+  );
+}
+
+export function IconDropper(p: Props) {
+  return (
+    <svg {...base} {...p}>
+      <path d="M11 8.500l4.500 4.500M14.500 7l2.300-2.300a1.750 1.750 0 0 1 2.500 2.500L17 9.500M12.500 10 5.500 17l-1 2.500 2.500-1 7-7" />
+    </svg>
+  );
+}
+
+export function IconBrush(p: Props) {
+  return (
+    <svg {...base} {...p}>
+      <path d="M9.500 14.500 19 5c.500-.500 0-1-.500-.500L9 13M9.500 14.500c1.500 2-.500 5-5.500 4.500 1.500-1 1-2 1.500-3.500.500-1.300 2.500-2.500 4-1z" />
+    </svg>
+  );
+}

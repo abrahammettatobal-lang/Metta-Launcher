@@ -6,6 +6,7 @@ import {
   readTextFile,
   sha1FileCmd,
 } from "../bridge";
+import { downloadBatch, type BatchFile, type BatchProgress } from "../api/downloads";
 import {
   isAssetIndexValidated,
   markAssetIndexValidated,
@@ -39,7 +40,7 @@ export async function ensureAssetIndex(
 export async function ensureAssetObjects(
   _root: string,
   index: AssetIndex,
-  onProgress?: (done: number, total: number) => void,
+  onProgress?: (done: number, total: number, batch?: BatchProgress) => void,
   indexId?: string,
   indexSha1?: string,
 ): Promise<void> {
@@ -72,18 +73,20 @@ export async function ensureAssetObjects(
     return;
   }
 
-  let done = total - missingSet.size;
-  for (let i = 0; i < entries.length; i++) {
-    const v = entries[i];
-    const rel = relPaths[i];
+  const already = total - missingSet.size;
+  const pending: BatchFile[] = [];
+  entries.forEach((v, i) => {
     // El índice repite objetos (mismo hash con distintos nombres): bajarlos una vez.
-    if (!missingSet.delete(rel)) continue;
-    const p1 = v.hash.slice(0, 2);
-    const url = `https://resources.download.minecraft.net/${p1}/${v.hash}`;
-    await downloadFileCmd(`asset-${v.hash}`, url, rel, v.hash);
-    done++;
-    onProgress?.(done, total);
-  }
+    if (!missingSet.delete(relPaths[i])) return;
+    pending.push({
+      url: `https://resources.download.minecraft.net/${v.hash.slice(0, 2)}/${v.hash}`,
+      path: relPaths[i],
+      sha1: v.hash,
+      size: v.size,
+    });
+  });
+  await downloadBatch(pending, (p) => onProgress?.(already + p.done, total, p));
+  onProgress?.(total, total);
 
   if (indexId && indexSha1) {
     await markAssetIndexValidated(indexId, indexSha1);

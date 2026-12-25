@@ -1,222 +1,309 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useBlocker, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { open } from "@tauri-apps/plugin-dialog";
-import {
-  instanceGet,
-  instanceSave,
-  javaDetect,
-  recommendedJava,
-} from "../services/bridge";
-import type { InstanceRow } from "../services/bridge";
-import { runInstanceRepair } from "./DiagnosticsPage";
-import { instanceBackup } from "../services/bridge";
-import { Topbar } from "../ui/Topbar";
+import { instanceGet, instanceSave, javaDetect, recommendedJava, type InstanceRow, systemMemory } from "../services/bridge";
+import { applyPreset, JVM_PRESETS, jvmWarnings, matchPreset } from "../services/minecraft/jvmPresets";
+import { parseResolution } from "../services/minecraft/launchArgs";
+import { suggestedMemory } from "../services/minecraft/memory";
+import { useRunningGames } from "../services/runningGames";
+import { GameOptions } from "../components/instances/GameOptions";
+import { PerformancePanel } from "../components/instances/PerformancePanel";
+import { MemorySlider } from "../components/instances/MemorySlider";
+import { PackPanel } from "../components/instances/PackPanel";
+import { RepairPanel } from "../components/instances/RepairPanel";
+import { useAsync } from "../hooks/useAsync";
+import { isModded } from "../hooks/useInstances";
+import { ask } from "../ui/dialogs/ask";
 import { Card } from "../ui/Card";
+import { Empty } from "../ui/Empty";
 import { Field, FieldSelect, FieldTextarea } from "../ui/Field";
+import { LoadError, Notice, Skeleton } from "../ui/Status";
+import { Tabs } from "../ui/Tabs";
+import { Topbar } from "../ui/Topbar";
+import { cx } from "../ui/cx";
+import { loaderLabel } from "../utils/format";
 import { tap, toastOk } from "../utils/tap";
 
+type Tab = "general" | "fluido" | "modpack" | "juego" | "java" | "mantenimiento";
+
+const RESOLUTIONS = ["1280x720", "1600x900", "1920x1080", "2560x1440"];
+
+/** Primer problema que impediría guardar, o `null`. */
+export function instanceProblem(row: Pick<InstanceRow, "name" | "minRamMb" | "maxRamMb" | "gameResolution">): string | null {
+  if (!row.name.trim()) return "Escribe el nombre de la instancia.";
+  if (!Number.isInteger(row.minRamMb) || !Number.isInteger(row.maxRamMb) || row.minRamMb < 1 || row.maxRamMb < row.minRamMb)
+    return "Comprueba la memoria.";
+  if (row.gameResolution?.trim() && !parseResolution(row.gameResolution))
+    return "El tamaño de la ventana se escribe así: 1920x1080.";
+  return null;
+}
+
 export function EditInstancePage() {
-  const { id } = useParams<{ id: string }>();
+  const { id = "" } = useParams<{ id: string }>();
   const nav = useNavigate();
-  const [loaded, setLoaded] = useState(false);
-  const [row, setRow] = useState<InstanceRow | null>(null);
-  const [javas, setJavas] = useState<Array<{ path: string; version: string | null }>>([]);
-  const [recJava, setRecJava] = useState<number | null>(null);
-
-  useEffect(() => {
-    if (!id) return;
-    let live = true;
-    setLoaded(false);
-    void tap("Leer instancia", async () => {
-      const r = await instanceGet(id);
-      if (!live) return;
-      setRow(r);
-      if (r) {
-        setRecJava(await recommendedJava(r.minecraftVersion));
-      }
-    }).finally(() => { if (live) setLoaded(true); });
-    void javaDetect().then(j => { if (live) setJavas(j); }).catch(console.warn);
-    return () => { live = false; };
+  const { data, error, loading, reload } = useAsync(async () => {
+    const row = await instanceGet(id);
+    const java = row ? await recommendedJava(row.minecraftVersion).catch(() => null) : null;
+    return { row, java };
   }, [id]);
-
-  if (loaded && !row) return <div className="space-y-4"><h1 className="page-title">Instancia no disponible</h1><button className="btn" onClick={() => nav("/instances")}>Volver a mi biblioteca</button></div>;
-  if (!loaded || !row) {
+  if (error) return <LoadError message={error} onRetry={() => void reload()} />;
+  if (!data) return loading ? <Skeleton rows={3} className="h-40" /> : null;
+  if (!data.row)
     return (
-      <div className="py-20 text-center text-ink-muted">Cargando instancia…</div>
+      <Empty
+        title="Esta instancia ya no existe"
+        action={
+          <button type="button" className="btn" onClick={() => nav("/instances")}>
+            Ver mis instancias
+          </button>
+        }
+      />
     );
-  }
+  return <Editor key={id} saved={data.row} java={data.java} />;
+}
+
+function Editor({ saved, java }: { saved: InstanceRow; java: number | null }) {
+  const nav = useNavigate();
+  const wanted = useSearchParams()[0].get("tab");
+  const [stored, setStored] = useState(saved);
+  const [row, setRow] = useState(saved);
+  const [tab, setTab] = useState<Tab>(() => (wanted === "fluido" || wanted === "modpack" ? wanted : "general"));
+  const { data: javas } = useAsync(javaDetect, []);
+  const { data: total } = useAsync(systemMemory, []);
+  const locked = useRunningGames().some((g) => g.instanceId === row.id);
+  const dirty = JSON.stringify(row) !== JSON.stringify(stored);
+  const problem = instanceProblem(row);
+  const set = (change: Partial<InstanceRow>) => setRow((prev) => ({ ...prev, ...change }));
 
   const save = () =>
-    tap("Guardar instancia", async () => {
-      if (!row.name.trim()) throw new Error("Escribe el nombre de la instancia.");
-      if (!Number.isInteger(row.minRamMb) || !Number.isInteger(row.maxRamMb) || row.minRamMb < 1 || row.maxRamMb < row.minRamMb) throw new Error("Comprueba el mínimo y el máximo de RAM.");
-      await instanceSave({
+    tap("Guardar la instancia", async () => {
+      if (problem) throw new Error(problem);
+      const next = {
         ...row,
         name: row.name.trim(),
+        gameResolution: row.gameResolution?.replace(/\s/g, "").replace("×", "x") || null,
+        // Se conserva lo que haya cambiado mientras se editaba, como la última partida.
+        lastPlayedAt: (await instanceGet(row.id))?.lastPlayedAt ?? row.lastPlayedAt,
         updatedAt: new Date().toISOString(),
-      });
-      toastOk("Instancia guardada", row.name);
-      nav("/instances");
+      };
+      await instanceSave(next);
+      setRow(next);
+      setStored(next);
+      toastOk("Instancia guardada", next.name);
     });
 
+  /** Otra parte de la pantalla ha guardado la instancia. */
+  const refresh = async () => {
+    const next = await instanceGet(row.id);
+    if (!next) return;
+    setStored(next);
+    setRow(next);
+  };
+
+  useLeaveGuard(dirty);
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <Topbar
-        eyebrow="Instancia"
-        title={`Editar · ${row.name}`}
-        subtitle={`${row.loaderType} ${row.loaderVersion} · ${row.minecraftVersion}`}
+        title={stored.name}
+        subtitle={`${loaderLabel(row.loaderType)} ${row.loaderVersion} · Minecraft ${row.minecraftVersion}`}
         actions={
           <>
             <button type="button" className="btn" onClick={() => nav("/instances")}>
-              Cancelar
+              Volver
             </button>
-            <button type="button" className="btn-gold" onClick={() => void save()}>
-              Guardar
+            <button type="button" className="btn-gold" disabled={!dirty} onClick={() => void save()}>
+              {dirty ? "Guardar" : "Guardado"}
             </button>
           </>
         }
       />
+      <Tabs<Tab>
+        label="Secciones de la instancia"
+        value={tab}
+        onChange={setTab}
+        items={[
+          { value: "general", label: "General" },
+          { value: "fluido", label: "Que vaya más fluido" },
+          { value: "juego", label: "Ajustes del juego" },
+          ...(isModded(row) ? [{ value: "modpack" as const, label: "Modpack" }] : []),
+          { value: "java", label: "Java" },
+          { value: "mantenimiento", label: "Mantenimiento" },
+        ]}
+      />
+      {locked && tab !== "juego" && tab !== "fluido" && tab !== "modpack" && tab !== "mantenimiento" && <Notice>El juego está abierto. Los cambios se aplicarán la próxima vez que lo abras.</Notice>}
+      {tab === "general" && <General row={row} total={total} set={set} />}
+      {tab === "fluido" && <PerformancePanel row={stored} java={java} locked={locked} dirty={dirty} onChanged={refresh} />}
+      {tab === "modpack" && <PackPanel row={stored} locked={locked} dirty={dirty} onChanged={refresh} />}
+      {tab === "juego" && <GameOptions instanceId={row.id} instancePath={row.instancePath} combos={/forge/i.test(row.loaderType)} locked={locked} />}
+      {tab === "java" && <Java row={row} java={java} javas={javas ?? []} set={set} />}
+      {tab === "mantenimiento" && <RepairPanel row={stored} locked={locked} />}
+      {dirty && problem && <Notice tone="bad">{problem}</Notice>}
+    </div>
+  );
+}
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Card title="General">
-          <div className="space-y-4">
+/** Pregunta antes de salir con cambios sin guardar. */
+function useLeaveGuard(dirty: boolean) {
+  const blocker = useBlocker(dirty);
+  useEffect(() => {
+    if (blocker.state !== "blocked") return;
+    void ask
+      .confirm({ title: "¿Salir sin guardar?", message: "Perderás los cambios de esta instancia.", confirmLabel: "Salir", danger: true })
+      .then((yes) => (yes ? blocker.proceed() : blocker.reset()));
+  }, [blocker]);
+}
+
+interface SectionProps {
+  row: InstanceRow;
+  set: (change: Partial<InstanceRow>) => void;
+}
+
+function General({ row, total, set }: SectionProps & { total: number | null }) {
+  const modded = isModded(row);
+  const suggested = suggestedMemory(total, modded);
+  return (
+    <div className="grid items-start gap-4 lg:grid-cols-2">
+      <Card title="Datos">
+        <div className="space-y-4">
+          <Field label="Nombre" value={row.name} onChange={(e) => set({ name: e.target.value })} />
+          <div>
             <Field
-              label="Nombre"
-              value={row.name}
-              onChange={(e) => setRow({ ...row, name: e.target.value })}
-            />
-            <div className="grid grid-cols-2 gap-3">
-              <Field
-                label="RAM mínima (MB)"
-                type="number"
-                value={String(row.minRamMb)}
-                onChange={(e) =>
-                  setRow({ ...row, minRamMb: Number(e.target.value) })
-                }
-              />
-              <Field
-                label="RAM máxima (MB)"
-                type="number"
-                value={String(row.maxRamMb)}
-                onChange={(e) =>
-                  setRow({ ...row, maxRamMb: Number(e.target.value) })
-                }
-              />
-            </div>
-            <Field
-              label="Resolución (ancho x alto)"
-              placeholder="1920x1080"
+              label="Tamaño de la ventana"
+              placeholder="Lo decide Minecraft"
               value={row.gameResolution ?? ""}
-              onChange={(e) =>
-                setRow({ ...row, gameResolution: e.target.value || null })
-              }
+              onChange={(e) => set({ gameResolution: e.target.value || null })}
             />
-            {row.loaderType === "custom" && (
-              <div className="space-y-2">
-                <Field
-                  label="Ruta del client.jar"
-                  placeholder="shared/versions/26.2/26.2.jar"
-                  value={row.customClientJar ?? ""}
-                  onChange={(e) =>
-                    setRow({ ...row, customClientJar: e.target.value || null })
-                  }
-                />
-                <p className="text-[11px] leading-snug text-ink-muted">
-                  JARs con prefijo <code className="text-[11.5px]">26.2/</code> se
-                  reempaquetan al lanzar; no se reemplazan por el client oficial.
-                </p>
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() =>
-                    void open({
-                      multiple: false,
-                      filters: [{ name: "JAR", extensions: ["jar"] }],
-                    }).then((sel) => {
-                      if (typeof sel === "string") {
-                        setRow({ ...row, customClientJar: sel });
-                      }
-                    })
-                  }
-                >
-                  Examinar…
+            <div className="chips mt-2.5">
+              {RESOLUTIONS.map((r) => (
+                <button key={r} type="button" className={cx("chip", row.gameResolution === r && "on")} onClick={() => set({ gameResolution: r })}>
+                  {r.replace("x", " × ")}
                 </button>
-              </div>
-            )}
+              ))}
+              {row.gameResolution && (
+                <button type="button" className="chip" onClick={() => set({ gameResolution: null })}>
+                  Automático
+                </button>
+              )}
+            </div>
           </div>
-        </Card>
-
-        <Card title="Java">
-          {recJava != null && (
-            <p className="mb-3 text-[12px] text-ink-muted">
-              Recomendado para {row.minecraftVersion}:{" "}
-              <span className="font-semibold text-gold-300">Java {recJava}</span>
-            </p>
+          {row.loaderType === "custom" && (
+            <div className="space-y-2.5">
+              <Field
+                label="Archivo client.jar"
+                placeholder="shared/versions/26.2/26.2.jar"
+                hint="Se usa tal cual: no se cambia por el oficial."
+                value={row.customClientJar ?? ""}
+                onChange={(e) => set({ customClientJar: e.target.value || null })}
+              />
+              <button
+                type="button"
+                className="btn"
+                onClick={() =>
+                  void tap("Elegir archivo", async () => {
+                    const file = await open({ multiple: false, filters: [{ name: "JAR", extensions: ["jar"] }] });
+                    if (typeof file === "string") set({ customClientJar: file });
+                  })
+                }
+              >
+                Elegir archivo…
+              </button>
+            </div>
           )}
-          <FieldSelect
-            label="Java de la instancia"
-            value={row.javaPath ?? ""}
-            onChange={(e) =>
-              setRow({ ...row, javaPath: e.target.value || null })
-            }
-          >
-            <option value="">Usar Java global</option>
-            {javas.map((j) => (
-              <option key={j.path} value={j.path}>
-                {j.version ?? "?"} · {j.path}
-              </option>
-            ))}
-          </FieldSelect>
-        </Card>
+        </div>
+      </Card>
+      <Card
+        title="Memoria"
+        action={
+          row.maxRamMb !== suggested && (
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={() => set({ maxRamMb: suggested, minRamMb: Math.min(row.minRamMb, suggested) })}
+            >
+              Usar lo recomendado
+            </button>
+          )
+        }
+      >
+        <MemorySlider
+          min={row.minRamMb}
+          max={row.maxRamMb}
+          total={total}
+          modded={modded}
+          onChange={(minRamMb, maxRamMb) => set({ minRamMb, maxRamMb })}
+        />
+      </Card>
+    </div>
+  );
+}
 
-        <Card title="Argumentos JVM" className="lg:col-span-2">
+function Java({ row, java, javas, set }: SectionProps & { java: number | null; javas: { path: string; version: string | null }[] }) {
+  const preset = matchPreset(row.jvmArgs);
+  const warnings = jvmWarnings(row.jvmArgs, java);
+  // Un Java elegido antes puede no aparecer en la búsqueda (otro disco, un USB…).
+  const unknown = row.javaPath && !javas.some((j) => j.path === row.javaPath);
+  return (
+    <div className="space-y-4">
+      <Card title="Versión de Java">
+        <FieldSelect
+          label={java ? `Minecraft ${row.minecraftVersion} necesita Java ${java}` : "Java de esta instancia"}
+          value={row.javaPath ?? ""}
+          onChange={(e) => set({ javaPath: e.target.value || null })}
+          hint="En automático, el launcher elige el adecuado y lo descarga si falta."
+        >
+          <option value="">Automático</option>
+          {unknown && <option value={row.javaPath!}>{row.javaPath}</option>}
+          {javas.map((j) => (
+            <option key={j.path} value={j.path}>
+              Java {j.version ?? "desconocido"} ({j.path})
+            </option>
+          ))}
+        </FieldSelect>
+      </Card>
+      <Card title="Rendimiento">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {JVM_PRESETS.map((p) => {
+            const tooNew = java !== null && java < p.minJava;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                className={cx("option-card", preset?.id === p.id && "on")}
+                aria-pressed={preset?.id === p.id}
+                disabled={tooNew}
+                onClick={() => set({ jvmArgs: applyPreset(row.jvmArgs, p) })}
+              >
+                <b>{p.label}</b>
+                <span>{tooNew ? `Necesita Java ${p.minJava} o posterior.` : p.description}</span>
+              </button>
+            );
+          })}
+        </div>
+      </Card>
+      <Card title="Argumentos avanzados">
+        <div className="space-y-4">
           <FieldTextarea
-            label="Uno por línea"
+            label="Para Java, uno por línea"
             rows={5}
+            inputClassName="font-mono text-[12.5px]"
+            spellCheck={false}
             value={row.jvmArgs}
-            onChange={(e) => setRow({ ...row, jvmArgs: e.target.value })}
+            onChange={(e) => set({ jvmArgs: e.target.value })}
           />
-        </Card>
-
-        <Card title="Argumentos del juego" className="lg:col-span-2">
+          {warnings.map((w) => (
+            <Notice key={w} tone="warn">
+              {w}
+            </Notice>
+          ))}
           <FieldTextarea
-            label="Uno por línea"
-            rows={4}
+            label="Para Minecraft, uno por línea"
+            rows={3}
+            inputClassName="font-mono text-[12.5px]"
+            spellCheck={false}
             value={row.gameArgs}
-            onChange={(e) => setRow({ ...row, gameArgs: e.target.value })}
+            onChange={(e) => set({ gameArgs: e.target.value })}
           />
-        </Card>
-      </div>
-
-      <Card title="Mantenimiento">
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            className="btn"
-            onClick={() =>
-              tap("Reparar instancia", async () => {
-                const r = await runInstanceRepair(row.instancePath, row.minecraftVersion);
-                toastOk(
-                  "Reparación completada",
-                  `${r.fixed} correcciones · ${r.checks.filter((c) => !c.ok).length} pendientes`,
-                );
-              })
-            }
-          >
-            Reparar instancia
-          </button>
-          <button
-            type="button"
-            className="btn"
-            onClick={() =>
-              tap("Crear backup", async () => {
-                const b = await instanceBackup(row.instancePath, row.name);
-                toastOk("Backup creado", b.path);
-              })
-            }
-          >
-            Crear backup ZIP
-          </button>
         </div>
       </Card>
     </div>

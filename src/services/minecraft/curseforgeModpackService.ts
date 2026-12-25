@@ -1,6 +1,8 @@
 import {
   curseforgeFindCompatibleFile,
   curseforgeGetDownloadInfo,
+  curseforgeProjectName,
+  logAppend,
   downloadFileCmd,
   type CurseForgeDownloadInfo,
   extractArchiveCmd,
@@ -17,14 +19,12 @@ import {
   type LoaderType,
 } from "../bridge";
 import { fullPath } from "../../utils/full-path";
+import { ask } from "../../ui/dialogs/ask";
+import { inParallel } from "../../utils/parallel";
 import { prepareNewInstancePaths } from "../launchInstance";
 import { validateFabricLoaderForMc } from "./fabricMeta";
 import { normalizeModpackModFileName } from "./modpackModFiles";
-import {
-  importBundledModpackFromPath,
-  importBundledModpackFromZip,
-} from "./bundledModpackService";
-import { modpackInspectZip } from "../bridge";
+import { importBundledModpackFromPath } from "./bundledModpackService";
 
 export interface CurseForgeModpackManifest {
   manifestType: string;
@@ -89,8 +89,26 @@ function parseLoader(
 
 const CURSEFORGE_INCOMPATIBLE_RELATION = 5;
 
+/** Solo las obligatorias: las «incluidas» ya van dentro del propio mod. */
 function shouldInstallCurseForgeDependency(relationType: number): boolean {
-  return relationType === 1 || relationType === 3 || relationType === 6;
+  return relationType === 3;
+}
+
+/** Dónde va cada archivo del modpack. Los mods opcionales llegan desactivados, como en la app de CurseForge. */
+export function modpackFileDest(info: Pick<CurseForgeDownloadInfo, "fileName" | "folder">, required = true): string {
+  if (info.folder !== "mods") return `${info.folder}/${info.fileName.replace(/[/\\?%*:|"<>]/g, "_")}`;
+  return `mods/${normalizeModpackModFileName(info.fileName)}${required ? "" : ".disabled"}`;
+}
+
+/** Con unos pocos archivos retirados de CurseForge el modpack se puede usar; si fallan muchos, es la conexión o la clave. */
+export function tooManyMissing(missing: number, total: number): boolean {
+  return missing >= total || missing > Math.max(3, total * 0.05);
+}
+
+export function missingText(names: string[]): string {
+  const shown = names.slice(0, 12).map((n) => `• ${n}`);
+  if (names.length > shown.length) shown.push(`y ${names.length - shown.length} más`);
+  return `${shown.join("\n")}\n\nEl resto del modpack está instalado. Búscalos en «Mods» o en la página de CurseForge: sin ellos, el juego puede no arrancar.`;
 }
 
 function incompatibilityKey(a: number, b: number): string {
@@ -185,22 +203,6 @@ export async function detectModpack(inputPath: string) {
   return modpackDetectRoot(inputPath);
 }
 
-export async function detectModpackRoot(inputPath: string): Promise<string> {
-  const detected = await modpackDetectRoot(inputPath);
-  return detected.packRoot;
-}
-
-export async function isCurseForgeModpack(inputPath: string): Promise<boolean> {
-  try {
-    const detected = await modpackDetectRoot(inputPath);
-    if (detected.kind !== "curseforge") return false;
-    const manifest = await readModpackManifest(detected.packRoot);
-    return manifest.manifestType === "minecraftModpack";
-  } catch {
-    return false;
-  }
-}
-
 export async function isImportableModpack(inputPath: string): Promise<boolean> {
   try {
     const detected = await modpackDetectRoot(inputPath);
@@ -291,29 +293,30 @@ export async function installCurseForgeModpack(
   const depQueue: number[] = [];
   const seenDeps = new Set<number>();
   const skippedDeps = new Set<number>();
+  const missing: { projectID: number; error: unknown }[] = [];
   let completed = 0;
-  const concurrency = 2;
-  let nextIndex = 0;
 
-  async function downloadModFile(info: CurseForgeDownloadInfo) {
-    const safeName = normalizeModpackModFileName(info.fileName);
-    const dest = `${row.instancePath}/mods/${safeName}`;
+  async function downloadModFile(info: CurseForgeDownloadInfo, required = true) {
+    const dest = `${row.instancePath}/${modpackFileDest(info, required)}`;
     await downloadFileCmd(
       `modpack-${id}-${info.fileId}`,
       info.downloadUrl,
       dest,
-      null,
+      info.sha1,
       apiKey,
     );
     installedProjects.add(info.projectId);
-    queueCurseForgeDependencies(
-      info,
-      manifestProjectIds,
-      installedProjects,
-      incompatiblePairs,
-      depQueue,
-      seenDeps,
-    );
+    // Lo que necesita un mod desactivado no hace falta.
+    if (required) {
+      queueCurseForgeDependencies(
+        info,
+        manifestProjectIds,
+        installedProjects,
+        incompatiblePairs,
+        depQueue,
+        seenDeps,
+      );
+    }
     completed += 1;
     report({
       phase: "mods",
@@ -322,43 +325,34 @@ export async function installCurseForgeModpack(
           ? `Descargando mods (${completed}, +${depQueue.length} deps pendientes)…`
           : `Descargando mods (${completed})…`,
       current: completed,
-      total: completed + depQueue.length,
+      total: Math.max(files.length, completed + depQueue.length),
     });
   }
 
   async function cleanupFailedImport() {
+    // Primero la carpeta: si no, lo descargado a medias acabaría ocupando sitio en la papelera.
     try {
-      await instanceDelete(row.id);
+      await removeDirRecursive(row.instancePath);
     } catch {
       /* ignore */
     }
     try {
-      await removeDirRecursive(row.instancePath);
+      await instanceDelete(row.id);
     } catch {
       /* ignore */
     }
   }
 
   try {
-    async function worker() {
-      while (nextIndex < files.length) {
-        const idx = nextIndex++;
-        const file = files[idx];
-        if (installedProjects.has(file.projectID)) continue;
-        const info = await curseforgeGetDownloadInfo(
-          file.projectID,
-          file.fileID,
-          apiKey,
-        );
-        await downloadModFile(info);
+    await inParallel(files, 6, async (file) => {
+      const get = async () => downloadModFile(await curseforgeGetDownloadInfo(file.projectID, file.fileID, apiKey), file.required !== false);
+      try {
+        await get().catch(get);
+      } catch (error) {
+        missing.push({ projectID: file.projectID, error });
+        if (tooManyMissing(missing.length, files.length)) throw error;
       }
-    }
-
-    if (files.length > 0) {
-      await Promise.all(
-        Array.from({ length: Math.min(concurrency, files.length) }, () => worker()),
-      );
-    }
+    });
 
     while (depQueue.length > 0) {
       const projectID = depQueue.shift()!;
@@ -407,9 +401,19 @@ export async function installCurseForgeModpack(
     row = { ...row, updatedAt: new Date().toISOString() };
     await instanceSave(row);
 
+    if (missing.length) {
+      const names = await Promise.all(missing.map((m) => curseforgeProjectName(m.projectID, apiKey).catch(() => `Proyecto ${m.projectID}`)));
+      await Promise.all(missing.map((m, i) => logAppend("launcher", "warn", `${names[i]} no se pudo descargar: ${String(m.error)}`, row.id).catch(() => {})));
+      void ask.confirm({
+        title: names.length === 1 ? "Falta un archivo del modpack" : `Faltan ${names.length} archivos del modpack`,
+        message: missingText(names),
+        confirmLabel: "Entendido",
+      });
+    }
+
     report({
       phase: "done",
-      message: "Modpack instalado.",
+      message: missing.length ? `Modpack instalado, pero faltan ${missing.length} archivos.` : "Modpack instalado.",
       current: completed,
       total: completed,
     });
@@ -437,25 +441,7 @@ export async function importModpackFromZip(
 ): Promise<InstanceRow> {
   onProgress?.({
     phase: "detect",
-    message: "Analizando modpack…",
-    current: 0,
-    total: 1,
-  });
-
-  let inspected;
-  try {
-    inspected = await modpackInspectZip(zipPath);
-  } catch {
-    inspected = null;
-  }
-
-  if (inspected?.kind === "bundled") {
-    return importBundledModpackFromZip(zipPath, instanceName, onProgress);
-  }
-
-  onProgress?.({
-    phase: "detect",
-    message: "Extrayendo modpack CurseForge…",
+    message: "Abriendo el modpack…",
     current: 0,
     total: 1,
   });
@@ -468,9 +454,10 @@ export async function importModpackFromZip(
     const absTemp = await fullPath(tempRel);
     const detected = await modpackDetectRoot(absTemp);
     if (detected.kind === "bundled") {
-      return importBundledModpackFromPath(absTemp, instanceName, onProgress);
+      return await importBundledModpackFromPath(absTemp, instanceName, onProgress);
     }
-    return installCurseForgeModpack(detected.packRoot, instanceName, onProgress);
+    // Con `await`: si no, la carpeta temporal se borraría a mitad de la instalación.
+    return await installCurseForgeModpack(detected.packRoot, instanceName, onProgress);
   } finally {
     try {
       await removeDirRecursive(tempRel);

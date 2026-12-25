@@ -1,0 +1,126 @@
+.nbt {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+}
+.nbt-files {
+  display: grid;
+  gap: 18px;
+  max-height: calc(100vh - 260px);
+  overflow-y: auto;
+}
+.nbt-files h2 {
+  margin-bottom: 4px;
+  padding: 0 10px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.nbt-files button {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  overflow: hidden;
+  border-radius: 8px;
+  font-size: 13.5px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nbt-files button:hover,
+.nbt-files button.on {
+  background: #232427;
+}
+.nbt-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.nbt-tools .btn-ghost {
+  flex: none;
+}
+.nbt-path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  font-size: 13.5px;
+}
+.nbt-path button {
+  padding: 4px 0;
+  color: var(--muted);
+}
+.nbt-path button:not(:disabled):hover {
+  text-decoration: underline;
+}
+.nbt-path button:last-child {
+  color: inherit;
+  font-weight: 500;
+}
+.nbt-path button:not(:last-child)::after {
+  content: "›";
+  display: inline-block;
+  margin: 0 8px;
+  color: var(--muted);
+}
+.nbt-list > li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 52px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.nbt-list b {
+  font-size: 13.5px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.nbt-list code {
+  margin-left: 8px;
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.nbt-list p {
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.nbt-list p.nbt-risky {
+  color: #e7c46d;
+}
+.nbt-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  text-align: left;
+}
+.nbt-open > span {
+  flex: 1;
+}
+.nbt-open small {
+  flex: none;
+  max-width: 45%;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.nbt-open:hover b {
+  text-decoration: underline;
+}
+.nbt-value {
+  width: 170px;
+  font-variant-numeric: tabular-nums;
+}
+.nbt-value.wide {
+  width: min(340px, 45%);
+}
+@media (max-width: 1000px) {
+  .nbt {
+    grid-template-columns: 160px minmax(0, 1fr);
+    gap: 20px;
+  }
+}

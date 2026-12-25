@@ -1,0 +1,76 @@
+/* Diario de partidas */
+.diary-totals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 28px;
+}
+.diary-totals > div {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+.diary-totals dd {
+  font-size: 26px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.diary-totals :is(dt, p) {
+  font-size: 13px;
+  color: var(--muted);
+}
+.diary-totals small {
+  color: var(--faint);
+}
+.diary-lines {
+  margin-top: 12px;
+}
+.diary-lines li {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  padding: 4px 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.diary-lines time {
+  font-size: 12.5px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  color: var(--faint);
+}
+.diary-text {
+  overflow-wrap: anywhere;
+}
+.diary-text b {
+  margin-right: 4px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.diary-text b.mine {
+  color: #ef9a6c;
+}
+.diary-lines :is(.is-message, .is-join, .is-leave) .diary-text {
+  color: var(--muted);
+}
+.diary-lines .is-advancement .diary-text {
+  color: #8fdcae;
+}
+.diary-lines .is-death .diary-text {
+  color: #f0a3a0;
+}
+.diary-text img {
+  margin: 4px 0;
+  width: min(320px, 100%);
+  border-radius: 10px;
+}
+.diary-place {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 7px;
+  background: #2b2d30;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.diary-place:hover {
+  background: #383b3f;
+}

@@ -37,9 +37,9 @@ export function hostOsLabel(os: string): string {
 
 export function hostArchLabel(arch: string): string {
   const a = arch.toLowerCase();
-  if (a === "aarch64" || a === "arm") return "Apple Silicon (arm64)";
-  if (a === "x86_64" || a === "x64") return "Intel (x64)";
-  if (a === "x86") return "x86";
+  if (a === "aarch64" || a === "arm") return "ARM de 64 bits";
+  if (a === "x86_64" || a === "x64") return "64 bits";
+  if (a === "x86") return "32 bits";
   return arch;
 }
 

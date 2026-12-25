@@ -1,421 +1,294 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { open } from "@tauri-apps/plugin-dialog";
-import { motion } from "framer-motion";
-import {
-  appPaths,
-  instanceSave,
-  logAppend,
-  settingGet,
-} from "../services/bridge";
-import type { InstanceRow, LoaderType } from "../services/bridge";
-import {
-  listForgeVersions,
-  listNeoForgeVersions,
-  prepareNewInstancePaths,
-} from "../services/launchInstance";
+import { appPaths, instanceSave, logAppend, settingGet, type InstanceRow, type LoaderType, systemMemory } from "../services/bridge";
+import { optionsCopy } from "../services/api/library";
+import { installStarterMods, starterModsFor, suggestName } from "../services/create/starterMods";
+import { listForgeVersions, listNeoForgeVersions, prepareNewInstancePaths } from "../services/launchInstance";
 import { fetchFabricLoaderVersionsForMc } from "../services/minecraft/fabricMeta";
-import {
-  defaultVersionId,
-  fetchVersionCatalog,
-  type VersionCatalog,
-} from "../services/minecraft/versionCatalogService";
+import { defaultVersionId, fetchVersionCatalog } from "../services/minecraft/versionCatalogService";
+import { MemorySlider } from "../components/instances/MemorySlider";
 import { VersionSelector } from "../components/minecraft/VersionSelector";
-import {
-  ModpackImportProgressBar,
-  useModpackImport,
-} from "../components/modpack/ModpackImport";
-import { Topbar } from "../ui/Topbar";
+import { ModpackImportProgressBar, useModpackImport } from "../components/modpack/ModpackImport";
+import { useAsync } from "../hooks/useAsync";
+import { useInstances } from "../hooks/useInstances";
 import { Card } from "../ui/Card";
 import { Field, FieldSelect } from "../ui/Field";
-import { tap } from "../utils/tap";
+import { LoadError, Notice } from "../ui/Status";
+import { Topbar } from "../ui/Topbar";
 import { cx } from "../ui/cx";
-import { IconBolt, IconCheck, IconCubes, IconRam } from "../ui/icons";
+import { IconCubes } from "../ui/icons";
+import { loaderLabel } from "../utils/format";
+import { tap, toastOk, toastWarn } from "../utils/tap";
 
 const LOADERS: { id: LoaderType; label: string; description: string }[] = [
-  {
-    id: "vanilla",
-    label: "Vanilla",
-    description: "Minecraft puro, sin mods.",
-  },
-  {
-    id: "fabric",
-    label: "Fabric",
-    description: "Loader ligero, ideal para mods modernos.",
-  },
-  {
-    id: "forge",
-    label: "Forge",
-    description: "El loader clásico con compatibilidad extensa.",
-  },
-  {
-    id: "neoforge",
-    label: "NeoForge",
-    description: "El fork moderno de Forge para 1.20+.",
-  },
-  {
-    id: "custom",
-    label: "Client modificado",
-    description: "Tu propio client.jar; no se descarga ni verifica.",
-  },
+  { id: "vanilla", label: "Vanilla", description: "Minecraft puro, sin mods." },
+  { id: "fabric", label: "Fabric", description: "Ligero y al día. El mejor para mejorar el rendimiento." },
+  { id: "forge", label: "Forge", description: "El clásico, con miles de mods para versiones antiguas." },
+  { id: "neoforge", label: "NeoForge", description: "El sucesor de Forge, para 1.20.1 y posteriores." },
+  { id: "custom", label: "Client modificado", description: "Tu propio client.jar. No se cambia por el oficial." },
 ];
+
+const GROUPS = [
+  ["rendimiento", "Rendimiento"],
+  ["comodidad", "Comodidad"],
+  ["aspecto", "Aspecto"],
+] as const;
+
+const hasVersions = (loader: LoaderType) => loader !== "vanilla" && loader !== "custom";
+
+const loaderVersionsFor = (loader: LoaderType, mc: string): Promise<string[]> =>
+  (loader === "forge" ? listForgeVersions : loader === "neoforge" ? listNeoForgeVersions : fetchFabricLoaderVersionsForMc)(mc);
 
 export function CreateInstancePage() {
   const nav = useNavigate();
-  const [name, setName] = useState("Nueva instancia");
+  const { rows } = useInstances();
+  const catalog = useAsync(fetchVersionCatalog, []);
+  const { data: totalMemory } = useAsync(systemMemory, []);
+  const modpack = useModpackImport();
+  const [customName, setCustomName] = useState<string | null>(null);
   const [mc, setMc] = useState("");
-  const [catalog, setCatalog] = useState<VersionCatalog | null>(null);
-  const [catalogLoading, setCatalogLoading] = useState(true);
-  const modpackImport = useModpackImport();
   const [loader, setLoader] = useState<LoaderType>("vanilla");
-  const [lv, setLv] = useState("");
-  const [loaderVersions, setLoaderVersions] = useState<string[]>([]);
-  const [catalogError, setCatalogError] = useState("");
-  const [retry, setRetry] = useState(0);
-  const [saving, setSaving] = useState(false);
+  const [pickedVersion, setPickedVersion] = useState("");
   const [customJar, setCustomJar] = useState("");
-  const [ramMin, setRamMin] = useState(1024);
-  const [ramMax, setRamMax] = useState(4096);
+  const [ram, setRam] = useState({ min: 1024, max: 4096 });
+  const [settingsFrom, setSettingsFrom] = useState("");
+  const [mods, setMods] = useState<Set<string>>(new Set());
+  const [progress, setProgress] = useState<string | null>(null);
 
   useEffect(() => {
-    let live = true;
-    setCatalogError(""); setCatalogLoading(true);
-    void fetchVersionCatalog()
-      .then((c) => {
-        if (!live) return;
-        setCatalog(c);
-        setMc((prev) => prev || defaultVersionId(c));
-      })
-      .catch(e => { if (live) setCatalogError(String(e)); })
-      .finally(() => { if (live) setCatalogLoading(false); });
-    return () => { live = false; };
-  }, [retry]);
+    if (catalog.data) setMc((prev) => prev || defaultVersionId(catalog.data!));
+  }, [catalog.data]);
 
-  // Apply user defaults from Settings.
+  // Memoria elegida en Ajustes para las instancias nuevas.
   useEffect(() => {
-    void (async () => {
-      const [gmin, gmax] = await Promise.all([
-        settingGet("globalMinRamMb"),
-        settingGet("globalMaxRamMb"),
-      ]);
-      const n1 = Number(gmin);
-      const n2 = Number(gmax);
-      if (Number.isFinite(n1) && n1 > 0) setRamMin(n1);
-      if (Number.isFinite(n2) && n2 > 0) setRamMax(n2);
-    })();
+    void Promise.all([settingGet("globalMinRamMb"), settingGet("globalMaxRamMb")]).then(([min, max]) =>
+      setRam((prev) => ({ min: Number(min) || prev.min, max: Number(max) || prev.max })),
+    );
   }, []);
 
-  useEffect(() => {
-    let live = true;
-    setLv(""); setLoaderVersions([]);
-    if (!mc || loader === "vanilla" || loader === "custom") return;
-    const fetchVersions = loader === "forge" ? listForgeVersions : loader === "neoforge" ? listNeoForgeVersions : fetchFabricLoaderVersionsForMc;
-    void fetchVersions(mc).then(versions => {
-      if (live) { setLoaderVersions(versions); setLv(versions[0] ?? ""); }
-    }).catch(() => { if (live) setLoaderVersions([]); });
-    return () => { live = false; };
-  }, [mc, loader]);
+  const versions = useAsync(async () => (mc && hasVersions(loader) ? loaderVersionsFor(loader, mc) : []), [mc, loader]);
+  const loaderVersions = versions.data ?? [];
+  const loaderVersion = loaderVersions.includes(pickedVersion) ? pickedVersion : (loaderVersions[0] ?? "");
 
-  const valid = !!name.trim() && !!mc && ramMin > 0 && ramMax >= ramMin &&
-    (loader === "vanilla" || (loader === "custom" ? !!customJar.trim() : loaderVersions.includes(lv)));
+  const starters = useMemo(() => starterModsFor(loader), [loader]);
+  const chosen = starters.filter((m) => mods.has(m.slug));
+  const suggested = useMemo(() => suggestName(loader, mc, rows.map((r) => r.name)), [loader, mc, rows]);
+  const name = customName ?? suggested;
+  const noLoader = hasVersions(loader) && !versions.loading && !versions.error && versions.data !== null && !loaderVersions.length;
+  const ready =
+    !!name.trim() && !!mc && (loader === "vanilla" || (loader === "custom" ? !!customJar.trim() : !versions.loading && !!loaderVersion));
+
+  const create = () =>
+    tap("Crear la instancia", async () => {
+      setProgress("Creando…");
+      const now = new Date().toISOString();
+      const row: InstanceRow = await prepareNewInstancePaths((await appPaths()).launcherRoot, {
+        id: crypto.randomUUID(),
+        name: name.trim(),
+        minecraftVersion: mc,
+        loaderType: loader,
+        loaderVersion: hasVersions(loader) ? loaderVersion : mc,
+        instancePath: "",
+        icon: "default",
+        minRamMb: ram.min,
+        maxRamMb: ram.max,
+        javaPath: null,
+        jvmArgs: "",
+        gameArgs: "",
+        gameResolution: null,
+        customClientJar: loader === "custom" ? customJar.trim() : null,
+        lastPlayedAt: null,
+        createdAt: now,
+        updatedAt: now,
+      });
+      await instanceSave(row);
+      await logAppend("launcher", "info", `Instancia creada ${row.name}`, row.id);
+      // Desde aquí la instancia ya existe: un fallo en los extras avisa, pero no la deshace.
+      if (settingsFrom) {
+        await optionsCopy(settingsFrom, row.instancePath, ["options", "servers"]).catch((e) =>
+          toastWarn("No se copiaron los ajustes", String(e)),
+        );
+      }
+      if (chosen.length) {
+        const result = await installStarterMods(
+          { instancePath: row.instancePath, loader, gameVersion: mc },
+          chosen.map((m) => m.slug),
+          (mod, done, total) => setProgress(`Instalando ${mod} (${done + 1} de ${total})…`),
+        );
+        if (result.skipped.length) toastWarn("Algunos mods no se instalaron", `Sin versión para ${mc}: ${result.skipped.join(", ")}`);
+      }
+      toastOk("Instancia creada", row.name);
+      nav("/instances");
+    }).finally(() => setProgress(null));
+
+  const toggleMod = (slug: string) =>
+    setMods((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(slug)) next.add(slug);
+      return next;
+    });
+
+  const pickLoader = (next: LoaderType) => {
+    if (next === loader) return;
+    setLoader(next);
+    setMods(new Set(starterModsFor(next).filter((m) => m.recommended).map((m) => m.slug)));
+  };
 
   return (
-    <div className="space-y-6">
-      <Topbar
-        eyebrow="Crear"
-        title="Nueva instancia"
-        subtitle="Configura versión, mod loader y memoria. Los archivos se descargan al jugar."
-      />
-
-      <div className="grid gap-5 lg:grid-cols-[1.3fr_1fr]">
-        <Card eyebrow="Detalles" title="Identidad y versión" className="space-y-4">
-          <Field
-            label="Nombre"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-          {catalogError && <div className="feedback" role="alert">{catalogError} <button onClick={() => setRetry(n => n + 1)}>Reintentar</button></div>}
-          <VersionSelector
-            catalog={catalog}
-            value={mc}
-            onChange={setMc}
-            loading={catalogLoading}
-          />
-
-          <div>
-            <span className="field-label">Mod loader</span>
-            <div className="grid grid-cols-2 gap-2 xl:grid-cols-3">
-              {LOADERS.map((l) => (
-                <button
-                  key={l.id}
-                  type="button"
-                  onClick={() => {
-                    setLoader(l.id);
-                    setLv("");
-                    if (l.id !== "custom") setCustomJar("");
-                  }}
-                  className={cx(
-                    "group flex flex-col items-start gap-1 rounded-xl border px-3 py-3 text-left transition-all duration-200 ease-soft",
-                    loader === l.id
-                      ? "border-gold-500/55 bg-gold-haze shadow-gold-soft"
-                      : "border-line bg-canvas-raised/60 hover:border-line-strong hover:bg-canvas-card/80",
-                  )}
+    <div className="space-y-5">
+      <Topbar title="Nueva instancia" subtitle="Elige la versión y cómo quieres jugar. Los archivos se descargan al jugar." />
+      <div className="grid items-start gap-4 lg:grid-cols-[1.4fr_1fr]">
+        <div className="space-y-4">
+          <Card title="Versión">
+            <div className="space-y-5">
+              {catalog.error && <LoadError message={catalog.error} onRetry={() => void catalog.reload()} />}
+              <VersionSelector catalog={catalog.data ?? null} value={mc} onChange={setMc} loading={catalog.loading} />
+              <div>
+                <span className="field-label">Tipo de juego</span>
+                <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+                  {LOADERS.map((l) => (
+                    <button
+                      key={l.id}
+                      type="button"
+                      className={cx("option-card", loader === l.id && "on")}
+                      aria-pressed={loader === l.id}
+                      onClick={() => pickLoader(l.id)}
+                    >
+                      <b>{l.label}</b>
+                      <span>{l.description}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {hasVersions(loader) && versions.error && <LoadError message={versions.error} onRetry={() => void versions.reload()} />}
+              {noLoader && (
+                <Notice tone="warn">
+                  {loaderLabel(loader)} no tiene versión para Minecraft {mc}. Elige otra versión u otro tipo de juego.
+                </Notice>
+              )}
+              {hasVersions(loader) && !versions.error && !noLoader && (
+                <FieldSelect
+                  label={`Versión de ${loaderLabel(loader)}`}
+                  value={loaderVersion}
+                  disabled={versions.loading}
+                  onChange={(e) => setPickedVersion(e.target.value)}
                 >
-                  <span className="flex w-full items-center justify-between text-[12.5px] font-semibold tracking-tight text-ink">
-                    {l.label}
-                    {loader === l.id && (
-                      <IconCheck className="text-gold-300" width={14} height={14} />
-                    )}
-                  </span>
-                  <span className="text-[11px] leading-snug text-ink-faint">
-                    {l.description}
-                  </span>
-                </button>
-              ))}
+                  {versions.loading && <option value="">Buscando versiones…</option>}
+                  {loaderVersions.map((v, i) => (
+                    <option key={v} value={v}>
+                      {v}
+                      {i === 0 ? " (recomendada)" : ""}
+                    </option>
+                  ))}
+                </FieldSelect>
+              )}
+              {loader === "custom" && (
+                <div className="space-y-2.5">
+                  <Field
+                    label="Archivo client.jar"
+                    placeholder="shared/versions/26.2/26.2.jar"
+                    hint="Se descargan las librerías y los sonidos de la versión elegida, pero se juega con tu archivo tal cual."
+                    value={customJar}
+                    onChange={(e) => setCustomJar(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() =>
+                      void tap("Elegir archivo", async () => {
+                        const file = await open({ multiple: false, filters: [{ name: "JAR", extensions: ["jar"] }] });
+                        if (typeof file === "string") setCustomJar(file);
+                      })
+                    }
+                  >
+                    Elegir archivo…
+                  </button>
+                </div>
+              )}
             </div>
-          </div>
-
-          {loader === "custom" && (
-            <div className="space-y-2">
-              <Field
-                label="Ruta del client.jar"
-                placeholder="shared/versions/26.2/26.2.jar o ruta absoluta"
-                value={customJar}
-                onChange={(e) => setCustomJar(e.target.value)}
-              />
-              <button
-                type="button"
-                className="btn"
-                onClick={() =>
-                  void open({
-                    multiple: false,
-                    filters: [{ name: "JAR", extensions: ["jar"] }],
-                  }).then((sel) => {
-                    if (typeof sel === "string") setCustomJar(sel);
-                  })
-                }
-              >
-                Examinar…
-              </button>
-              <p className="text-[11px] leading-snug text-ink-muted">
-                El launcher descargará librerías y assets de la versión de Minecraft
-                elegida, pero usará tu JAR tal cual (sin comprobar SHA1 ni volver a
-                descargarlo). Si el JAR tiene estructura{" "}
-                <code className="text-[11.5px]">26.2/net/minecraft/...</code> (bundle de
-                NeoForge), se reempaqueta automáticamente para lanzarlo sin sustituirlo
-                por el oficial.
-              </p>
-            </div>
-          )}
-
-          {loader !== "vanilla" && loader !== "custom" && (
-            <FieldSelect
-              label="Versión del loader"
-              value={lv}
-              onChange={(e) => setLv(e.target.value)}
+          </Card>
+          {starters.length > 0 && !noLoader && (
+            <Card
+              title="Mods para empezar"
+              action={
+                chosen.length > 0 && (
+                  <button type="button" className="btn-ghost" onClick={() => setMods(new Set())}>
+                    Quitar todos
+                  </button>
+                )
+              }
             >
-              <option value="" className="bg-canvas-deep">
-                Selecciona…
-              </option>
-              {loaderVersions.map((x) => (
-                <option key={x} value={x} className="bg-canvas-deep">
-                  {x}
-                </option>
-              ))}
-            </FieldSelect>
+              <p className="mb-3 text-[13px] text-ink-muted">Se descargan de Modrinth con lo que necesiten. Puedes cambiarlos después en Contenido.</p>
+              {GROUPS.map(([id, label]) => {
+                const group = starters.filter((m) => m.group === id);
+                if (!group.length) return null;
+                return (
+                  <div key={id} className="mb-3" role="group" aria-label={label}>
+                    <h3 className="group-title">{label}</h3>
+                    <div className="grid sm:grid-cols-2">
+                      {group.map((m) => (
+                        <label key={m.slug} className="check-row !items-start">
+                          <input type="checkbox" className="mt-0.5" checked={mods.has(m.slug)} onChange={() => toggleMod(m.slug)} />
+                          <span>
+                            <b>{m.name}</b>
+                            <small>{m.what}</small>
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </Card>
           )}
-        </Card>
-
-        <Card eyebrow="Recursos" title="Memoria" className="space-y-4">
-          <RamSlider
-            label="RAM máxima"
-            value={ramMax}
-            min={1024}
-            max={16384}
-            step={512}
-            onChange={v => { setRamMax(v); setRamMin(n => Math.min(n,v)); }}
-          />
-          <RamSlider
-            label="RAM mínima"
-            value={ramMin}
-            min={512}
-            max={8192}
-            step={256}
-            onChange={(v) => setRamMin(Math.min(v, ramMax))}
-          />
-          <div className="grid grid-cols-2 gap-2 rounded-xl border border-line bg-canvas-deep/40 p-3">
-            <Hint
-              icon={<IconRam width={13} height={13} />}
-              text="Asigna no más del 60% de tu RAM total."
-            />
-            <Hint
-              icon={<IconBolt width={13} height={13} />}
-              text="4–6 GB son suficientes para la mayoría de modpacks."
-            />
-          </div>
-        </Card>
-      </div>
-
-      <Card eyebrow="Modpack" title="Importar modpack CurseForge">
-        <p className="mb-3 text-[12px] text-ink-muted">
-          Importa un modpack desde carpeta extraída o archivo ZIP (p. ej. Prominence
-          II). Necesitas una API key de CurseForge en Ajustes.
-        </p>
-        <ModpackImportProgressBar
-          progress={modpackImport.progress}
-          error={modpackImport.error}
-        />
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button
-            type="button"
-            className="btn"
-            disabled={modpackImport.busy}
-            onClick={() => void modpackImport.pickFolder()}
-          >
-            Carpeta del modpack
-          </button>
-          <button
-            type="button"
-            className="btn"
-            disabled={modpackImport.busy}
-            onClick={() => void modpackImport.pickZip()}
-          >
-            Archivo ZIP
-          </button>
         </div>
-      </Card>
-
-      <Card eyebrow="Listo" title="Resumen">
-        <div className="grid gap-4 sm:grid-cols-4">
-          <Summary label="Nombre" value={name || "—"} />
-          <Summary label="Minecraft" value={mc || "—"} />
-          <Summary
-            label="Loader"
-            value={
-              loader === "vanilla"
-                ? "Vanilla"
-                : loader === "custom"
-                  ? "Client modificado"
-                  : `${capitalize(loader)} ${lv || "(elegir)"}`
-            }
-          />
-          <Summary label="RAM" value={`${ramMin}–${ramMax} MB`} />
+        <div className="space-y-4 lg:sticky lg:top-4">
+          <Card title="Tu instancia">
+            <div className="space-y-5">
+              <Field label="Nombre" value={name} onChange={(e) => setCustomName(e.target.value)} onBlur={() => !name.trim() && setCustomName(null)} />
+              <MemorySlider
+                min={ram.min}
+                max={ram.max}
+                total={totalMemory}
+                modded={hasVersions(loader)}
+                onChange={(min, max) => setRam({ min, max })}
+              />
+              {rows.length > 0 && (
+                <FieldSelect
+                  label="Ajustes del juego"
+                  value={settingsFrom}
+                  hint={settingsFrom ? "Se copian los controles, el vídeo, el sonido y la lista de servidores." : undefined}
+                  onChange={(e) => setSettingsFrom(e.target.value)}
+                >
+                  <option value="">Los de Minecraft</option>
+                  {rows.map((r) => (
+                    <option key={r.id} value={r.instancePath}>
+                      Copiar de {r.name}
+                    </option>
+                  ))}
+                </FieldSelect>
+              )}
+              <button type="button" className="btn-gold w-full !py-3" disabled={!ready || progress !== null} onClick={() => void create()}>
+                <IconCubes width={15} height={15} />
+                {progress ?? (chosen.length ? `Crear con ${chosen.length} ${chosen.length === 1 ? "mod" : "mods"}` : "Crear instancia")}
+              </button>
+            </div>
+          </Card>
+          <Card title="¿Tienes un modpack de CurseForge?">
+            <p className="mb-3 text-[13px] text-ink-muted">Impórtalo desde su ZIP o su carpeta. Necesita una clave de CurseForge en Ajustes.</p>
+            <ModpackImportProgressBar progress={modpack.progress} error={modpack.error} />
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" className="btn" disabled={modpack.busy} onClick={() => void modpack.pickZip()}>
+                Archivo ZIP
+              </button>
+              <button type="button" className="btn" disabled={modpack.busy} onClick={() => void modpack.pickFolder()}>
+                Carpeta
+              </button>
+            </div>
+          </Card>
         </div>
-        <motion.button
-          type="button"
-          whileTap={{ scale: 0.99 }}
-          className="btn-gold mt-6 w-full !py-3.5 text-[14px]"
-          disabled={!valid || saving}
-          onClick={() => {
-            if (!valid || saving) return;
-            setSaving(true);
-            void tap("Crear instancia", async () => {
-              const id = crypto.randomUUID();
-              const root = (await appPaths()).launcherRoot;
-              const loaderVersion = loader === "vanilla" || loader === "custom" ? mc : lv;
-              // The launcher will fall back to globalJvmArgs at launch time;
-              // we keep per-instance overrides empty by default.
-              const row: InstanceRow = {
-                id,
-                name: name.trim(),
-                minecraftVersion: mc,
-                loaderType: loader,
-                loaderVersion,
-                instancePath: "",
-                icon: "default",
-                minRamMb: ramMin,
-                maxRamMb: ramMax,
-                javaPath: null,
-                jvmArgs: "",
-                gameArgs: "",
-                gameResolution: null,
-                customClientJar: loader === "custom" ? customJar.trim() : null,
-                lastPlayedAt: null,
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              };
-              const prep = await prepareNewInstancePaths(root, row);
-              await instanceSave(prep);
-              await logAppend("launcher", "info", `Instancia creada ${name}`, id);
-              nav("/instances");
-            }).finally(() => setSaving(false));
-          }}
-        >
-          <IconCubes width={14} height={14} />
-          {saving ? "Creando…" : "Crear instancia"}
-        </motion.button>
-      </Card>
-    </div>
-  );
-}
-
-function RamSlider({
-  label,
-  value,
-  min,
-  max,
-  step,
-  onChange,
-}: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  step: number;
-  onChange: (v: number) => void;
-}) {
-  const pct = ((value - min) / (max - min)) * 100;
-  return (
-    <div>
-      <div className="mb-2 flex items-center justify-between">
-        <span className="field-label !mb-0">{label}</span>
-        <span className="text-[14px] font-semibold tracking-tight text-ink">
-          {value} <span className="text-[11.5px] text-ink-faint">MB</span>
-        </span>
-      </div>
-      <div className="relative h-9 w-full">
-        <div className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-canvas-deep" />
-        <div
-          className="absolute top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-gold-500"
-          style={{ width: `${pct}%`, left: 0 }}
-        />
-        <input
-          type="range"
-          aria-label={label}
-          min={min}
-          max={max}
-          step={step}
-          value={value}
-          onChange={(e) => onChange(Number(e.target.value))}
-          className="absolute inset-0 h-full w-full cursor-pointer appearance-none bg-transparent [&::-webkit-slider-thumb]:relative [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-ink [&::-webkit-slider-thumb]:shadow-[0_2px_6px_rgba(0,0,0,0.5)] [&::-webkit-slider-thumb]:transition-transform [&::-webkit-slider-thumb]:duration-150 hover:[&::-webkit-slider-thumb]:scale-110"
-        />
       </div>
     </div>
   );
-}
-
-function Hint({ icon, text }: { icon: React.ReactNode; text: string }) {
-  return (
-    <div className="flex items-start gap-2 text-[11.5px] text-ink-muted">
-      <span className="mt-[1px] text-gold-300">{icon}</span>
-      <span className="leading-snug">{text}</span>
-    </div>
-  );
-}
-
-function Summary({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-xl border border-line bg-canvas-deep/40 px-3 py-3">
-      <div className="text-[11.5px] font-semibold text-ink-faint">
-        {label}
-      </div>
-      <div className="mt-1 truncate text-[14px] font-semibold tracking-tight text-ink">
-        {value}
-      </div>
-    </div>
-  );
-}
-
-function capitalize(s: string): string {
-  return s.charAt(0).toUpperCase() + s.slice(1);
 }

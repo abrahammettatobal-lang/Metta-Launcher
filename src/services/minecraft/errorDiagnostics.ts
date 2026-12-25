@@ -1,235 +1,301 @@
 /**
- * Error diagnostics for Minecraft launch failures.
- * Analyzes game log lines + exit code to produce actionable user-facing messages.
+ * Diagnóstico de errores de Minecraft.
+ *
+ * Lee las últimas líneas del registro y el código de salida, y explica qué pasó
+ * y qué hacer. Dos cuidados evitan falsos culpables:
+ *  - las líneas informativas no cuentan (todas las partidas mencionan OpenGL);
+ *  - los fallos de sesión y de red solo se señalan si no hay nada más, porque
+ *    con una cuenta offline aparecen siempre.
  */
 
 export interface LaunchDiagnosis {
-  /** Short title for the crash panel. */
   title: string;
-  /** Human-readable probable cause. */
   cause: string;
-  /** Suggested fix step(s). */
   suggestions: string[];
-  /** Severity: fatal = game unusable, warn = may still work. */
   severity: "fatal" | "warn";
+  /** Datos sacados del registro: mods, archivos o la excepción. */
+  details: string[];
 }
 
-interface ErrorPattern {
+interface Pattern {
   regex: RegExp;
   title: string;
-  cause: string;
+  cause: string | ((m: RegExpExecArray, text: string) => string);
   suggestions: string[];
+  details?: (text: string) => string[];
+  severity?: LaunchDiagnosis["severity"];
+  /** Solo si ningún otro patrón encaja. */
+  fallback?: boolean;
 }
 
-const PATTERNS: ErrorPattern[] = [
+/** Java que corresponde a una versión de archivo de clase: 61 → 17. */
+export const classFileJava = (version: number) => version - 44;
+
+const unique = (list: string[]) => [...new Set(list.map((s) => s.trim()).filter(Boolean))];
+const all = (text: string, regex: RegExp, pick: (m: RegExpMatchArray) => string) =>
+  unique([...text.matchAll(regex)].map(pick)).slice(0, 8);
+
+/** Dependencias que faltan, con el formato de cada loader. */
+export function missingDependencies(text: string): string[] {
+  return unique([
+    // Fabric: "- Mod 'Sodium Extra' (sodium-extra) 0.5 requires version 0.5 or later of sodium, which is missing!"
+    ...all(text, /Mod '([^']+)' \([^)]*\)[^\n]*? requires ([^\n]*?) of (?:mod )?'?([\w -]+?)'?(?: \([\w-]+\))?, which is missing/g, (m) => `${m[1]} necesita ${m[3]} (${m[2]!.replace("any version", "cualquier versión").replace(/^version /, "")})`),
+    // Forge: "Mod ID: 'jei', Requested by: 'x', Expected range: '[1,)', Actual version: '[MISSING]'"
+    ...all(text, /Mod ID: '([^']+)', Requested by: '([^']+)', Expected range: '([^']*)', Actual version: '\[MISSING\]'/g, (m) => `${m[2]} necesita ${m[1]} ${m[3]}`),
+    // NeoForge: "Mod jeresources requires jei 19 or above ... Currently, jei is not installed"
+    ...all(text, /Mod §?e?([\w-]+)(?:§r)? requires §?6?([\w-]+)(?:§r)? [^\n]*?\n?[^\n]*?is (?:§o)?not installed/g, (m) => `${m[1]} necesita ${m[2]}`),
+  ]);
+}
+
+/** Mods que el propio juego señala como culpables. */
+export function blamedMods(text: string): string[] {
+  return unique([
+    ...all(text, /provided by '([\w-]+)'/g, (m) => m[1]!),
+    ...all(text, /Mixin apply for mod ([\w-]+) failed/g, (m) => m[1]!),
+    ...all(text, /Mixin apply failed ([\w.-]+?)\.(?:mixins?\.)?(?:refmap\.)?json/g, (m) => m[1]!),
+    ...all(text, /Mod File: (?:\S*\/)?([^\s/]+\.jar)/g, (m) => m[1]!),
+    ...all(text, /Failure message: ([^\n(]+?)(?: \([\w-]+\))? (?:has failed|encountered)/g, (m) => m[1]!),
+  ]);
+}
+
+/** Lo que cada mod dice que le pasa, en los informes de Forge y NeoForge. */
+export function modMessages(text: string): string[] {
+  return all(text, /Failure message: ([^\n]+)/g, (m) => m[1]!.replace(/§./g, "").trim()).filter((m) => !/has failed to load correctly|encountered an error/.test(m));
+}
+
+/**
+ * Parte del informe que habla del error. Lo que viene detrás (datos del equipo,
+ * bibliotecas cargadas, lista de mods) menciona de todo y daría culpables falsos.
+ */
+export function relevantLines(lines: string[]): string[] {
+  const isReport = lines.some((l) => /^---- Minecraft Crash Report ----|^# A fatal error has been detected|^# There is insufficient memory/.test(l));
+  if (!isReport) return lines;
+  const out: string[] = [];
+  let skipping = false;
+  for (const l of lines) {
+    if (/^-- (?:System Details|Thread Dump) --|^Dynamic libraries:|^-{10,}\s+P R O C E S S/.test(l)) skipping = true;
+    // En la consola, tras el informe siguen saliendo líneas normales.
+    else if (skipping && /^\[\d{2}:\d{2}|^---- Minecraft Crash Report|^#@!@#/.test(l)) skipping = false;
+    if (!skipping) out.push(l);
+  }
+  return out;
+}
+
+const PATTERNS: Pattern[] = [
   {
-    regex: /UnsupportedClassVersionError|has been compiled by a more recent version of the Java Runtime|class file version 6[5-9]\.0/i,
-    title: "Java incorrecto",
-    cause: "La versión de Java es demasiado antigua para esta versión de Minecraft.",
+    regex: /Error: Watchdog(?: \(Client shutdown|[\s\S]*Description: Client shutdown)|Description: Client shutdown/,
+    title: "Tardó demasiado en cerrarse",
+    cause: "Ya estabas saliendo del juego y algo no terminó a tiempo, así que se cerró a la fuerza. Tu mundo ya estaba guardado.",
+    suggestions: ["Si pasa siempre, actualiza el mod señalado.", "Si solo pasó una vez, no hace falta hacer nada."],
+    severity: "warn",
+  },
+  {
+    regex: /A single server tick took|ServerHangWatchdog|Description: Watching Server/,
+    title: "El mundo se quedó congelado",
+    cause: "Algo del mundo tardó más de un minuto en calcularse y el juego se cerró para no quedarse bloqueado.",
+    suggestions: ["Baja la distancia de simulación.", "Si pasa siempre en el mismo sitio, revisa las granjas o máquinas de esa zona."],
+    details: blamedMods,
+  },
+  {
+    regex: /UnsupportedClassVersionError|compiled by a more recent version of the Java Runtime/i,
+    title: "Java demasiado antiguo",
+    cause: (_, text) => {
+      const n = /class file version (\d+)/.exec(text)?.[1];
+      return n
+        ? `Algo de esta instancia necesita Java ${classFileJava(Number(n))} y se abrió con uno anterior.`
+        : "Algo de esta instancia necesita un Java más nuevo que el que se usó.";
+    },
     suggestions: [
-      "Minecraft 26.x requiere Java 25 (Temurin 25).",
-      "Minecraft 1.20.5+ requiere Java 21.",
-      "En Ajustes → Java, limpia la ruta y deja que Metta descargue la versión correcta.",
+      "En Editar → Java, elige «Automático»: Metta descarga la versión correcta.",
+      "Si solo pasa con un mod, puede ser de una versión de Minecraft más nueva.",
     ],
   },
   {
-    regex: /Unrecognized option:|Could not create the Java Virtual Machine/i,
-    title: "Opción JVM no compatible",
-    cause: "Esta versión de Minecraft incluye flags de Java que tu JDK no soporta, o necesitas una versión más reciente.",
+    regex: /Conflicting collector combinations|Multiple garbage collectors selected/i,
+    title: "Dos recolectores de memoria a la vez",
+    cause: "Los argumentos de Java eligen más de un recolector.",
+    suggestions: ["En Editar → Java, escoge un solo ajuste de rendimiento.", "Revisa también los argumentos globales en Ajustes."],
+  },
+  {
+    regex: /Unrecognized (?:VM )?option:? ?'?([^\s']+)/i,
+    title: "Java no admite un argumento",
+    cause: (m) => `Este Java no conoce «${m[1]}».`,
+    suggestions: ["Quita ese argumento en Editar → Java o en Ajustes.", "O usa una versión de Java más nueva."],
+  },
+  {
+    regex: /Could not reserve enough space|Invalid maximum heap size|insufficient memory for the Java Runtime|os::commit_memory/i,
+    title: "No hay memoria libre suficiente",
+    cause: "Se pidió más memoria de la que el equipo tiene libre en este momento.",
+    suggestions: ["Baja la memoria máxima de la instancia.", "Cierra otros programas antes de jugar."],
+  },
+  {
+    regex: /Could not create the Java Virtual Machine/i,
+    title: "Java no pudo arrancar",
+    cause: "Alguno de sus argumentos no es válido.",
+    suggestions: ["En Editar → Java, vuelve al ajuste «Predeterminado».", "Vacía también los argumentos globales en Ajustes."],
+  },
+  {
+    regex: /OutOfMemoryError|Java heap space|GC overhead limit/i,
+    title: "Se acabó la memoria",
+    cause: "Minecraft necesitó más memoria de la que tiene asignada.",
+    suggestions: ["Sube la memoria máxima de la instancia: 6 u 8 GB en modpacks grandes.", "Baja la distancia de renderizado."],
+  },
+  {
+    regex: /which is missing!|Missing or unsupported mandatory dependencies|Could not find required mod|is (?:§o)?not installed/i,
+    title: "Falta un mod",
+    cause: "Un mod necesita otro que no está instalado, o que tiene una versión distinta.",
+    suggestions: ["Abre Contenido: los mods con problemas salen marcados y puedes instalar lo que falta."],
+    details: missingDependencies,
+  },
+  {
+    regex: /Incompatible mods? (?:set|found)|is incompatible with|breaks? (?:any )?version|ModResolutionException/i,
+    title: "Mods que no se llevan bien",
+    cause: "Hay dos mods incompatibles, o uno en una versión que otro no acepta.",
+    suggestions: ["Abre Contenido y busca actualizaciones.", "Desactiva uno de los dos y vuelve a probar."],
+    details: (text) => unique([...blamedMods(text), ...all(text, /Mod '([^']+)' \([^)]*\)[^\n]*is incompatible with/g, (m) => m[1]!)]),
+  },
+  {
+    regex: /Duplicate mods? found|Found (?:a )?duplicate mod|duplicate mods/i,
+    title: "Mod repetido",
+    cause: "Hay dos archivos del mismo mod.",
+    suggestions: ["Abre Contenido: los repetidos salen marcados. Borra el más antiguo."],
+  },
+  {
+    regex: /Mixin apply (?:for mod|failed)|MixinApplyError|InvalidMixinException|InjectionError|MixinTransformerError/i,
+    title: "Un mod no encaja con esta versión",
+    cause: "Un mod intentó modificar el juego y no encontró lo que esperaba.",
+    suggestions: ["Actualiza o desactiva el mod señalado.", "Si no hay ninguno, usa la búsqueda paso a paso."],
+    details: blamedMods,
+  },
+  {
+    regex: /LayerInstantiationException|java\.lang\.module\.ResolutionException|export package .+ to module|in both module/i,
+    title: "Dos módulos contienen lo mismo",
+    cause: "Forge o NeoForge encontró el mismo paquete en dos archivos, normalmente dos mods que incluyen la misma biblioteca.",
+    suggestions: ["Busca mods repetidos en Contenido.", "Si no tienes mods, repara la instancia desde Editar."],
+    details: (text) => all(text, /Modules? ([\w.]+) and ([\w.]+) export package/g, (m) => `${m[1]} y ${m[2]}`),
+  },
+  {
+    regex: /NoSuchMethodError.*GameRules\.bootstrap/i,
+    title: "client.jar modificado incompatible",
+    cause: "Tu client.jar no coincide con las clases de esta versión de Minecraft.",
+    suggestions: ["Restaura el JAR original y repite el cambio sobre él.", "Para reglas del juego basta con /gamerule."],
+  },
+  {
+    regex: /ClassNotFoundException: net\.minecraft\.client\.main\.Main|clase principal net\.minecraft|main class net\.minecraft/i,
+    title: "Faltan los archivos del juego",
+    cause: "Java no encontró la clase principal de Minecraft.",
+    suggestions: ["Repara la instancia desde Editar y vuelve a jugar."],
+  },
+  {
+    regex: /ZipException|Invalid or corrupt jarfile|zip file is empty|zip END header not found/i,
+    title: "Archivo dañado",
+    cause: "Un archivo .jar está a medias o corrupto.",
+    suggestions: ["Repara la instancia desde Editar.", "Si es un mod, bórralo y vuelve a instalarlo."],
+    details: (text) => all(text, /([^\s/\\"']+\.jar)\b(?=[^\n]*(?:corrupt|zip|empty))/gi, (m) => m[1]!),
+  },
+  {
+    regex: /GLFW error 6554[23]|WGL: The driver does not appear to support OpenGL|Pixel format not accelerated|[Cc]ould not create (?:GL )?context|Failed to create (?:the )?(?:GLFW )?window|(?:EXCEPTION_ACCESS_VIOLATION|SIGSEGV|SIGBUS|SIGABRT)[\s\S]{0,900}(?:nvoglv|atio6axx|atig\w*|ig\w*icd|libnvidia|libgallium|radeonsi|iris_dri|libGLX|libEGL_mesa)/,
+    title: "Problema con la tarjeta gráfica",
+    cause: "El controlador de la tarjeta gráfica falló o no pudo abrir la ventana del juego.",
     suggestions: [
-      "Minecraft 26.x requiere Java 25 (Temurin 25).",
-      "En Ajustes → Java, limpia la ruta y vuelve a lanzar para descargar la versión correcta.",
+      "Actualiza el controlador de tu tarjeta gráfica.",
+      "Si tienes dos tarjetas, usa la dedicada.",
+      "Desactiva los shaders y los mods de gráficos.",
     ],
   },
   {
-    regex: /Only one quick play option can be specified|IllegalArgumentException.*quick play/i,
-    title: "Argumentos de lanzamiento inválidos",
-    cause: "Se pasaron opciones de Quick Play duplicadas o vacías al iniciar Minecraft.",
-    suggestions: [
-      "Actualiza Metta Launcher a la última versión.",
-      "Si persiste, borra la instancia y créala de nuevo.",
-    ],
+    regex: /libGL|libglfw|UnsatisfiedLinkError|no lwjgl\w* in java\.library\.path/i,
+    title: "Falta una biblioteca del sistema",
+    cause: "Java no pudo cargar una biblioteca nativa.",
+    suggestions: ["Repara la instancia desde Editar.", "En Linux, instala los controladores de Mesa o los de NVIDIA."],
+    details: (text) => all(text, /UnsatisfiedLinkError: ([^\n]{1,140})/g, (m) => m[1]!),
   },
   {
-    regex: /Failed to retrieve profile key pair|InvalidCredentialsException|Status: 401/i,
-    title: "Sesión no válida para multijugador",
-    cause: "Minecraft no pudo autenticarse con los servidores de Mojang. Las cuentas offline no funcionan en servidores online como Hypixel.",
-    suggestions: [
-      "Ve a Cuentas → Iniciar sesión con Microsoft (cuenta con Minecraft Java comprado).",
-      "Si ya usas Microsoft, cierra sesión y vuelve a iniciar sesión para renovar el token.",
-      "Hypixel y otros servidores premium no aceptan cuentas offline/cracked.",
-    ],
+    regex: /No space left on device|There is not enough space on the disk|espacio en disco insuficiente/i,
+    title: "Disco lleno",
+    cause: "No queda espacio para guardar los archivos del juego.",
+    suggestions: ["Abre Almacenamiento para ver qué ocupa más y liberar espacio."],
   },
   {
-    regex: /Failed to fetch user properties|authentication servers are down/i,
-    title: "Error de autenticación Mojang",
-    cause: "No se pudo validar tu sesión con los servidores de Mojang.",
-    suggestions: [
-      "Comprueba tu conexión a internet.",
-      "Si usas cuenta Microsoft, vuelve a iniciar sesión en Cuentas.",
-      "Los servidores de Mojang pueden estar temporalmente caídos.",
-    ],
+    regex: /session\.lock|already locked \(possibly by other Minecraft instance/i,
+    title: "El mundo ya está abierto",
+    cause: "Otra partida está usando ese mundo.",
+    suggestions: ["Cierra la otra ventana de Minecraft y vuelve a entrar."],
   },
   {
-    regex: /OutOfMemoryError|Java heap space/i,
-    title: "Sin memoria (RAM)",
-    cause: "Minecraft se quedó sin RAM durante la ejecución.",
-    suggestions: [
-      "Aumenta la RAM máxima en la configuración de la instancia.",
-      "Reduce mods que consumen mucha memoria.",
-      "Para modpacks grandes, usa al menos 6-8 GB.",
-    ],
+    regex: /Access is denied|Permission denied|AccessDeniedException|Operation not permitted/i,
+    title: "Sin permiso para usar un archivo",
+    cause: "El sistema no deja leer o escribir en la carpeta del juego.",
+    suggestions: ["Comprueba que la carpeta del launcher es tuya y se puede escribir en ella.", "En Windows, añade la carpeta a las exclusiones del antivirus."],
+    details: (text) => all(text, /AccessDeniedException: ([^\n]{1,160})/g, (m) => m[1]!),
   },
   {
-    regex: /GLFW error|[Cc]ould not create context|OpenGL/,
-    title: "Error de GPU / OpenGL",
-    cause: "Minecraft no pudo inicializar el contexto gráfico OpenGL.",
-    suggestions: [
-      "Actualiza los drivers de tu tarjeta gráfica.",
-      "Intenta desactivar OptiFine u otros mods de gráficos.",
-      "En laptops con GPU dual, asegúrate de usar la GPU dedicada.",
-    ],
+    regex: /Mod Loading has failed|Mod loading error has occurred|Mod loading failures? ha|ModLoadingException|LoaderException|ModLoadingCrashException|has failed to load correctly|Could not execute entrypoint/i,
+    title: "Un mod falló al cargar",
+    cause: "Uno o más mods no son compatibles con esta versión, o entre ellos.",
+    suggestions: ["Actualiza o desactiva el mod señalado.", "Si no hay ninguno, usa la búsqueda paso a paso."],
+    details: (text) => unique([...modMessages(text), ...blamedMods(text)]),
   },
   {
-    regex:
-      /ResolutionException|LayerInstantiationException|Split package|export package .+ to module|_1\._\d+|mixin_synthetic|in both module/i,
-    title: "Conflicto de módulos Java (Forge/NeoForge)",
-    cause:
-      "BootstrapLauncher cargó el client.jar vanilla (1.21.1.jar → módulo _1._21._1) además del módulo minecraft de Forge/NeoForge. Los dos exportan el mismo paquete (p. ej. a mixin_synthetic).",
-    suggestions: [
-      "Actualiza Metta Launcher: 1.21.1.jar debe estar en ignoreList, no en el module path.",
-      "Cierra el launcher, vuelve a abrirlo y lanza de nuevo (no basta con reintentar si sigue en memoria la build anterior).",
-      "Si persiste, borra libraries/ del launcher y vuelve a lanzar para reinstalar Forge/NeoForge.",
-    ],
+    regex: /ClassNotFoundException|NoClassDefFoundError|NoSuchMethodError|NoSuchFieldError|AbstractMethodError/,
+    title: "Un mod busca algo que no existe",
+    cause: "Suele pasar cuando un mod es de otra versión de Minecraft o le falta una dependencia.",
+    suggestions: ["Abre Contenido y busca actualizaciones.", "Si no tienes mods, repara la instancia desde Editar."],
+    details: (text) => unique([...blamedMods(text), ...all(text, /(?:NoClassDefFoundError|ClassNotFoundException|NoSuchMethodError): ([^\n]{1,120})/g, (m) => m[1]!)]).slice(0, 4),
   },
   {
-    regex: /InvalidPathException.*classpath_separator|Illegal char <:>.*classpath_separator/i,
-    title: "Classpath de Forge mal formado",
-    cause:
-      "El launcher no sustituyó ${classpath_separator} en los argumentos JVM de Forge. " +
-      "Java intentó tratar todo el module path como una sola ruta inválida.",
-    suggestions: [
-      "Actualiza Metta Launcher a la última versión.",
-      "Si persiste, reinstala Forge desde la instancia o borra shared/forge_runs/ y vuelve a lanzar.",
-    ],
+    fallback: true,
+    regex: /Failed to retrieve profile key pair|InvalidCredentialsException|Invalid session|Status: 401/i,
+    title: "Sesión no válida",
+    cause: "Los servidores de Minecraft no aceptaron tu sesión.",
+    suggestions: ["En Perfiles, cierra la sesión de Microsoft y vuelve a entrar.", "Con un perfil offline no se puede entrar en servidores que verifican la cuenta."],
   },
   {
-    regex: /ModLoadingException|fml\.common\.LoaderException|java\.lang\.NoClassDefFoundError.*forge/i,
-    title: "Mod incompatible",
-    cause: "Uno o más mods fallaron al cargar, probablemente incompatibles con esta versión.",
-    suggestions: [
-      "Revisa los logs para el nombre del mod que falla.",
-      "Actualiza el mod a una versión compatible.",
-      "Intenta lanzar sin mods para aislar el problema.",
-    ],
-  },
-  {
-    regex: /Could not find required mod|Missing or unsupported mandatory dependencies/i,
-    title: "Dependencia de mod faltante",
-    cause: "Un mod requiere otro mod que no está instalado.",
-    suggestions: [
-      "Instala la dependencia indicada en los logs.",
-      "Descarga el mod desde Modrinth o CurseForge.",
-    ],
-  },
-  {
-    regex: /NoSuchMethodError.*GameRules\.bootstrap|Description: Bootstrap/i,
-    title: "Client.jar modificado incompatible",
-    cause:
-      "Tu client.jar parcheado no coincide con las clases de Minecraft 26.2. " +
-      "Suele ocurrir cuando GameRules u otras clases se editaron mal y falta el método bootstrap().",
-    suggestions: [
-      "No parchees versions/{versión}/{versión}.jar de NeoForge: usa shared/versions/{versión}/{versión}.jar como base.",
-      "Para keepInventory, usa /gamerule keepInventory true o un mod con Mixin (más fiable que parchear el .jar).",
-      "Restaura el JAR original y vuelve a aplicar el cambio con herramientas de bytecode (Recaf, Mixin), no edición parcial.",
-    ],
-  },
-  {
-    regex: /ClassNotFoundException: net\.minecraft\.client\.main\.Main|no se ha encontrado o cargado la clase principal net\.minecraft/i,
-    title: "Client.jar incorrecto en classpath",
-    cause:
-      "Java no encontró la clase Main. En vanilla suele pasar si se usó el JAR bundle de NeoForge " +
-      "(versions/{versión}/{versión}.jar) en lugar del client oficial (shared/versions/).",
-    suggestions: [
-      "Actualiza Metta Launcher y vuelve a lanzar la instancia vanilla.",
-      "Si persiste, borra versions/{versión}/{versión}.jar y deja solo shared/versions/{versión}/{versión}.jar.",
-      "Para client modificado o mods, usa el loader adecuado (NeoForge/Fabric), no vanilla.",
-    ],
-  },
-  {
-    regex: /ClassNotFoundException|NoClassDefFoundError/,
-    title: "Librería o clase faltante",
-    cause: "Minecraft no encontró una clase Java necesaria. Puede ser una librería corrupta.",
-    suggestions: [
-      "Repara la instancia desde el menú de instancias.",
-      "Borra la carpeta libraries y vuelve a lanzar.",
-    ],
-  },
-  {
-    regex: /ZipException|Invalid or corrupt jarfile|zip file is empty/i,
-    title: "Archivo JAR corrupto",
-    cause: "Un archivo .jar descargado está corrupto o incompleto.",
-    suggestions: [
-      "Elimina el archivo indicado en los logs.",
-      "Vuelve a lanzar para que se descargue de nuevo.",
-    ],
-  },
-  {
-    regex: /Access is denied|Permission denied|AccessDeniedException/,
-    title: "Sin permisos de acceso",
-    cause: "El launcher no tiene permisos para leer o escribir en la carpeta necesaria.",
-    suggestions: [
-      "Ejecuta el launcher como administrador.",
-      "Verifica que la carpeta de instancias no esté bloqueada por otro programa.",
-      "Agrega la carpeta del launcher a las exclusiones del antivirus.",
-    ],
-  },
-  {
-    regex: /ConnectException|SocketTimeoutException|UnknownHostException/,
-    title: "Error de red",
-    cause: "Minecraft no pudo conectarse a los servidores de Mojang.",
-    suggestions: [
-      "Verifica tu conexión a internet.",
-      "Si usas VPN, intenta desactivarla.",
-      "Los servidores de Mojang pueden estar caídos.",
-    ],
+    fallback: true,
+    regex: /ConnectException|SocketTimeoutException|UnknownHostException|authentication servers are down/,
+    title: "Sin conexión con los servidores",
+    cause: "Minecraft no pudo conectarse a internet.",
+    suggestions: ["Comprueba tu conexión en Diagnóstico.", "Si usas una VPN, prueba sin ella."],
   },
 ];
 
-/**
- * Analyze a list of recent log lines + exit code to produce a diagnosis.
- * Returns null if no specific pattern was detected.
- */
-export function diagnoseLaunchFailure(
-  lines: string[],
-  exitCode: number | null,
-): LaunchDiagnosis | null {
-  const haystack = lines.join("\n");
+const INFO = /^\[[^\]]*\]\s*\[[^\]]*\/(?:INFO|DEBUG|TRACE)\]/;
 
-  for (const pattern of PATTERNS) {
-    if (pattern.regex.test(haystack)) {
-      return {
-        title: pattern.title,
-        cause: pattern.cause,
-        suggestions: pattern.suggestions,
-        severity: "fatal",
-      };
+/** Última excepción que aparece en el texto, para el caso sin explicación. */
+function lastException(text: string): string | null {
+  const found = [...text.matchAll(/^(?:Caused by: |Exception in thread "[^"]*" )?((?:[\w$]+\.)+[\w$]*(?:Exception|Error)(?::[^\n]*)?)/gm)];
+  return found.at(-1)?.[1]?.slice(0, 200) ?? null;
+}
+
+/** Explica un cierre inesperado; `null` si no hubo error. En un informe guardado no hay código de salida: `"report"`. */
+export function diagnoseLaunchFailure(lines: string[], exitCode: number | "report" | null): LaunchDiagnosis | null {
+  const text = relevantLines(lines).filter((l) => !INFO.test(l)).join("\n");
+  const explain = (p: Pattern, m: RegExpExecArray): LaunchDiagnosis => ({
+    title: p.title,
+    cause: typeof p.cause === "string" ? p.cause : p.cause(m, text),
+    suggestions: p.suggestions,
+    severity: p.severity ?? "fatal",
+    details: p.details?.(text) ?? [],
+  });
+  for (const fallback of [false, true]) {
+    for (const p of PATTERNS) {
+      if (!!p.fallback !== fallback) continue;
+      const m = p.regex.exec(text);
+      if (m) return explain(p, m);
     }
   }
-
-  // Generic fallback based on exit code
-  if (exitCode !== null && exitCode !== 0) {
-    return {
-      title: `Salida inesperada (código ${exitCode})`,
-      cause: "Minecraft se cerró de forma inesperada sin un error reconocible en los logs.",
-      suggestions: [
-        "Revisa los logs completos para más detalles.",
-        "Intenta lanzar con menos mods.",
-        "Verifica que Java y los archivos de la instancia estén correctos.",
-      ],
-      severity: "fatal",
-    };
-  }
-
-  return null;
+  if (exitCode === null || exitCode === 0) return null;
+  const killed = exitCode === 137 || exitCode === 9;
+  const exception = lastException(text);
+  return {
+    title: killed ? "El sistema cerró Minecraft" : exitCode === "report" ? "Un error cerró el juego" : `Se cerró solo (código ${exitCode})`,
+    cause: killed
+      ? "Suele pasar cuando el equipo se queda sin memoria."
+      : "No es un error conocido.",
+    suggestions: killed
+      ? ["Baja la memoria máxima de la instancia.", "Cierra otros programas antes de jugar."]
+      : [...(exitCode === "report" ? [] : ["Abre Registros → Archivos y mira el último informe de error."]), "Si tienes mods, prueba a desactivar los que añadiste hace poco."],
+    severity: "fatal",
+    details: exception ? [exception] : [],
+  };
 }

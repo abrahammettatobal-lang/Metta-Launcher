@@ -1,3 +1,4 @@
+import { getJson } from "../../utils/net";
 import { pathExists, readTextFile } from "../bridge";
 import type { McArch, McOs } from "./os";
 import { fetchVersionManifest } from "./versionManifestService";
@@ -36,6 +37,8 @@ export interface McVersionJson {
   assetIndex?: { id: string; sha1: string; size: number; totalSize: number; url: string };
   assets?: string;
   downloads?: { client?: { sha1: string; size: number; url: string } };
+  /** Forge lo deja vacío para usar la suya. */
+  logging?: { client?: { file?: { id: string } } };
 }
 
 function ruleApplies(
@@ -66,7 +69,7 @@ export function libraryAllowed(lib: LibraryEntry, os: McOs): boolean {
 
 /** MC ≤1.12: algunas entradas solo publican classifiers (natives), sin artefacto principal. */
 export function isNativesOnlyLibrary(lib: LibraryEntry): boolean {
-  return !!(lib.natives && lib.downloads?.classifiers && !lib.downloads?.artifact);
+  return !!lib.natives && !lib.downloads?.artifact;
 }
 
 /** Librerías cuyo artefacto es solo natives (MC 1.20.5+ / 26.x), no van al classpath. */
@@ -156,8 +159,14 @@ export function nativeArtifactForOs(
   if (!lib.natives || !libraryAllowed(lib, os)) return null;
   const key = os === "windows" ? "windows" : os === "osx" ? "osx" : "linux";
   const classifierKey = lib.natives[key];
-  if (!classifierKey || !lib.downloads?.classifiers) return null;
+  if (!classifierKey) return null;
   const ck = classifierKey.replace("${arch}", "64");
+  if (!lib.downloads && lib.name) {
+    // Las fichas del Forge antiguo no traen enlaces: salen del nombre.
+    const name = `${lib.name}:${ck}`;
+    return { relPath: mavenPathFromName(name), url: artifactUrlForMavenName(name, lib.url) };
+  }
+  if (!lib.downloads?.classifiers) return null;
   const c = lib.downloads.classifiers[ck];
   if (!c) return null;
   return { relPath: c.path, sha1: c.sha1, url: c.url };
@@ -227,9 +236,7 @@ async function loadInheritedVersionJson(pid: string): Promise<McVersionJson> {
         `Revisa que tu instancia use una versión de Minecraft válida (ej. 1.21.1).`,
     );
   }
-  const res = await fetch(ref.url);
-  if (!res.ok) throw new Error(`No se pudo resolver herencia ${pid}: HTTP ${res.status}`);
-  return (await res.json()) as McVersionJson;
+  return getJson<McVersionJson>(ref.url, "Mojang");
 }
 
 export async function mergeInheritedVersionJson(
@@ -257,6 +264,7 @@ export async function mergeInheritedVersionJson(
     merged.downloads = { ...merged.downloads, ...ch.downloads };
     if (ch.assetIndex) merged.assetIndex = ch.assetIndex;
     if (ch.assets) merged.assets = ch.assets;
+    if (ch.logging) merged.logging = ch.logging;
   }
   return merged;
 }

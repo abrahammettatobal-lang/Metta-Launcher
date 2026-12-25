@@ -44,6 +44,9 @@ for (const f of files) {
   const lower = f.toLowerCase();
   if (lower.endsWith(".appimage")) {
     addPlatform("linux-x86_64", f);
+  } else if (lower.endsWith(".deb") || lower.endsWith(".rpm")) {
+    // Quien instaló el paquete solo puede actualizar con otro paquete igual.
+    addPlatform(`linux-x86_64-${lower.slice(-3)}`, f);
   } else if (lower.endsWith("-setup.exe") || lower.endsWith("_x64-setup.exe")) {
     addPlatform("windows-x86_64", f);
   } else if (lower.endsWith(".msi")) {

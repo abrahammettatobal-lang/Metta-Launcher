@@ -1,17 +1,24 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { isTauri } from "@tauri-apps/api/core";
 import { destinations } from "./navigation";
-import { IconCubes, IconX } from "./icons";
+import { IconCubes, IconFolder, IconPlay, IconX } from "./icons";
 import type { SidebarStatus } from "./Sidebar";
-import { instancesList } from "../services/bridge";
+import { openPath } from "@tauri-apps/plugin-opener";
+import { instancesList, type InstanceRow } from "../services/bridge";
+import { launchInstance } from "../services/launchInstance";
+import { fullPath } from "../utils/full-path";
+import { rank, type Rankable } from "../utils/rank";
+import { tap } from "../utils/tap";
 
-const normalize = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
+interface Command extends Rankable {
+  id: string;
+  hint: string;
+  icon: typeof IconCubes;
+  run: () => unknown;
+}
+
 function SearchIcon() {
   return (
     <svg
@@ -33,27 +40,43 @@ export function CommandBar({ status }: { status: SidebarStatus }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
-  const [instances, setInstances] = useState<typeof destinations>([]);
-  const matches = [...destinations, ...instances].filter((d) =>
-    normalize(d.label).includes(normalize(query.trim())),
+  const [rows, setRows] = useState<InstanceRow[]>([]);
+  const commands = useMemo<Command[]>(
+    () => [
+      ...rows.map((r) => ({
+        id: "play:" + r.id,
+        label: `Jugar a ${r.name}`,
+        hint: "Jugar",
+        icon: IconPlay,
+        run: () => tap("Iniciar Minecraft", () => launchInstance(r.id)),
+      })),
+      ...destinations.map((d) => ({ id: d.to, label: d.label, hint: "Sección", icon: d.icon, run: () => nav(d.to) })),
+      ...rows.map((r) => ({
+        id: "edit:" + r.id,
+        label: r.name,
+        hint: "Editar",
+        icon: IconCubes,
+        run: () => nav(`/instances/${encodeURIComponent(r.id)}/edit`),
+      })),
+      ...rows.map((r) => ({
+        id: "folder:" + r.id,
+        label: `Abrir la carpeta de ${r.name}`,
+        hint: "Carpeta",
+        icon: IconFolder,
+        run: () => tap("Abrir carpeta", async () => openPath(await fullPath(r.instancePath))),
+      })),
+    ],
+    [rows, nav],
   );
+  const matches = rank(commands, query);
   const open = () => {
     if (dialog.current?.open) return;
     setQuery("");
-    setInstances([]);
     dialog.current?.showModal();
     field.current?.focus();
     if (isTauri())
       void instancesList()
-        .then((rows) =>
-          setInstances(
-            rows.map((r) => ({
-              label: r.name,
-              to: "/instances/" + encodeURIComponent(r.id) + "/edit",
-              icon: IconCubes,
-            })),
-          ),
-        )
+        .then((all) => setRows([...all].sort((a, b) => (b.lastPlayedAt ?? "").localeCompare(a.lastPlayedAt ?? ""))))
         .catch(() => {});
   };
   useEffect(() => {
@@ -67,9 +90,9 @@ export function CommandBar({ status }: { status: SidebarStatus }) {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, []);
-  const select = (to: string) => {
+  const select = (command: Command) => {
     dialog.current?.close();
-    nav(to);
+    void command.run();
   };
   return (
     <>
@@ -125,12 +148,12 @@ export function CommandBar({ status }: { status: SidebarStatus }) {
             <SearchIcon />
             <input
               ref={field}
-              aria-label="Buscar sección o instancia"
-              placeholder="Buscar sección o instancia…"
+              aria-label="Buscar o hacer algo"
+              placeholder="Buscar o hacer algo…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && matches[0]) select(matches[0].to);
+                if (e.key === "Enter" && matches[0]) select(matches[0]);
               }}
             />
             <button
@@ -142,11 +165,11 @@ export function CommandBar({ status }: { status: SidebarStatus }) {
           </div>
           <div className="command-results scrollbar-thin">
             {matches.length ? (
-              matches.map(({ to, label, icon: Icon }) => (
-                <button key={to} onClick={() => select(to)}>
-                  <Icon width={16} height={16} />
-                  {label}
-                  <span>{to.endsWith("/edit") ? "Instancia" : "Sección"}</span>
+              matches.map((m) => (
+                <button key={m.id} onClick={() => select(m)}>
+                  <m.icon width={16} height={16} />
+                  {m.label}
+                  <span>{m.hint}</span>
                 </button>
               ))
             ) : (

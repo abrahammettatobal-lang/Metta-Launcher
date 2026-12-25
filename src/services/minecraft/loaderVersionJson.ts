@@ -43,8 +43,17 @@ export async function readNeoForgeVersionJson(neoKey: string): Promise<McVersion
   }
 
   throw new Error(
-    `NeoForge installer did not create a valid version folder for ${neoKey}`,
+    `El instalador de NeoForge terminó, pero no dejó la versión ${neoKey}. Repara la instancia o elige otra versión.`,
   );
+}
+
+/** Una carpeta de esa misma versión de Forge: otra del mismo Minecraft no vale. */
+export function isFolderOfForge(dir: string, forgeKey: string): boolean {
+  const [mc, forge = ""] = forgeKey.split("-");
+  const rest = dir.toLowerCase();
+  if (!forge || !rest.startsWith(`${mc}-forge`)) return false;
+  const numbers: string[] = rest.slice(mc.length).match(/\d+(?:\.\d+)+/g) ?? [];
+  return numbers.includes(forge.toLowerCase());
 }
 
 export async function readForgeVersionJson(
@@ -59,16 +68,16 @@ export async function readForgeVersionJson(
     if (json && isForgeVersionJson(json)) return json;
   }
 
-  const mc = candidates[0]?.split("-")[0];
-  if (mc) {
+  // Los instaladores antiguos ponían nombres como `1.7.10-Forge10.13.4.1614-1.7.10`.
+  if (candidates[0]) {
     for (const dir of dirs) {
-      if (!dir.startsWith(`${mc}-Forge`) && !dir.startsWith(`${mc}-forge`)) continue;
+      if (!isFolderOfForge(dir, candidates[0])) continue;
       const json = await readVersionJsonAt(dir);
       if (json && isForgeVersionJson(json)) return json;
     }
   }
 
   throw new Error(
-    `Forge installer did not create a known version folder (${candidates.join(", ")})`,
+    `El instalador de Forge terminó, pero no dejó la versión ${candidates[0]}. Repara la instancia o elige otra versión de Forge.`,
   );
 }

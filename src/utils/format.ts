@@ -42,3 +42,18 @@ export function loaderLabel(loader: string, version?: string): string {
   if (loader === "custom") return "Client modificado";
   return version && loader !== "vanilla" ? `${name} ${version}` : name;
 }
+
+const COMPACT = new Intl.NumberFormat("es", { notation: "compact", maximumFractionDigits: 1 });
+
+export const compactNumber = (n: number): string => COMPACT.format(n);
+
+/** Tiempo jugado: «45 s», «12 min», «3 h 20 min». */
+export function formatDuration(seconds: number): string {
+  const s = Math.max(0, Math.round(seconds));
+  if (s < 60) return `${s} s`;
+  const minutes = Math.round(s / 60);
+  if (minutes < 60) return `${minutes} min`;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return m && h < 100 ? `${h} h ${m} min` : `${h} h`;
+}

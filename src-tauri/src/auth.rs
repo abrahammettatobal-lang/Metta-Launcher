@@ -1,24 +1,88 @@
-use crate::db::Db;
-use keyring::Entry;
+use crate::{db::Db, vault};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
 
 const DEFAULT_MS_CLIENT_ID: &str = "00000000402b5328";
-const MS_TENANT: &str = "common";
-const MS_SCOPE: &str = "XboxLive.signin offline_access";
-const KEYRING_SERVICE: &str = "com.metta.launcher";
+/// Fallo de red, no de la cuenta: con la sesión guardada aún se puede jugar en solitario.
+const OFFLINE: &str = "No se pudo conectar con Microsoft.";
 
-fn ms_client_id(db: &Db) -> String {
-  match db.setting_get("microsoftClientId") {
-    Ok(Some(v)) if !v.trim().is_empty() => v,
-    _ => DEFAULT_MS_CLIENT_ID.to_string(),
+/// Explica por qué Xbox no deja entrar, a partir de su código `XErr`.
+fn xsts_error(body: &str) -> String {
+  let code = serde_json::from_str::<serde_json::Value>(body).ok().and_then(|v| v["XErr"].as_u64());
+  match code {
+    Some(2148916233) => "Esta cuenta de Microsoft no tiene perfil de Xbox. Créalo en xbox.com e inténtalo de nuevo.".into(),
+    Some(2148916235) => "Xbox Live no está disponible en el país de esta cuenta.".into(),
+    Some(2148916236 | 2148916237) => "Esta cuenta necesita verificar la edad en xbox.com.".into(),
+    Some(2148916238) => "Es una cuenta infantil: un adulto tiene que añadirla a su grupo familiar de Microsoft.".into(),
+    Some(code) => format!("Xbox rechazó el inicio de sesión (código {code})."),
+    None => "Xbox rechazó el inicio de sesión.".into(),
   }
 }
 
-fn endpoint(path: &str) -> String {
-  format!("https://login.microsoftonline.com/{MS_TENANT}/oauth2/v2.0/{path}")
+/// Minecraft respondió con un error: distingue la cuenta de una avería suya.
+fn minecraft_error(step: &str, status: u16) -> String {
+  match (step, status) {
+    ("login", 403) => {
+      "Mojang no ha autorizado el Client ID de Azure que usas. Bórralo en Ajustes para usar el del launcher.".into()
+    }
+    ("profile", 404) => {
+      "Esta cuenta no tiene Minecraft Java, o aún no ha elegido nombre de jugador en minecraft.net.".into()
+    }
+    (_, 429) => "Demasiados intentos seguidos. Espera un minuto y vuelve a probar.".into(),
+    (_, 500..=599) => format!("Los servidores de Minecraft no responden bien (error {status}). Prueba más tarde."),
+    _ => format!("Minecraft rechazó el inicio de sesión (error {status})."),
+  }
+}
+
+/// Con quién se inicia sesión. El identificador del launcher es de las cuentas
+/// Microsoft de siempre y solo existe en login.live.com; los que registra cada uno
+/// en Azure solo funcionan en login.microsoftonline.com.
+#[derive(Debug, Clone, PartialEq)]
+struct Flow {
+  client_id: String,
+}
+
+impl Flow {
+  fn new(client_id: Option<String>) -> Self {
+    let client_id = client_id.map(|v| v.trim().to_string()).filter(|v| !v.is_empty()).unwrap_or_else(|| DEFAULT_MS_CLIENT_ID.into());
+    Self { client_id }
+  }
+
+  fn from_settings(db: &Db) -> Self {
+    Self::new(db.setting_get("microsoftClientId").ok().flatten())
+  }
+
+  /// Los de Azure son UUID; los antiguos, 16 cifras hexadecimales.
+  fn legacy(&self) -> bool {
+    self.client_id.len() == 16
+  }
+
+  fn start_url(&self) -> &'static str {
+    if self.legacy() { "https://login.live.com/oauth20_connect.srf" } else { "https://login.microsoftonline.com/common/oauth2/v2.0/devicecode" }
+  }
+
+  fn token_url(&self) -> &'static str {
+    if self.legacy() { "https://login.live.com/oauth20_token.srf" } else { "https://login.microsoftonline.com/common/oauth2/v2.0/token" }
+  }
+
+  fn scope(&self) -> &'static str {
+    if self.legacy() { "service::user.auth.xboxlive.com::MBI_SSL" } else { "XboxLive.signin offline_access" }
+  }
+
+  /// Cómo se presenta el permiso ante Xbox, por orden de preferencia.
+  fn tickets(&self, access: &str) -> Vec<String> {
+    if self.legacy() { vec![format!("t={access}"), access.to_string()] } else { vec![format!("d={access}")] }
+  }
+}
+
+fn form(fields: &[(&str, &str)]) -> String {
+  fields.iter().map(|(k, v)| format!("{k}={}", urlencoding::encode(v))).collect::<Vec<_>>().join("&")
+}
+
+async fn post_form(client: &Client, url: &str, fields: &[(&str, &str)]) -> Result<reqwest::Response, reqwest::Error> {
+  client.post(url).header("Content-Type", "application/x-www-form-urlencoded").body(form(fields)).send().await
 }
 
 pub fn format_uuid(raw: &str) -> String {
@@ -83,26 +147,24 @@ pub async fn microsoft_start_device_flow(
   client: &Client,
   db: &Db,
 ) -> Result<DeviceCodeStart, String> {
-  let client_id = ms_client_id(db);
-  let body = format!(
-    "client_id={}&scope={}",
-    urlencoding::encode(&client_id),
-    urlencoding::encode(MS_SCOPE)
-  );
-  let res = client
-    .post(endpoint("devicecode"))
-    .header("Content-Type", "application/x-www-form-urlencoded")
-    .body(body)
-    .send()
-    .await
-    .map_err(|_| "No se pudo conectar con Microsoft.".to_string())?;
+  let flow = Flow::from_settings(db);
+  let mut fields = vec![("client_id", flow.client_id.as_str()), ("scope", flow.scope())];
+  if flow.legacy() {
+    fields.push(("response_type", "device_code"));
+  }
+  let res = post_form(client, flow.start_url(), &fields).await.map_err(|_| OFFLINE.to_string())?;
+  if res.status().is_client_error() {
+    // No es la red: Microsoft no acepta el identificador.
+    let why = res.json::<PollErrorBody>().await.ok().and_then(|e| poll_error(&e.error, e.error_description));
+    return Err(why.unwrap_or_else(|| "Microsoft rechazó el inicio de sesión.".into()));
+  }
   if !res.status().is_success() {
-    return Err("No se pudo conectar con Microsoft.".to_string());
+    return Err(OFFLINE.to_string());
   }
   let parsed: DeviceCodeResponse = res
     .json()
     .await
-    .map_err(|_| "No se pudo conectar con Microsoft.".to_string())?;
+    .map_err(|_| OFFLINE.to_string())?;
   Ok(DeviceCodeStart {
     device_code: parsed.device_code,
     user_code: parsed.user_code,
@@ -124,13 +186,17 @@ pub enum MicrosoftAuthOutcome {
   Error { message: String },
 }
 
-fn map_poll_error(error: &str, description: Option<String>) -> String {
-  match error {
+/// `None`: la persona aún no ha terminado en el navegador.
+fn poll_error(error: &str, description: Option<String>) -> Option<String> {
+  Some(match error {
+    "authorization_pending" | "slow_down" => return None,
     "authorization_declined" => "El inicio de sesión fue cancelado.".into(),
-    "expired_token" | "bad_verification_code" => "El código expiró. Vuelve a intentarlo.".into(),
-    "authorization_pending" | "slow_down" => return String::new(),
-    _ => description.unwrap_or_else(|| "No se pudo conectar con Microsoft.".into()),
-  }
+    "expired_token" | "bad_verification_code" | "code_expired" => "El código expiró. Vuelve a intentarlo.".into(),
+    // La descripción de Microsoft trae identificadores internos a partir de la segunda línea.
+    _ => description
+      .and_then(|d| d.lines().next().map(|l| format!("Microsoft rechazó el inicio de sesión: {}", l.trim())))
+      .unwrap_or_else(|| format!("Microsoft rechazó el inicio de sesión ({error}).")),
+  })
 }
 
 pub async fn microsoft_poll_device_code(
@@ -138,29 +204,26 @@ pub async fn microsoft_poll_device_code(
   db: &Db,
   device_code: &str,
 ) -> Result<MicrosoftAuthOutcome, String> {
-  let client_id = ms_client_id(db);
-  let body = format!(
-    "grant_type=urn:ietf:params:oauth:grant-type:device_code&client_id={}&device_code={}",
-    urlencoding::encode(&client_id),
-    urlencoding::encode(device_code)
-  );
-  let res = client
-    .post(endpoint("token"))
-    .header("Content-Type", "application/x-www-form-urlencoded")
-    .body(body)
-    .send()
-    .await
-    .map_err(|_| "No se pudo conectar con Microsoft.".to_string())?;
+  let flow = Flow::from_settings(db);
+  let fields = [("grant_type", "urn:ietf:params:oauth:grant-type:device_code"), ("client_id", flow.client_id.as_str()), ("device_code", device_code)];
+  let Ok(res) = post_form(client, flow.token_url(), &fields).await
+  else {
+    // Un corte de red mientras se escribe el código no obliga a empezar de nuevo.
+    return Ok(MicrosoftAuthOutcome::Pending);
+  };
+  if res.status().is_server_error() {
+    return Ok(MicrosoftAuthOutcome::Pending);
+  }
   if res.status().is_success() {
     let token: TokenResponse = res
       .json()
       .await
-      .map_err(|_| "No se pudo conectar con Microsoft.".to_string())?;
+      .map_err(|_| OFFLINE.to_string())?;
     let ms_access = token
       .access_token
-      .ok_or_else(|| "No se pudo conectar con Microsoft.".to_string())?;
+      .ok_or_else(|| OFFLINE.to_string())?;
     let ms_expires = token.expires_in.map(|s| chrono::Utc::now().timestamp_millis() + s * 1000);
-    let session = xbox_minecraft_chain(client, &ms_access).await?;
+    let session = xbox_minecraft_chain(client, &flow, &ms_access).await?;
     let username = session.username.clone();
     let uuid_string = format_uuid(&session.uuid);
     let account_id = Uuid::new_v4().to_string();
@@ -170,6 +233,7 @@ pub async fn microsoft_poll_device_code(
       ms_expires_at_epoch_ms: ms_expires,
       mc_expires_at_epoch_ms: session.expires_at_epoch_ms,
       xuid: session.xuid.clone(),
+      client_id: Some(flow.client_id.clone()),
     };
     keyring_store_minecraft(&account_id, &secrets)?;
     return Ok(MicrosoftAuthOutcome::Success {
@@ -182,51 +246,58 @@ pub async fn microsoft_poll_device_code(
     error: "unknown_error".into(),
     error_description: None,
   });
-  match err.error.as_str() {
-    "authorization_pending" | "slow_down" => Ok(MicrosoftAuthOutcome::Pending),
-    "authorization_declined" | "expired_token" | "bad_verification_code" => {
-      Ok(MicrosoftAuthOutcome::Error {
-        message: map_poll_error(&err.error, err.error_description),
-      })
-    }
-    _ => Ok(MicrosoftAuthOutcome::Pending),
-  }
+  Ok(match poll_error(&err.error, err.error_description) {
+    None => MicrosoftAuthOutcome::Pending,
+    Some(message) => MicrosoftAuthOutcome::Error { message },
+  })
 }
 
 async fn xbox_minecraft_chain(
   client: &Client,
+  flow: &Flow,
   ms_access_token: &str,
 ) -> Result<MinecraftSession, String> {
-  let rps_ticket = format!("d={}", ms_access_token);
-  let xbl_body = json!({
-    "Properties": {
-      "AuthMethod": "RPS",
-      "SiteName": "user.auth.xboxlive.com",
-      "RpsTicket": rps_ticket
-    },
-    "RelyingParty": "http://auth.xboxlive.com",
-    "TokenType": "JWT"
-  });
-  let xbl_res = client
-    .post("https://user.auth.xboxlive.com/user/authenticate")
-    .json(&xbl_body)
-    .send()
-    .await
-    .map_err(|_| "No se pudo conectar con Microsoft.".to_string())?;
+  let mut xbl_res = None;
+  for ticket in flow.tickets(ms_access_token) {
+    let xbl_body = json!({
+      "Properties": {
+        "AuthMethod": "RPS",
+        "SiteName": "user.auth.xboxlive.com",
+        "RpsTicket": ticket
+      },
+      "RelyingParty": "http://auth.xboxlive.com",
+      "TokenType": "JWT"
+    });
+    let res = client
+      .post("https://user.auth.xboxlive.com/user/authenticate")
+      .json(&xbl_body)
+      .send()
+      .await
+      .map_err(|_| OFFLINE.to_string())?;
+    let refused = res.status().is_client_error();
+    xbl_res = Some(res);
+    if !refused {
+      break;
+    }
+  }
+  let xbl_res = xbl_res.ok_or_else(|| OFFLINE.to_string())?;
+  if xbl_res.status().is_client_error() {
+    return Err(format!("Xbox rechazó el inicio de sesión (error {}).", xbl_res.status().as_u16()));
+  }
   if !xbl_res.status().is_success() {
-    return Err("No se pudo conectar con Microsoft.".to_string());
+    return Err(OFFLINE.to_string());
   }
   let xbl_json: serde_json::Value = xbl_res
     .json()
     .await
-    .map_err(|_| "No se pudo conectar con Microsoft.".to_string())?;
+    .map_err(|_| OFFLINE.to_string())?;
   let xbl_token = xbl_json["Token"]
     .as_str()
-    .ok_or_else(|| "No se pudo conectar con Microsoft.".to_string())?
+    .ok_or_else(|| OFFLINE.to_string())?
     .to_string();
   let uhs = xbl_json["DisplayClaims"]["xui"][0]["uhs"]
     .as_str()
-    .ok_or_else(|| "No se pudo conectar con Microsoft.".to_string())?
+    .ok_or_else(|| OFFLINE.to_string())?
     .to_string();
   let xuid = xbl_json["DisplayClaims"]["xui"][0]["xid"]
     .as_str()
@@ -245,21 +316,17 @@ async fn xbox_minecraft_chain(
     .json(&xsts_body)
     .send()
     .await
-    .map_err(|_| "No se pudo conectar con Microsoft.".to_string())?;
+    .map_err(|_| OFFLINE.to_string())?;
   if !xsts_res.status().is_success() {
-    let body = xsts_res.text().await.unwrap_or_default();
-    if body.contains("2148916233") || body.contains("2148916238") {
-      return Err("La cuenta no tiene Minecraft Java.".to_string());
-    }
-    return Err("La cuenta no tiene Minecraft Java.".to_string());
+    return Err(xsts_error(&xsts_res.text().await.unwrap_or_default()));
   }
   let xsts_json: serde_json::Value = xsts_res
     .json()
     .await
-    .map_err(|_| "No se pudo conectar con Microsoft.".to_string())?;
+    .map_err(|_| OFFLINE.to_string())?;
   let xsts_token = xsts_json["Token"]
     .as_str()
-    .ok_or_else(|| "No se pudo conectar con Microsoft.".to_string())?
+    .ok_or_else(|| OFFLINE.to_string())?
     .to_string();
 
   let identity_token = format!("XBL3.0 x={};{}", uhs, xsts_token);
@@ -269,17 +336,17 @@ async fn xbox_minecraft_chain(
     .json(&mc_login_body)
     .send()
     .await
-    .map_err(|_| "No se pudo conectar con Microsoft.".to_string())?;
+    .map_err(|_| OFFLINE.to_string())?;
   if !mc_res.status().is_success() {
-    return Err("La cuenta no tiene Minecraft Java.".to_string());
+    return Err(minecraft_error("login", mc_res.status().as_u16()));
   }
   let mc_login: serde_json::Value = mc_res
     .json()
     .await
-    .map_err(|_| "No se pudo conectar con Microsoft.".to_string())?;
+    .map_err(|_| OFFLINE.to_string())?;
   let mc_access = mc_login["access_token"]
     .as_str()
-    .ok_or_else(|| "No se pudo conectar con Microsoft.".to_string())?
+    .ok_or_else(|| OFFLINE.to_string())?
     .to_string();
   let mc_expires_in = mc_login["expires_in"].as_i64();
   let mc_expires = mc_expires_in.map(|s| chrono::Utc::now().timestamp_millis() + s * 1000);
@@ -291,7 +358,7 @@ async fn xbox_minecraft_chain(
     .await
     .map_err(|_| "No se pudo obtener perfil de Minecraft.".to_string())?;
   if !profile_res.status().is_success() {
-    return Err("No se pudo obtener perfil de Minecraft.".to_string());
+    return Err(minecraft_error("profile", profile_res.status().as_u16()));
   }
   let profile: serde_json::Value = profile_res
     .json()
@@ -326,40 +393,40 @@ pub async fn refresh_microsoft_session(
   let refresh = secrets
     .refresh_token
     .as_ref()
-    .ok_or_else(|| "El token expiró. Vuelve a iniciar sesión.".to_string())?;
+    .ok_or_else(|| "La sesión caducó. Vuelve a iniciar sesión.".to_string())?;
 
-  let client_id = ms_client_id(db);
-  let body = format!(
-    "grant_type=refresh_token&client_id={}&refresh_token={}",
-    urlencoding::encode(&client_id),
-    urlencoding::encode(refresh)
-  );
-  let res = client
-    .post(endpoint("token"))
-    .header("Content-Type", "application/x-www-form-urlencoded")
-    .body(body)
-    .send()
-    .await
-    .map_err(|_| "No se pudo conectar con Microsoft.".to_string())?;
+  // La sesión solo se renueva con el identificador con el que se abrió.
+  let flow = match &secrets.client_id {
+    Some(id) => Flow::new(Some(id.clone())),
+    None => Flow::from_settings(db),
+  };
+  let fields = [("grant_type", "refresh_token"), ("client_id", flow.client_id.as_str()), ("refresh_token", refresh.as_str()), ("scope", flow.scope())];
+  let res = post_form(client, flow.token_url(), &fields).await.map_err(|_| OFFLINE.to_string())?;
+  if res.status().is_server_error() || res.status().as_u16() == 429 {
+    return Err(OFFLINE.to_string());
+  }
   if !res.status().is_success() {
-    return Err("El token expiró. Vuelve a iniciar sesión.".to_string());
+    return Err("La sesión caducó. Vuelve a iniciar sesión.".to_string());
   }
   let token: TokenResponse = res
     .json()
     .await
-    .map_err(|_| "No se pudo conectar con Microsoft.".to_string())?;
+    .map_err(|_| OFFLINE.to_string())?;
   let ms_access = token
     .access_token
-    .ok_or_else(|| "El token expiró. Vuelve a iniciar sesión.".to_string())?;
+    .ok_or_else(|| "La sesión caducó. Vuelve a iniciar sesión.".to_string())?;
   let ms_expires = token.expires_in.map(|s| chrono::Utc::now().timestamp_millis() + s * 1000);
-  let session = xbox_minecraft_chain(client, &ms_access).await?;
+  if token.refresh_token.is_some() {
+    // Ya: si Xbox falla ahora, la próxima vez hay que usar la nueva.
+    secrets.refresh_token = token.refresh_token;
+    keyring_store_minecraft(account_id, &secrets)?;
+  }
+  let session = xbox_minecraft_chain(client, &flow, &ms_access).await?;
+  remember_name(db, account_id, &session.username);
   secrets.minecraft_access_token = session.access_token;
   secrets.mc_expires_at_epoch_ms = session.expires_at_epoch_ms;
   secrets.ms_expires_at_epoch_ms = ms_expires;
   secrets.xuid = session.xuid;
-  if token.refresh_token.is_some() {
-    secrets.refresh_token = token.refresh_token;
-  }
   keyring_store_minecraft(account_id, &secrets)?;
   Ok(secrets)
 }
@@ -384,17 +451,46 @@ pub async fn ensure_valid_secrets(
       .bearer_auth(&secrets.minecraft_access_token)
       .send()
       .await;
-    if let Ok(r) = check {
-      if r.status().is_success() {
+    match check {
+      // Solo un 401 dice que la sesión no vale; sin red o con Mojang caído se usa la guardada.
+      Ok(r) if r.status().as_u16() == 401 => {}
+      Ok(r) if r.status().is_success() => {
+        let profile = r.json::<serde_json::Value>().await.unwrap_or_default();
+        remember_name(db, account_id, profile["name"].as_str().unwrap_or_default());
         return Ok(secrets);
       }
-      if r.status().as_u16() == 401 {
-        return refresh_microsoft_session(client, db, account_id).await;
-      }
+      _ => return Ok(secrets),
     }
   }
 
-  refresh_microsoft_session(client, db, account_id).await
+  match refresh_microsoft_session(client, db, account_id).await {
+    // Un jugador sin conexión puede entrar a sus mundos con la sesión de la última vez.
+    Err(e) if e == OFFLINE => Ok(secrets),
+    other => other,
+  }
+}
+
+/// Quien se cambia el nombre en minecraft.net tiene que jugar con el nuevo: los servidores
+/// comparan los dos y con el viejo no dejan entrar.
+fn remember_name(db: &Db, account_id: &str, name: &str) {
+  let accounts = crate::db::accounts_list(db).unwrap_or_default();
+  if let Some(mut row) = accounts.into_iter().find(|a| a.id == account_id && !name.is_empty() && a.username != name) {
+    row.username = name.to_string();
+    row.updated_at = chrono::Utc::now().to_rfc3339();
+    let _ = crate::db::account_upsert(db, &row);
+  }
+}
+
+/// Reglas de Mojang: un nombre distinto lo rechazan los servidores y algunos mundos.
+pub fn valid_player_name(name: &str) -> Result<String, String> {
+  let name = name.trim();
+  if !(3..=16).contains(&name.chars().count()) {
+    return Err("El nombre debe tener entre 3 y 16 letras.".into());
+  }
+  if !name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
+    return Err("Usa solo letras sin tilde, números y guion bajo.".into());
+  }
+  Ok(name.to_string())
 }
 
 pub fn offline_session(username: &str) -> MinecraftSession {
@@ -431,38 +527,111 @@ pub struct StoredAccountSecrets {
   pub mc_expires_at_epoch_ms: Option<i64>,
   #[serde(default)]
   pub xuid: Option<String>,
+  /// Identificador con el que se abrió la sesión.
+  #[serde(default)]
+  pub client_id: Option<String>,
 }
 
-pub fn keyring_store_minecraft(
-  account_id: &str,
-  secrets: &StoredAccountSecrets,
-) -> Result<(), String> {
-  let entry = Entry::new(KEYRING_SERVICE, &format!("minecraft:{account_id}"))
-    .map_err(|e| e.to_string())?;
-  let json = serde_json::to_string(secrets).map_err(|e| e.to_string())?;
-  entry.set_password(&json).map_err(|e| e.to_string())
+fn vault_name(account_id: &str) -> String {
+  format!("minecraft:{account_id}")
 }
 
-pub fn keyring_get_minecraft(
-  account_id: &str,
-) -> Result<Option<StoredAccountSecrets>, String> {
-  let entry = Entry::new(KEYRING_SERVICE, &format!("minecraft:{account_id}"))
-    .map_err(|e| e.to_string())?;
-  match entry.get_password() {
-    Ok(pw) => {
-      let v: StoredAccountSecrets = serde_json::from_str(&pw).map_err(|e| e.to_string())?;
-      Ok(Some(v))
-    }
-    Err(keyring::Error::NoEntry) => Ok(None),
-    Err(e) => Err(e.to_string()),
-  }
+pub fn keyring_store_minecraft(account_id: &str, secrets: &StoredAccountSecrets) -> Result<(), String> {
+  vault::save(&vault_name(account_id), &serde_json::to_string(secrets).map_err(|e| e.to_string())?)
+}
+
+pub fn keyring_get_minecraft(account_id: &str) -> Result<Option<StoredAccountSecrets>, String> {
+  // Si lo guardado no se entiende, es como si no hubiera sesión: basta con volver a entrar.
+  Ok(vault::load(&vault_name(account_id))?.and_then(|text| serde_json::from_str(&text).ok()))
 }
 
 pub fn keyring_delete_minecraft(account_id: &str) -> Result<(), String> {
-  let entry = Entry::new(KEYRING_SERVICE, &format!("minecraft:{account_id}"))
-    .map_err(|e| e.to_string())?;
-  match entry.delete_credential() {
-    Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-    Err(e) => Err(e.to_string()),
+  vault::delete(&vault_name(account_id))
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn a_new_player_name_is_remembered() {
+    let path = std::env::temp_dir().join(format!("metta-auth-{}.db", Uuid::new_v4()));
+    let db = Db::open(&path).unwrap();
+    let row = crate::db::AccountRow {
+      id: "a".into(), kind: "microsoft".into(), username: "Viejo".into(), uuid: "u".into(), is_active: true, created_at: String::new(), updated_at: String::new(),
+    };
+    crate::db::account_insert(&db, &row).unwrap();
+    remember_name(&db, "a", "");
+    remember_name(&db, "otra", "Nadie");
+    assert_eq!(crate::db::accounts_list(&db).unwrap()[0].username, "Viejo");
+    remember_name(&db, "a", "Nuevo");
+    let now = crate::db::accounts_list(&db).unwrap();
+    assert!(now.len() == 1 && now[0].username == "Nuevo" && now[0].is_active);
+    drop(db);
+    std::fs::remove_file(path).unwrap();
+  }
+
+  #[test]
+  fn xbox_errors_say_what_is_wrong_with_the_account() {
+    assert!(xsts_error(r#"{"XErr":2148916233,"Message":""}"#).contains("perfil de Xbox"));
+    assert!(xsts_error(r#"{"XErr":2148916238}"#).contains("infantil"));
+    assert!(xsts_error(r#"{"XErr":7}"#).contains("código 7"));
+    assert_eq!(xsts_error("<html>"), "Xbox rechazó el inicio de sesión.");
+    assert!(minecraft_error("profile", 404).contains("Minecraft Java"));
+    assert!(minecraft_error("login", 403).contains("Client ID"));
+    assert!(minecraft_error("login", 503).contains("más tarde"));
+  }
+
+  #[test]
+  fn only_waiting_answers_keep_the_login_open() {
+    assert_eq!(poll_error("authorization_pending", None), None);
+    assert_eq!(poll_error("slow_down", Some("x".into())), None);
+    assert!(poll_error("expired_token", None).unwrap().contains("expiró"));
+    let bad = poll_error("invalid_client", Some("AADSTS7000218: falta algo.\nTrace ID: 1".into())).unwrap();
+    assert!(bad.contains("AADSTS7000218") && !bad.contains("Trace"));
+  }
+
+  #[test]
+  fn each_client_id_talks_to_the_server_that_knows_it() {
+    let own = Flow::new(None);
+    assert_eq!(own, Flow::new(Some("  ".into())));
+    assert!(own.legacy() && own.start_url().contains("login.live.com") && own.token_url().contains("login.live.com"));
+    assert_eq!(own.tickets("abc"), ["t=abc", "abc"]);
+    let azure = Flow::new(Some(" 1ce6e35a-126f-48fd-97fb-54d143ac6d45 ".into()));
+    assert!(!azure.legacy() && azure.start_url().contains("microsoftonline.com"));
+    assert_eq!(azure.tickets("abc"), ["d=abc"]);
+    assert_eq!(form(&[("scope", azure.scope()), ("a", "b c&d")]), "scope=XboxLive.signin%20offline_access&a=b%20c%26d");
+  }
+
+  #[test]
+  fn sessions_saved_before_still_open() {
+    let old: StoredAccountSecrets = serde_json::from_str(r#"{"minecraftAccessToken":"x","refreshToken":"y"}"#).unwrap();
+    assert_eq!((old.client_id, old.refresh_token.as_deref()), (None, Some("y")));
+  }
+
+  /// Pide un código de verdad y pregunta por él: Microsoft debe decir «pendiente».
+  #[tokio::test]
+  #[ignore]
+  async fn live_microsoft_gives_a_code() {
+    let db = Db::open(std::path::Path::new(":memory:")).unwrap();
+    let client = Client::new();
+    let start = microsoft_start_device_flow(&client, &db).await.unwrap();
+    assert!(start.user_code.len() >= 6 && start.verification_uri.contains("microsoft.com"));
+    assert!(matches!(microsoft_poll_device_code(&client, &db, &start.device_code).await.unwrap(), MicrosoftAuthOutcome::Pending));
+    assert!(matches!(microsoft_poll_device_code(&client, &db, "inventado").await.unwrap(), MicrosoftAuthOutcome::Error { .. }));
+  }
+
+  #[test]
+  fn player_names_follow_the_game_rules() {
+    assert_eq!(valid_player_name(" Steve_99 ").unwrap(), "Steve_99");
+    for bad in ["ab", "Nombre con espacio", "José", "demasiadolargoparaser"] {
+      assert!(valid_player_name(bad).is_err(), "{bad}");
+    }
+  }
+
+  #[test]
+  fn offline_uuid_matches_the_server() {
+    // Valor que calcula un servidor vanilla con online-mode=false.
+    assert_eq!(offline_uuid("Notch").to_string(), "b50ad385-829d-3141-a216-7e7d7539ba7f");
   }
 }

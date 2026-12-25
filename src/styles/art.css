@@ -1,0 +1,102 @@
+.art-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 22px;
+  margin-bottom: 14px;
+}
+.art-gallery li {
+  display: grid;
+  gap: 4px;
+}
+.art-gallery li > div {
+  display: grid;
+  place-items: center;
+  height: 170px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #18191b;
+  color: var(--muted);
+}
+.art-gallery img {
+  max-width: 100%;
+  max-height: 146px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.5);
+}
+.art-gallery small,
+.art-songs small {
+  padding: 0 8px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.art-gallery li > span {
+  display: flex;
+  justify-content: space-between;
+}
+.art-name {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: none;
+  font-size: 14px;
+}
+.art-name:hover,
+.art-name:focus {
+  background: rgb(255 255 255 / 0.06);
+}
+.art-songs li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1.4fr) minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+}
+.art-songs li + li {
+  border-top: 1px solid rgb(255 255 255 / 0.06);
+}
+.art-disc {
+  position: relative;
+}
+.art-disc > svg {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 16px;
+  height: 16px;
+  padding: 3px;
+  border-radius: 50%;
+  background: #3a3b40;
+}
+.art-dialog {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 24px;
+}
+.art-wall {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 14px;
+  align-self: start;
+  min-height: 300px;
+  padding: 20px 14px;
+  overflow: hidden;
+  border-radius: 14px;
+  background-color: #2b2622;
+  background-image: linear-gradient(rgb(0 0 0 / 0.28) 1px, transparent 1px), linear-gradient(90deg, rgb(0 0 0 / 0.28) 1px, transparent 1px);
+  background-position: center bottom 20px;
+}
+.art-wall canvas {
+  flex: none;
+  box-shadow: 0 3px 12px rgb(0 0 0 / 0.55);
+}
+.art-wall svg {
+  flex: none;
+}
+@media (max-width: 900px) {
+  .art-dialog {
+    grid-template-columns: 1fr;
+  }
+}
