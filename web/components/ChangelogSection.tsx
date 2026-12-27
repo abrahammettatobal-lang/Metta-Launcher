@@ -11,6 +11,16 @@ interface ChangeGroup {
 
 const CHANGELOG: ChangeGroup[] = [
   {
+    version: "0.11.0",
+    date: "Diciembre 2026",
+    highlights: [
+      "La app en once idiomas: español, inglés, portugués, francés, alemán, italiano, polaco, turco, ruso, japonés y chino simplificado.",
+      "Sale en el idioma de tu sistema y se cambia en Ajustes, sin reiniciar.",
+      "Fechas, números y nombres de los objetos del juego en el idioma elegido.",
+      "Salvo el inglés, las traducciones son automáticas y solo están repasadas a mano las pantallas principales.",
+    ],
+  },
+  {
     version: "0.10.0",
     date: "Diciembre 2026",
     highlights: [

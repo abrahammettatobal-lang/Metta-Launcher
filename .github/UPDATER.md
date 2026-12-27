@@ -30,9 +30,9 @@ La clave pública ya está embebida en `src-tauri/tauri.conf.json`. **Nunca suba
 ## Publicar una versión
 
 1. Sube la versión en `package.json`, `src-tauri/Cargo.toml` y `src-tauri/tauri.conf.json`.
-2. Haz push a `main` (el workflow compila y crea/actualiza el release draft).
+2. Haz push a `main`. El workflow compila todos los sistemas; si esa versión ya está publicada, no hace nada.
 3. El job `merge-updater-manifest` genera `latest.json` con todas las plataformas.
-4. Publica el release draft en GitHub cuando los builds terminen.
+4. Si todos los sistemas han terminado bien, la release se publica sola. Si alguno falla, se queda en borrador y no le llega a nadie.
 
 ## Desarrollo local
 

@@ -8,8 +8,39 @@ on:
       - 'v*'
   workflow_dispatch:
 
+# De una en una: dos a la vez mezclarían archivos en la misma release.
+concurrency:
+  group: publicar-app
+
 jobs:
+  check-version:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      build: ${{ steps.check.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Volver a compilar una versión ya publicada cambiaría los instaladores
+      # que la gente está descargando. Para sacar otra hay que subir el número.
+      - name: Ver si esta versión ya está publicada
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          DRAFT=$(gh release list --repo "${{ github.repository }}" --limit 100 --json tagName,isDraft --jq ".[] | select(.tagName == \"v$VERSION\") | .isDraft")
+          if [ "$DRAFT" = "false" ]; then
+            echo "::notice::La v$VERSION ya está publicada: no se compila. Sube el número de versión para publicar otra."
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
   publish-tauri:
+    needs: check-version
+    if: needs.check-version.outputs.build == 'true'
     permissions:
       contents: write
     strategy:
@@ -62,6 +93,8 @@ jobs:
 
             Descarga el instalador para tu sistema operativo en los archivos de abajo.
             La app instalada puede actualizarse sola (in-app): descarga el parche firmado, lo aplica sobre la versión actual y reinicia. No hace falta desinstalar.
+          # Oculta solo mientras se compila: la publica el último trabajo cuando ya
+          # están todos los sistemas. Si no, la app buscaría un latest.json a medias.
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}
@@ -110,3 +143,24 @@ jobs:
             release-assets/latest.json \
             --repo "${{ github.repository }}" \
             --clobber
+
+      - name: Comprobar que están todos los sistemas
+        run: |
+          node -e '
+            const { platforms } = require("./release-assets/latest.json");
+            const need = ["windows-x86_64", "darwin-aarch64", "darwin-x86_64", "linux-x86_64"];
+            const missing = need.filter((p) => !platforms[p]);
+            if (missing.length) { console.error("Faltan: " + missing.join(", ")); process.exit(1); }
+          '
+
+      # A mano desde otra rama se queda en borrador, para probar.
+      - name: Publicar la release
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release edit "v${{ steps.version.outputs.version }}" \
+            --repo "${{ github.repository }}" \
+            --target "${{ github.sha }}" \
+            --draft=false \
+            --latest
