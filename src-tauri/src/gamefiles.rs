@@ -5,9 +5,27 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::sync::RwLock;
 use tauri::State;
 
 const LANG: [&str; 7] = ["block.minecraft.", "biome.minecraft.", "item.minecraft.", "enchantment.minecraft.", "entity.minecraft.", "stat.minecraft.", "trim_pattern.minecraft."];
+
+/// Idioma de la interfaz, con el código del juego.
+static LANGUAGE: RwLock<String> = RwLock::new(String::new());
+
+/// `es_es` mientras la interfaz no diga otro.
+pub fn chosen_language() -> String {
+  let lang = LANGUAGE.read().map(|l| l.clone()).unwrap_or_default();
+  if lang.is_empty() { "es_es".into() } else { lang }
+}
+
+#[tauri::command]
+pub fn set_language(lang: String) {
+  let valid = lang.len() <= 8 && lang.chars().all(|c| c.is_ascii_lowercase() || c == '_');
+  if let (true, Ok(mut now)) = (valid, LANGUAGE.write()) {
+    *now = lang;
+  }
+}
 
 /// Orden de las listas de recursos: `1.8` < `1.16` < `5` < `29`.
 fn index_order(path: &Path) -> (bool, Vec<u32>) {
@@ -16,9 +34,27 @@ fn index_order(path: &Path) -> (bool, Vec<u32>) {
   (numbers.len() == 1, numbers)
 }
 
-/// Todos los textos del juego en español; vacío si no hay ninguno descargado.
-/// Manda la versión más nueva; las demás ponen lo que ya no existe en ella.
+/// Todos los textos del juego en el idioma de la interfaz; vacío si no hay ninguno descargado.
 pub fn language(root: &Path) -> serde_json::Map<String, Value> {
+  language_in(root, &chosen_language())
+}
+
+/// Manda la versión más nueva; las demás ponen lo que ya no existe en ella.
+fn language_in(root: &Path, lang: &str) -> serde_json::Map<String, Value> {
+  // El inglés no está con los recursos: va dentro del propio juego.
+  if lang == "en_us" {
+    let mut out = serde_json::Map::new();
+    for (_, _, jar) in crate::gamedata::versions(root) {
+      let mut raw = Vec::new();
+      let read = open_jar(&jar).and_then(|mut zip| zip.by_name("assets/minecraft/lang/en_us.json").ok()?.take(8 << 20).read_to_end(&mut raw).ok());
+      let Some(all) = read.and_then(|_| serde_json::from_slice::<serde_json::Map<String, Value>>(&raw).ok()) else { continue };
+      for (key, text) in all {
+        out.entry(key).or_insert(text);
+      }
+    }
+    return out;
+  }
+  let file = format!("minecraft/lang/{lang}.json");
   let read = |path: &Path| -> Option<Value> { serde_json::from_slice(&std::fs::read(path).ok()?).ok() };
   let mut indexes: Vec<PathBuf> = std::fs::read_dir(root.join("shared/assets/indexes"))
     .into_iter()
@@ -31,7 +67,7 @@ pub fn language(root: &Path) -> serde_json::Map<String, Value> {
   let mut out = serde_json::Map::new();
   for index in indexes {
     let lang = read(&index).and_then(|v| {
-      let hash = v["objects"]["minecraft/lang/es_es.json"]["hash"].as_str()?.to_string();
+      let hash = v["objects"][file.as_str()]["hash"].as_str()?.to_string();
       read(&root.join("shared/assets/objects").join(hash.get(..2)?).join(&hash))
     });
     for (key, text) in lang.iter().filter_map(Value::as_object).flatten() {
@@ -43,7 +79,7 @@ pub fn language(root: &Path) -> serde_json::Map<String, Value> {
   out
 }
 
-/// Nombres en español de bloques, biomas, objetos, encantamientos, criaturas y estadísticas.
+/// Nombres de bloques, biomas, objetos, encantamientos, criaturas y estadísticas.
 pub fn names(root: &Path) -> BTreeMap<String, String> {
   let all = language(root);
   let mut out = BTreeMap::new();
@@ -252,6 +288,31 @@ mod tests {
     let mut order = ["29", "1.16", "legacy", "1.8", "5", "1.7.10"].map(|n| PathBuf::from(format!("{n}.json")));
     order.sort_by_key(|p| index_order(p));
     assert_eq!(order, ["legacy", "1.7.10", "1.8", "1.16", "5", "29"].map(|n| PathBuf::from(format!("{n}.json"))));
+    std::fs::remove_dir_all(root).unwrap();
+  }
+
+  #[test]
+  fn each_language_has_its_own_names() {
+    let root = tmp();
+    let put = |rel: &str, body: &str| {
+      let path = root.join(rel);
+      std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+      std::fs::write(path, body).unwrap();
+    };
+    put("shared/assets/indexes/1.json", r#"{"objects":{"minecraft/lang/es_es.json":{"hash":"abcd"},"minecraft/lang/fr_fr.json":{"hash":"accd"}}}"#);
+    put("shared/assets/objects/ab/abcd", r#"{"block.minecraft.stone":"Piedra"}"#);
+    put("shared/assets/objects/ac/accd", r#"{"block.minecraft.stone":"Roche"}"#);
+    // El inglés va dentro del propio juego.
+    let jar = root.join("shared/versions/1/1.jar");
+    std::fs::create_dir_all(jar.parent().unwrap()).unwrap();
+    let mut z = zip::ZipWriter::new(std::fs::File::create(&jar).unwrap());
+    for (name, body) in [("version.json", r#"{"world_version":1}"#), ("assets/minecraft/lang/en_us.json", r#"{"block.minecraft.stone":"Stone"}"#)] {
+      z.start_file::<_, ()>(name, zip::write::FileOptions::default()).unwrap();
+      z.write_all(body.as_bytes()).unwrap();
+    }
+    z.finish().unwrap();
+    let stone = |lang: &str| language_in(&root, lang).get("block.minecraft.stone").and_then(|v| v.as_str().map(String::from));
+    assert_eq!(["es_es", "fr_fr", "en_us", "ja_jp"].map(stone), [Some("Piedra".into()), Some("Roche".into()), Some("Stone".into()), None]);
     std::fs::remove_dir_all(root).unwrap();
   }
 

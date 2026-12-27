@@ -16,6 +16,7 @@ import { relativeTime } from "../utils/format";
 import "../styles/player.css";
 import "../styles/lists.css";
 import "../styles/progress.css";
+import { locale } from "../i18n";
 
 /** Los nombres y dibujos salen también de los mods de ese mundo. */
 export function ProgressPage() {
@@ -202,7 +203,7 @@ function Numbers({ player, names }: { player: PlayerProgress; names: GameNames }
                   <li key={id}>
                     {!t.creature && <ItemPicture src={icon(id)} name={name} />}
                     <span>{name}</span>
-                    <b>{n.toLocaleString("es")}</b>
+                    <b>{n.toLocaleString(locale())}</b>
                   </li>
                 );
               })}

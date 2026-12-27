@@ -132,8 +132,8 @@ export function AddonsTab({ host }: { host: HostInfo }) {
             <li key={h.projectId}>
               <Icon url={h.iconUrl} />
               <div className="min-w-0 flex-1">
-                <b>{h.title}</b>
-                <p className="line-clamp-2">{h.description}</p>
+                <b translate="no">{h.title}</b>
+                <p translate="no" className="line-clamp-2">{h.description}</p>
                 <p>
                   {h.author} · {compactNumber(h.downloads)} descargas
                 </p>
@@ -167,8 +167,8 @@ function Installed({ addon: a, locked, onToggle, onRemove }: { addon: Addon; loc
     <li>
       <Icon url={a.iconUrl} />
       <div className="min-w-0 flex-1">
-        <b>{a.title}</b>
-        {a.description && <p className="line-clamp-1">{a.description}</p>}
+        <b translate="no">{a.title}</b>
+        {a.description && <p translate="no" className="line-clamp-1">{a.description}</p>}
         <p>{[a.version, formatBytes(a.sizeBytes), !a.enabled && "desactivado"].filter(Boolean).join(" · ")}</p>
       </div>
       <fieldset disabled={locked} className="flex shrink-0 items-center gap-2">

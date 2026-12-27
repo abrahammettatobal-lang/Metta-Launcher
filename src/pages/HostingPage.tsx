@@ -166,7 +166,7 @@ function HostPanel({ host, rows }: { host: HostInfo; rows: InstanceRow[] }) {
     <>
       <section className={cx("glass host-head", phase)} aria-label={host.name}>
         <div className="min-w-0 flex-1">
-          <h2 className="truncate">{host.name}</h2>
+          <h2 translate="no" className="truncate">{host.name}</h2>
           <p>
             {KIND_NAMES[host.kind]} · Minecraft {host.version}
           </p>

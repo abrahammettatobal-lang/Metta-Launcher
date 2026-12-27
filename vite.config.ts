@@ -25,10 +25,23 @@ function stripCrossoriginForTauri(): Plugin {
   };
 }
 
+/** En desarrollo, Vite empaquetaría aparte el traductor y habría dos copias: una sin idioma. */
+function singleTranslator(): Plugin {
+  return {
+    name: "single-translator",
+    enforce: "post",
+    configResolved(config) {
+      for (const options of [config.optimizeDeps, config.environments.client.optimizeDeps])
+        if (options.include) options.include = [...options.include.filter((id) => !id.startsWith("@/i18n")), "react/jsx-runtime", "react/jsx-dev-runtime"];
+    },
+  };
+}
+
 export default defineConfig(() => ({
   // Hace falta en las compilaciones de Tauri (protocolo tauri:// y de recursos).
   base: "./",
-  plugins: [react(), stripCrossoriginForTauri()],
+  // Todo el JSX pasa por src/i18n, que lo traduce al pintarlo.
+  plugins: [react({ jsxImportSource: "@/i18n" }), stripCrossoriginForTauri(), singleTranslator()],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "src"),

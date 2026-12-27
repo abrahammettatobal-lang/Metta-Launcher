@@ -87,7 +87,7 @@ export function CaptureDialog({ world, dimension, instance, corners, onClose }: 
         <div className="grid grid-cols-2 gap-4">
           <FieldSelect label="Para usarlo en" value={into} disabled={busy} onChange={(e) => setTarget(e.target.value)}>
             {rows.map((r) => (
-              <option key={r.id} value={r.instancePath}>
+              <option translate="no" key={r.id} value={r.instancePath}>
                 {r.name}
               </option>
             ))}

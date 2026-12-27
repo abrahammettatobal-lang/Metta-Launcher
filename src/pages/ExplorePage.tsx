@@ -185,7 +185,7 @@ export function ExplorePage() {
               <ContentIcon url={h.iconUrl} />
               <span className="result-text">
                 <span className="result-title">
-                  <b>{h.title}</b>
+                  <b translate="no">{h.title}</b>
                   <small>de {h.author}</small>
                   {installed.has(h.projectId) && (
                     <span className="pill-live">
@@ -193,7 +193,7 @@ export function ExplorePage() {
                     </span>
                   )}
                 </span>
-                <span className="result-desc">{h.description}</span>
+                <span translate="no" className="result-desc">{h.description}</span>
                 <span className="result-tags">
                   {h.displayCategories.slice(0, 4).map((c) => (
                     <span key={c}>{categoryLabel(c)}</span>

@@ -1,5 +1,6 @@
 import { memoryAdvice, memoryLimits } from "../../services/minecraft/memory";
 import { Notice } from "../../ui/Status";
+import { locale } from "../../i18n";
 
 interface Props {
   min: number;
@@ -13,7 +14,7 @@ interface Props {
   onChange: (min: number, max: number) => void;
 }
 
-const gb = (mb: number) => `${(mb / 1024).toLocaleString("es", { maximumFractionDigits: 1 })} GB`;
+const gb = (mb: number) => `${(mb / 1024).toLocaleString(locale(), { maximumFractionDigits: 1 })} GB`;
 
 export function MemorySlider({ min, max, total, modded, label = "Memoria para el juego", hideReserve, onChange }: Props) {
   const limits = memoryLimits(total, max);

@@ -94,7 +94,7 @@ export function ConsoleTab({ host }: { host: HostInfo }) {
           {shown.map((l) => (
             <div key={l.seq} className={cx("c-line", TONE[l.tone])}>
               <time>{l.time}</time>
-              <span>{l.text}</span>
+              <span translate="no">{l.text}</span>
             </div>
           ))}
         </div>

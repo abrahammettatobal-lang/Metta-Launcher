@@ -65,7 +65,7 @@ export function PortalsTab() {
                 <li key={p.id}>
                   <span className={cx("portal-dot", p.nether && "nether")} aria-hidden="true" />
                   <div>
-                    <b>{p.name}</b>
+                    <b translate="no">{p.name}</b>
                     <p>
                       {p.nether ? "Nether" : "Superficie"} · {p.x} {p.y} {p.z}
                     </p>

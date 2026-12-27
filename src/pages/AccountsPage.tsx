@@ -30,6 +30,7 @@ import {
 import { tap, toastOk } from "../utils/tap";
 import { cx } from "../ui/cx";
 import { relativeTime } from "../utils/format";
+import { locale } from "../i18n";
 
 interface AuthLog {
   at: string;
@@ -164,7 +165,7 @@ export function AccountsPage() {
             />
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-xl font-bold tracking-tight text-ink">
+                <h2 translate="no" className="text-xl font-bold tracking-tight text-ink">
                   {activeAccount.username}
                 </h2>
                 <span className="pill-gold">activa</span>
@@ -291,7 +292,7 @@ export function AccountsPage() {
                           : "text-ink-muted",
                     )}
                   >
-                    {new Date(l.at).toLocaleTimeString("es")} · {l.message}
+                    {new Date(l.at).toLocaleTimeString(locale())} · {l.message}
                   </li>
                 ))}
               </ul>
@@ -355,7 +356,7 @@ export function AccountsPage() {
                 />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[14px] font-semibold tracking-tight text-ink">
+                    <span translate="no" className="text-[14px] font-semibold tracking-tight text-ink">
                       {a.username}
                     </span>
                     <span

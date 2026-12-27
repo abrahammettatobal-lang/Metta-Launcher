@@ -30,8 +30,8 @@ export function Culprits({ instance, text }: { instance: InstanceRow; text: stri
             {data.map((c) => (
               <li key={c.fileName}>
                 <span className="min-w-0">
-                  <b>{c.name}</b>
-                  <small className="truncate">{c.fileName}</small>
+                  <b translate="no">{c.name}</b>
+                  <small translate="no" className="truncate">{c.fileName}</small>
                 </span>
                 <button type="button" className="btn" aria-label={`${off.includes(c.fileName) ? "Activar" : "Desactivar"} ${c.name}`} onClick={() => void toggle(c)}>
                   {off.includes(c.fileName) ? "Volver a activar" : "Desactivar"}

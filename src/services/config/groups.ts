@@ -1,4 +1,5 @@
 import type { ConfigFile, Setting } from "../api/configs";
+import { locale } from "../../i18n";
 
 export interface ConfigGroup {
   id: string;
@@ -74,7 +75,7 @@ export function groupFiles(files: ConfigFile[]): ConfigGroup[] {
     for (const f of g.files) seen.set(f.label, (seen.get(f.label) ?? 0) + 1);
     for (const f of g.files) if ((seen.get(f.label) ?? 0) > 1) f.label += ` (${f.file.path.split("/").pop()})`;
   }
-  return [...groups.values()].sort((a, b) => a.name.localeCompare(b.name, "es"));
+  return [...groups.values()].sort((a, b) => a.name.localeCompare(b.name, locale()));
 }
 
 /** Ajustes seguidos de la misma sección, con su título. */

@@ -5,6 +5,7 @@ import { amountOf, distanceText, GROUPS, SECTIONS, sectionOf, setAmount, setIcon
 import { Card } from "../../ui/Card";
 import { ItemPicture } from "../game/ItemSearch";
 import { Times } from "./Times";
+import { locale } from "../../i18n";
 
 interface Props {
   land: Land;
@@ -19,7 +20,7 @@ export function Things({ land, plan, onChange }: Props) {
     () =>
       SECTIONS.map((s) => ({
         ...s,
-        rows: land.things.filter((t) => sectionOf(t.id) === s.id).map((t) => ({ ...t, name: thingName(names, t.id) })).sort((a, b) => a.name.localeCompare(b.name, "es")),
+        rows: land.things.filter((t) => sectionOf(t.id) === s.id).map((t) => ({ ...t, name: thingName(names, t.id) })).sort((a, b) => a.name.localeCompare(b.name, locale())),
       })).filter((s) => s.rows.length),
     [land, names],
   );
@@ -57,7 +58,7 @@ export function Things({ land, plan, onChange }: Props) {
 }
 
 export function Structures({ land, plan, onChange }: Props) {
-  const rows = useMemo(() => land.structures.map((s) => ({ ...s, name: setName(s.id) })).sort((a, b) => a.name.localeCompare(b.name, "es")), [land]);
+  const rows = useMemo(() => land.structures.map((s) => ({ ...s, name: setName(s.id) })).sort((a, b) => a.name.localeCompare(b.name, locale())), [land]);
   const icon = useItemIcons(rows.map((s) => setIcon(s.id)));
   return (
     <Card title="Lo que el juego construye solo">

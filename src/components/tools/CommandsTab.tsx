@@ -13,6 +13,7 @@ import { IconChevronDown, IconCopy, IconPencil, IconPlus, IconStar, IconTrash } 
 import { Menu } from "../../ui/Menu";
 import { Switch } from "../making/bits";
 import { CommandBuilder } from "./CommandBuilder";
+import { t } from "../../i18n";
 
 export function CommandsTab({ version, names, items }: { version: string; names: GameNames; items: string[] }) {
   const [text, setText] = useState("");
@@ -21,7 +22,7 @@ export function CommandsTab({ version, names, items }: { version: string; names:
   const [editing, setEditing] = useState<Favourite | null>(null);
   const groups = useMemo(() => {
     if (!text.trim()) return COMMANDS;
-    const found = rankBy(COMMANDS.flatMap((g) => g.items), text, (c) => `${c.does} ${c.text}`);
+    const found = rankBy(COMMANDS.flatMap((g) => g.items), text, (c) => `${t(c.does)} ${c.text}`);
     return found.length ? [{ group: "Resultados", items: found }] : [];
   }, [text]);
   const save = (f: Favourite) => {

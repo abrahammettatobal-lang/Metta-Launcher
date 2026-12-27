@@ -1,3 +1,5 @@
+import { locale } from "../../i18n";
+
 /** Lo que el registro del juego cuenta sobre cómo fue la partida. */
 export interface Signs {
   /** Veces que el mundo no llegó a tiempo. */
@@ -21,11 +23,11 @@ export function readSigns(log: string): Signs {
   return out;
 }
 
-export const gigas = (mb: number) => `${(mb / 1024).toLocaleString("es", { maximumFractionDigits: 1 })} GB`;
+export const gigas = (mb: number) => `${(mb / 1024).toLocaleString(locale(), { maximumFractionDigits: 1 })} GB`;
 
 export function signsText(s: Signs): string {
   if (s.outOfMemory) return "Se quedó sin memoria.";
   if (!s.behind) return "El mundo no se atrasó ninguna vez.";
-  const worst = s.worstMs >= 1000 ? `, la peor de ${(s.worstMs / 1000).toLocaleString("es", { maximumFractionDigits: 1 })} segundos` : "";
+  const worst = s.worstMs >= 1000 ? `, la peor de ${(s.worstMs / 1000).toLocaleString(locale(), { maximumFractionDigits: 1 })} segundos` : "";
   return s.behind === 1 ? `El mundo se atrasó una vez${worst.replace("la peor de", "de")}.` : `El mundo se atrasó ${s.behind} veces${worst}.`;
 }

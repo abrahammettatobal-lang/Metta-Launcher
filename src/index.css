@@ -7,6 +7,15 @@
 @tailwind components;
 @tailwind utilities;
 
+/* La letra de los títulos no tiene cirílico. Esta es de la misma familia de formas, algo más grande. */
+@font-face {
+  font-family: "Metta Cyrillic";
+  font-display: swap;
+  size-adjust: 80%;
+  src: url("@fontsource/pixelify-sans/files/pixelify-sans-cyrillic-400-normal.woff2") format("woff2");
+  unicode-range: U+301, U+400-45F, U+490-491, U+2116;
+}
+
 /*
  * Metta: cielo, suelo y bloques.
  *
@@ -21,11 +30,28 @@
   --bar: 52px;
   --ground: 92px;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --display: "Jersey 15", "Rubik Variable", sans-serif;
+  --display: "Jersey 15", "Metta Cyrillic", "Rubik Variable", sans-serif;
   --mono: "Geist Mono Variable", Consolas, monospace;
   --notch-2: polygon(0 2px, 2px 2px, 2px 0, calc(100% - 2px) 0, calc(100% - 2px) 2px, 100% 2px, 100% calc(100% - 2px), calc(100% - 2px) calc(100% - 2px), calc(100% - 2px) 100%, 2px 100%, 2px calc(100% - 2px), 0 calc(100% - 2px));
   --notch-3: polygon(0 3px, 3px 3px, 3px 0, calc(100% - 3px) 0, calc(100% - 3px) 3px, 100% 3px, 100% calc(100% - 3px), calc(100% - 3px) calc(100% - 3px), calc(100% - 3px) 100%, 3px 100%, 3px calc(100% - 3px), 0 calc(100% - 3px));
   --notch-5: polygon(0 5px, 5px 5px, 5px 0, calc(100% - 5px) 0, calc(100% - 5px) 5px, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 5px calc(100% - 5px), 0 calc(100% - 5px));
+}
+/* Japonés y chino: letra del sistema, en negrita para que los títulos pesen lo mismo. */
+:root:lang(ja) {
+  --cjk: "Yu Gothic UI", "Hiragino Sans", "Noto Sans CJK JP", "Noto Sans JP", sans-serif;
+}
+:root:lang(zh) {
+  --cjk: "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", "Noto Sans SC", sans-serif;
+}
+:root:is(:lang(ja), :lang(zh)) {
+  --display: "Jersey 15", var(--cjk);
+}
+:root:is(:lang(ja), :lang(zh)) body {
+  font-family: "Rubik Variable", var(--cjk);
+}
+:root:is(:lang(ja), :lang(zh)) :is(h1, h2, h3, .font-display) {
+  font-weight: 700;
+  font-synthesis: none;
 }
 html,
 body,

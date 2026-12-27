@@ -7,6 +7,7 @@ import { Field, FieldTextarea } from "../../ui/Field";
 import { Modal } from "../../ui/dialogs/Modal";
 import { LoadError, Notice } from "../../ui/Status";
 import { toastOk } from "../../utils/tap";
+import { t } from "../../i18n";
 
 /** Lo normal en un modpack; lo personal (mundos, registros, capturas) no se marca solo. */
 const DEFAULT = ["mods", "config", "resourcepacks", "shaderpacks", "defaultconfigs", "kubejs", "scripts", "global_packs"];
@@ -35,7 +36,7 @@ export function ExportDialog({ instance, onClose }: { instance: InstanceRow; onC
     setFailure("");
     const dest = await save({
       defaultPath: `${name.replace(/[/\\:*?"<>|]/g, "_")}-${version}.mrpack`,
-      filters: [{ name: "Modpack de Modrinth", extensions: ["mrpack"] }],
+      filters: [{ name: t("Modpack de Modrinth"), extensions: ["mrpack"] }],
     });
     if (!dest) return;
     setBusy(true);

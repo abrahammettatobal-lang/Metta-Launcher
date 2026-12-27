@@ -13,6 +13,7 @@ import { IconChart } from "../ui/icons";
 import { formatDuration, relativeTime } from "../utils/format";
 import { HistoryList } from "./HistoryPage";
 import { weekTrend } from "../services/stats/format";
+import { locale } from "../i18n";
 
 type Range = "7" | "30" | "90" | "365";
 const WEEKDAYS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
@@ -20,7 +21,7 @@ const WEEKDAYS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado
 /** Barras del periodo. A partir de 90 días se agrupan por semana para que se lean. */
 export function dayBars(days: PlayStats["days"]): Bar[] {
   const date = (iso: string) => new Date(iso + "T12:00:00");
-  const short = (d: Date) => d.toLocaleDateString("es", { day: "numeric", month: "short" });
+  const short = (d: Date) => d.toLocaleDateString(locale(), { day: "numeric", month: "short" });
   if (days.length <= 31) {
     const every = days.length > 10 ? 5 : 1;
     return days.map((d, i) => {
@@ -28,8 +29,8 @@ export function dayBars(days: PlayStats["days"]): Bar[] {
       const last = days.length - 1 - i;
       return {
         key: d.date,
-        tick: last % every ? "" : days.length > 10 ? short(day) : day.toLocaleDateString("es", { weekday: "short" }),
-        label: day.toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" }),
+        tick: last % every ? "" : days.length > 10 ? short(day) : day.toLocaleDateString(locale(), { weekday: "short" }),
+        label: day.toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" }),
         value: d.seconds,
       };
     });

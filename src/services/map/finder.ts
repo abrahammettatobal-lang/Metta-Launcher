@@ -1,5 +1,6 @@
 import type { Found, FoundKind, StoredItem } from "../api/finder";
 import { gameName, plainText, type GameNames } from "../game/gameFiles";
+import { t } from "../../i18n";
 
 export type Group = "items" | "creatures" | "signs" | "spawners" | "unopened";
 
@@ -56,7 +57,7 @@ export function findThings(all: Found[], group: Group, text: string, names: Game
     if (group === "items") {
       const items = wanted.length ? found.items.filter(itemFits) : found.items;
       if (items.length) out.push({ found, items, count: items.reduce((n, i) => n + i.count, 0) });
-    } else if (fits(placeName(names, found), found.text, found.owner)) out.push({ found, items: [], count: 1 });
+    } else if (fits(t(placeName(names, found)), found.text, found.owner)) out.push({ found, items: [], count: 1 });
   }
   return out.sort((a, b) => b.count - a.count);
 }

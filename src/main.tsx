@@ -5,6 +5,7 @@ import "./index.css";
 import "./styles/shell.css";
 import "./styles/lists.css";
 import { App } from "./App";
+import { startLanguage, useLanguage } from "./i18n";
 import { startSky } from "./scenery/sky";
 import { ToastProvider, ToastBridge } from "./ui/Toast";
 import { UpdateProvider } from "./components/UpdateProvider";
@@ -79,6 +80,11 @@ const router = createHashRouter([
   },
 ]);
 
+/** Al cambiar de idioma se vuelve a montar todo: así no queda nada en el anterior. */
+function Screens() {
+  return <RouterProvider key={useLanguage()} router={router} />;
+}
+
 startSky();
 
 const rootEl = document.getElementById("root");
@@ -87,12 +93,12 @@ if (!rootEl) {
   throw new Error("No se encontró #root");
 }
 
-createRoot(rootEl).render(
+void startLanguage().then(() => createRoot(rootEl).render(
   <StrictMode>
     <RootErrorBoundary>
       <BootShell>
-        <RouterProvider router={router} />
+        <Screens />
       </BootShell>
     </RootErrorBoundary>
   </StrictMode>,
-);
+));

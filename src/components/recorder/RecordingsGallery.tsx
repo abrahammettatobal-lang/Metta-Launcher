@@ -6,6 +6,7 @@ import { formatBytes } from "../../utils/format";
 import type { RecordingItem } from "../../services/recorder/recordingsService";
 import { formatDuration } from "../../services/recorder/recorderService";
 import { IconFolder, IconTrash } from "../../ui/icons";
+import { locale } from "../../i18n";
 
 interface RecordingsGalleryProps {
   items: RecordingItem[];
@@ -43,7 +44,7 @@ export function RecordingsGallery({
         case "largest":
           return b.sizeBytes - a.sizeBytes;
         case "name":
-          return a.name.localeCompare(b.name, "es");
+          return a.name.localeCompare(b.name, locale());
         case "newest":
         default:
           return b.createdAt.localeCompare(a.createdAt);
@@ -143,11 +144,11 @@ export function RecordingsGallery({
                 )}
               </button>
               <div className="space-y-2 p-3">
-                <div className="truncate text-[13px] font-medium text-ink">
+                <div translate="no" className="truncate text-[13px] font-medium text-ink">
                   {item.name}
                 </div>
                 <div className="flex flex-wrap gap-2 text-[11.5px] text-ink-muted">
-                  <span>{new Date(item.createdAt).toLocaleString("es")}</span>
+                  <span>{new Date(item.createdAt).toLocaleString(locale())}</span>
                   <span>{formatBytes(item.sizeBytes)}</span>
                 </div>
                 <div className="flex flex-wrap gap-1.5 pt-1">

@@ -21,6 +21,7 @@ import { LoadError, Skeleton } from "../ui/Status";
 import { Topbar } from "../ui/Topbar";
 import { tap, toastOk } from "../utils/tap";
 import "../styles/personalize.css";
+import { t } from "../i18n";
 
 const PAGE = 100;
 type Shown = TextGroup | "splashes" | "changed";
@@ -36,7 +37,7 @@ export function TextsPage() {
 
   const exportPack = () =>
     tap("Exportar textos", async () => {
-      const dest = await saveDialog({ defaultPath: "mis-textos.zip", filters: [{ name: "Paquete de recursos", extensions: ["zip"] }] });
+      const dest = await saveDialog({ defaultPath: "mis-textos.zip", filters: [{ name: t("Paquete de recursos"), extensions: ["zip"] }] });
       if (!dest) return;
       await textExport(path, dest);
       toastOk("Textos exportados", "Es un paquete de recursos normal: se puede compartir.");

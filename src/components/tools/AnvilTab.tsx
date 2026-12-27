@@ -9,6 +9,7 @@ import { Field, FieldSelect } from "../../ui/Field";
 import { Notice } from "../../ui/Status";
 import { copyText } from "../../utils/copy";
 import { ItemPicture, ItemSearch } from "../game/ItemSearch";
+import { locale } from "../../i18n";
 
 const COMMON = ["diamond_sword", "diamond_pickaxe", "diamond_axe", "diamond_shovel", "bow", "crossbow", "trident", "mace", "fishing_rod", "diamond_helmet", "diamond_chestplate", "diamond_leggings", "diamond_boots", "elytra", "shield"].map((i) => `minecraft:${i}`);
 
@@ -21,7 +22,7 @@ export function AnvilTab({ data, names }: { data: GameData; names: GameNames }) 
   const icon = useItemIcons([...COMMON, item, "minecraft:enchanted_book"]);
   const name = (id: string) => gameName(names, "item", id);
   const title = (id: string) => gameName(names, "enchantment", id);
-  const possible = data.enchantments.filter((e) => e.items.includes(item)).sort((a, b) => Number(a.curse) - Number(b.curse) || title(a.id).localeCompare(title(b.id), "es"));
+  const possible = data.enchantments.filter((e) => e.items.includes(item)).sort((a, b) => Number(a.curse) - Number(b.curse) || title(a.id).localeCompare(title(b.id), locale()));
   const chosen = possible.filter((e) => levels[e.id]);
   const books = chosen.map((e) => ({ id: e.id, level: levels[e.id], anvilCost: e.anvilCost }));
   const plan = anvilPlan(books, uses);
@@ -106,7 +107,7 @@ export function AnvilTab({ data, names }: { data: GameData; names: GameNames }) 
               </ol>
               <p className="mt-4 text-[13.5px]">
                 <b className="font-semibold">{plan.levels} niveles en total</b>
-                <span className="text-ink-muted"> · unos {plan.points.toLocaleString("es")} puntos de experiencia</span>
+                <span className="text-ink-muted"> · unos {plan.points.toLocaleString(locale())} puntos de experiencia</span>
               </p>
             </>
           )}

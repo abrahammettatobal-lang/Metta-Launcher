@@ -19,7 +19,7 @@ export default {
     extend: {
       fontFamily: {
         sans: ["Rubik Variable", "Segoe UI", "system-ui", "sans-serif"],
-        display: ['"Jersey 15"', "Rubik Variable", "sans-serif"],
+        display: ["var(--display)"],
         mono: ["Geist Mono Variable", "Consolas", "monospace"],
       },
       colors: {

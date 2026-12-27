@@ -105,7 +105,7 @@ export function PlayersTab({ host }: { host: HostInfo }) {
                 <li key={p.name}>
                   <span className={cx("host-dot", since !== undefined && "running")} />
                   <div className="min-w-0 flex-1">
-                    <b className="truncate">{p.name}</b>
+                    <b translate="no" className="truncate">{p.name}</b>
                     <p>
                       {since !== undefined
                         ? `Jugando · ${formatDuration(Math.max(60, Math.round((now - since) / 1000)))}`

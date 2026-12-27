@@ -1,5 +1,6 @@
 import type { Amount, BiomeChange, BiomeInfo, BuildPlace, ColorPart, Land, OwnBuild, TerrainPlan, Weather } from "../api/terrain";
 import { gameName, pretty, type GameNames } from "../game/gameFiles";
+import { locale } from "../../i18n";
 
 export const terrainLink = (p: { world: string; name: string; version: string; instance: string }) => `/terrain?${new URLSearchParams(p)}`;
 
@@ -97,7 +98,7 @@ export function distanceText(zones: number | null, times: number): string {
   if (zones === null) return "En anillos alrededor del centro del mundo";
   const blocks = (zones * 16) / Math.sqrt(times);
   const round = blocks >= 1000 ? Math.round(blocks / 100) * 100 : blocks >= 200 ? Math.round(blocks / 50) * 50 : Math.max(16, Math.round(blocks / 10) * 10);
-  return `Una cada ${round.toLocaleString("es-ES")} bloques, más o menos`;
+  return `Una cada ${round.toLocaleString(locale())} bloques, más o menos`;
 }
 
 // ─── Cambios ─────────────────────────────────────────────────────────────────

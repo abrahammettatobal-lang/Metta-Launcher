@@ -27,6 +27,7 @@ import { tap, toastOk, toastWarn } from "../utils/tap";
 import type { Found } from "../services/api/finder";
 import "../styles/player.css";
 import "../styles/map.css";
+import { locale, t } from "../i18n";
 
 const MODES: { value: MapMode; label: string }[] = [
   { value: "terrain", label: "Terreno" },
@@ -46,7 +47,7 @@ export function MapPage() {
         <Link to={target.from ?? "/worlds"} className="btn-ghost" aria-label="Volver">
           <IconArrowLeft width={16} height={16} />
         </Link>
-        <h1>{target.name}</h1>
+        <h1 translate="no">{target.name}</h1>
       </div>
       {error ? (
         <LoadError message={error} onRetry={() => void reload()} />
@@ -123,7 +124,7 @@ function Loaded({ target, info, reload }: { target: MapTarget; info: MapInfo; re
       ...hits
         .filter((h) => h.found.dimension === dim.id)
         .slice(0, 250)
-        .map((h, i) => ({ key: `hit-${i}`, name: h.count > 1 ? h.count.toLocaleString("es") : placeName(names, h.found), x: h.found.at[0] + 0.5, z: h.found.at[2] + 0.5, color: "#f2c14e", shape: "structure" as const })),
+        .map((h, i) => ({ key: `hit-${i}`, name: h.count > 1 ? h.count.toLocaleString(locale()) : placeName(names, h.found), x: h.found.at[0] + 0.5, z: h.found.at[2] + 0.5, color: "#f2c14e", shape: "structure" as const })),
     ],
     [overworld, info, marks, dim, people, hits, names],
   );
@@ -176,7 +177,7 @@ function Loaded({ target, info, reload }: { target: MapTarget; info: MapInfo; re
     setPicked({ x: Math.floor(at.x), z: Math.floor(at.z), name: null });
   };
   const exportPng = async () => {
-    const dest = await save({ defaultPath: `${target.name.replace(/[/\\:*?"<>|]/g, "_")} - ${dimensionName(dim.id)}.png`, filters: [{ name: "Imagen", extensions: ["png"] }] });
+    const dest = await save({ defaultPath: `${target.name.replace(/[/\\:*?"<>|]/g, "_")} - ${dimensionName(dim.id)}.png`, filters: [{ name: t("Imagen"), extensions: ["png"] }] });
     if (!dest) return;
     await tap("Guardar el mapa", async () => {
       setExporting(true);

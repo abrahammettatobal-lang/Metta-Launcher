@@ -15,6 +15,7 @@ import { Topbar } from "../ui/Topbar";
 import { IconCopy, IconPencil, IconPlay, IconPlus, IconRefresh, IconServer, IconTrash } from "../ui/icons";
 import { cx } from "../ui/cx";
 import { tap, toastOk } from "../utils/tap";
+import { locale } from "../i18n";
 
 type Statuses = Record<string, ServerStatus | "loading">;
 const EVERY = 60_000;
@@ -189,8 +190,8 @@ function ServerCard({ server, status, canCopy, onPlay, onUp, onDown, onEdit, onC
     <article className="glass server">
       <span className="world-icon">{icon ? <img src={icon} alt="" /> : <IconServer width={24} height={24} />}</span>
       <div className="min-w-0 flex-1">
-        <h2 className="truncate text-[15px] font-semibold">{server.name || server.address}</h2>
-        <p className="truncate font-mono text-[12px] text-ink-faint">{server.address}</p>
+        <h2 translate="no" className="truncate text-[15px] font-semibold">{server.name || server.address}</h2>
+        <p translate="no" className="truncate font-mono text-[12px] text-ink-faint">{server.address}</p>
         <p className={cx("mt-1 line-clamp-2 whitespace-pre-line text-[13px]", st && !st.online ? "text-red-300" : "text-ink-muted")}>
           {!st ? "Consultando…" : st.online ? st.motd || "Sin descripción" : st.error}
         </p>
@@ -202,7 +203,7 @@ function ServerCard({ server, status, canCopy, onPlay, onUp, onDown, onEdit, onC
               className="num"
               title={st.playerSample.length ? st.playerSample.join("\n") : undefined}
             >
-              <b>{st.playersOnline?.toLocaleString("es") ?? "?"}</b> / {st.playersMax?.toLocaleString("es") ?? "?"}
+              <b>{st.playersOnline?.toLocaleString(locale()) ?? "?"}</b> / {st.playersMax?.toLocaleString(locale()) ?? "?"}
             </span>
             <span className="signal" role="img" aria-label={`Latencia ${st.latencyMs ?? "desconocida"} ms`} title={`${st.latencyMs ?? "?"} ms`}>
               {[1, 2, 3, 4, 5].map((n) => (

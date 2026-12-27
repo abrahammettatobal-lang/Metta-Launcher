@@ -1,5 +1,6 @@
 import type { Advancement, PlayerProgress } from "../api/progress";
 import { gameName, type GameNames } from "../game/gameFiles";
+import { locale } from "../../i18n";
 
 export interface Goal {
   advancement: Advancement;
@@ -75,7 +76,7 @@ export function branches(all: Advancement[], player: PlayerProgress | null, name
       open: !a.parent || isDone(a.parent),
       have: done ? a.needs.length : a.needs.length - left.length,
       total: a.needs.length,
-      missing: done || a.needs.length < 2 ? [] : left.map((g) => needName(names, a.id, g[0]!)).sort((x, y) => x.localeCompare(y, "es")),
+      missing: done || a.needs.length < 2 ? [] : left.map((g) => needName(names, a.id, g[0]!)).sort((x, y) => x.localeCompare(y, locale())),
       date: done ? gameDate(reached?.date ?? null) : null,
     });
     branch.done += Number(done);
@@ -98,7 +99,7 @@ export const achieved = (goals: Goal[]) => goals.filter((g) => g.done).sort((a, 
 
 // ─── Estadísticas ────────────────────────────────────────────────────────────
 
-const es = (n: number, digits = 0) => n.toLocaleString("es", { maximumFractionDigits: digits });
+const es = (n: number, digits = 0) => n.toLocaleString(locale(), { maximumFractionDigits: digits });
 
 /** El juego cuenta en ticks (20 por segundo), centímetros y décimas de medio corazón. */
 export function statValue(id: string, n: number): string {

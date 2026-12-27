@@ -114,7 +114,7 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
                     }
                   />
                   <span className="min-w-0 flex-1">
-                    <b className="block truncate">{i.name}</b>
+                    <b translate="no" className="block truncate">{i.name}</b>
                     <small className="block truncate" title={i.gameDir}>
                       {i.warning ??
                         [

@@ -194,7 +194,7 @@ fn list(instance: &Path, game: &Game, version: &str) -> Result<SoundList> {
     build(instance, game, version, &all, own.sounds)?;
     own = choices(instance);
   }
-  let texts = game.texts("es_es").or_else(|| game.texts("en_us")).unwrap_or_default();
+  let texts = game.texts(&crate::gamefiles::chosen_language()).or_else(|| game.texts("en_us")).unwrap_or_default();
   let sounds = all
     .as_object()
     .into_iter()

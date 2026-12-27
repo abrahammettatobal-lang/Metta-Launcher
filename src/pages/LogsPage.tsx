@@ -19,6 +19,7 @@ import { Topbar } from "../ui/Topbar";
 import { IconCopy, IconDownload, IconTrash } from "../ui/icons";
 import { tap, toastOk } from "../utils/tap";
 import { cx } from "../ui/cx";
+import { locale, t } from "../i18n";
 
 type Filter = "all" | "warn" | "error";
 const VISIBLE = 3000;
@@ -83,7 +84,7 @@ export function LogsPage() {
   const exportText = () =>
     tap("Exportar registro", async () => {
       const stamp = new Date().toISOString().slice(0, 19).replace(/:/g, "-");
-      const dest = await save({ defaultPath: `metta-${tab === "game" ? "juego" : "launcher"}-${stamp}.log`, filters: [{ name: "Registro", extensions: ["log", "txt"] }] });
+      const dest = await save({ defaultPath: `metta-${tab === "game" ? "juego" : "launcher"}-${stamp}.log`, filters: [{ name: t("Registro"), extensions: ["log", "txt"] }] });
       if (!dest) return;
       await textExport(dest, text());
       toastOk("Registro guardado", dest);
@@ -179,7 +180,7 @@ export function LogsPage() {
               <select className="field w-auto" aria-label="Instancia" value={only} onChange={(e) => setOnly(e.target.value)}>
                 <option value="">Todas</option>
                 {talking.map((r) => (
-                  <option key={r.id} value={r.id}>
+                  <option translate="no" key={r.id} value={r.id}>
                     {r.name}
                   </option>
                 ))}
@@ -226,7 +227,7 @@ export function LogsPage() {
             .reverse()
             .map((l) => (
               <div key={l.id} className={cx("c-line", l.level === "error" ? "error" : l.level === "warn" ? "warn" : "")}>
-                <time>{new Date(l.ts).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</time>
+                <time>{new Date(l.ts).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</time>
                 <span>
                   [{l.source}] {l.message}
                 </span>
@@ -259,12 +260,12 @@ function Row({ line }: { line: ConsoleLine }) {
   if (line.divider)
     return (
       <div className="c-divider">
-        <span>{line.text}</span>
+        <span translate="no">{line.text}</span>
       </div>
     );
   return (
     <div className={cx("c-line", line.level)}>
-      <span>{line.text}</span>
+      <span translate="no">{line.text}</span>
     </div>
   );
 }

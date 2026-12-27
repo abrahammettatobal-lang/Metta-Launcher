@@ -20,6 +20,7 @@ import { toastOk, toastWarn } from "../utils/tap";
 import "../styles/player.css";
 import "../styles/making.css";
 import "../styles/art.css";
+import { t } from "../i18n";
 
 const SOUNDS = ["mp3", "ogg", "m4a", "flac", "wav", "opus", "aac", "wma"];
 
@@ -54,7 +55,7 @@ export function ArtPage() {
     }
   };
   const addSongs = async () => {
-    const picked = await openDialog({ multiple: true, filters: [{ name: "Música", extensions: SOUNDS }] });
+    const picked = await openDialog({ multiple: true, filters: [{ name: t("Música"), extensions: SOUNDS }] });
     const files = picked === null ? [] : [picked].flat();
     if (!files.length || !made) return;
     await settle();

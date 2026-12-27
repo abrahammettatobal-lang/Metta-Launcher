@@ -11,6 +11,7 @@ import { isTauri } from "@tauri-apps/api/core";
 import { subscribeGameExit, subscribeGameLog } from "./downloads/downloadEvents";
 import { subscribeLaunchProgress, type LaunchPhase } from "./launchProgress";
 import { getRunningGames, subscribeRunningGames } from "./runningGames";
+import { locale } from "../i18n";
 
 export type ConsoleLevel = "info" | "warn" | "error" | "debug" | "launcher";
 
@@ -63,7 +64,7 @@ function schedule() {
 }
 
 function clock(date = new Date()) {
-  return date.toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  return date.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
 /** Nivel según el formato de Minecraft: "[12:00:01] [Render thread/WARN]: …". */

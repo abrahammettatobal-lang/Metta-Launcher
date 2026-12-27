@@ -1,5 +1,6 @@
 import type { RecorderSettings, RecorderStatus } from "../../services/recorder/recorderService";
 import { formatDuration } from "../../services/recorder/recorderService";
+import { locale } from "../../i18n";
 
 interface RecorderOverlayProps {
   settings: RecorderSettings;
@@ -37,7 +38,7 @@ export function RecorderOverlay({ settings, status }: RecorderOverlayProps) {
         )}
         {settings.overlayDate && (
           <div>
-            {now.toLocaleDateString("es", {
+            {now.toLocaleDateString(locale(), {
               day: "2-digit",
               month: "short",
               year: "numeric",
@@ -46,7 +47,7 @@ export function RecorderOverlay({ settings, status }: RecorderOverlayProps) {
         )}
         {settings.overlayTime && (
           <div>
-            {now.toLocaleTimeString("es", {
+            {now.toLocaleTimeString(locale(), {
               hour: "2-digit",
               minute: "2-digit",
               second: "2-digit",

@@ -25,6 +25,7 @@ import "../styles/player.css";
 import "../styles/loot.css";
 import "../styles/making.css";
 import "../styles/newworld.css";
+import { locale, t } from "../i18n";
 
 export function NewWorldPage() {
   const { rows, current, select, loaded } = useInstances();
@@ -35,7 +36,7 @@ export function NewWorldPage() {
     const [choices, game] = await Promise.all([newWorldChoices(version), modGameData(current.id, version)]);
     return { ...choices, items: game?.data.items ?? [] };
   }, [current?.id, version]);
-  const [w, setW] = useState<NewWorld>(EMPTY_WORLD);
+  const [w, setW] = useState<NewWorld>(() => ({ ...EMPTY_WORLD, name: t(EMPTY_WORLD.name) }));
   const [busy, setBusy] = useState(false);
   const back = current ? `/worlds?i=${current.id}` : "/worlds";
 
@@ -127,7 +128,7 @@ function Form({ w, setW, lands, biomes, items, problem, busy, onTerrain }: FormP
   const names = useGameNames();
   const known = useMemo(() => new Set(items), [items]);
   const ideas = useMemo(() => ideasFor(lands, biomes, known), [lands, biomes, known]);
-  const places = useMemo(() => biomes.map((id) => ({ id, name: gameName(names, "biome", id) })).sort((a, b) => a.name.localeCompare(b.name, "es")), [biomes, names]);
+  const places = useMemo(() => biomes.map((id) => ({ id, name: gameName(names, "biome", id) })).sort((a, b) => a.name.localeCompare(b.name, locale())), [biomes, names]);
   const blocks = useMemo(() => items.filter((i) => names[`block.${i.replace(/[:/]/g, ".")}`]), [items, names]);
   const icon = useItemIcons([...ideas.map((i) => `minecraft:${i.icon}`), ...(w.stone ? [w.stone] : [])]);
   const set = (part: Partial<NewWorld>) => setW({ ...w, ...part });

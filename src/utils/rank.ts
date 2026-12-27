@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 /** Búsqueda por palabras sueltas, sin tildes ni mayúsculas, con lo más parecido primero. */
 
 export interface Rankable {
@@ -11,9 +12,9 @@ export const normalize = (s: string) =>
     .toLowerCase()
     .trim();
 
-/** Menor es mejor; `null` si no coincide. */
+/** Menor es mejor; `null` si no coincide. Se busca en el idioma de la interfaz. */
 export function score(label: string, query: string): number | null {
-  const text = normalize(label);
+  const text = normalize(t(label));
   const q = normalize(query);
   if (!q) return 0;
   if (text === q) return 0;

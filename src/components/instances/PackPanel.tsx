@@ -12,6 +12,7 @@ import { LoadError, Notice, Skeleton } from "../../ui/Status";
 import { formatBytes, relativeTime } from "../../utils/format";
 import { tap, toastOk } from "../../utils/tap";
 import { Markdown } from "../../ui/markdown/Markdown";
+import { t } from "../../i18n";
 
 interface Props {
   row: InstanceRow;
@@ -42,7 +43,7 @@ export function PackPanel({ row, locked, dirty, onChanged }: Props) {
     });
   const fromFile = () =>
     work("Abrir el modpack", async () => {
-      const file = await open({ multiple: false, filters: [{ name: "Modpack de Modrinth", extensions: ["mrpack"] }] });
+      const file = await open({ multiple: false, filters: [{ name: t("Modpack de Modrinth"), extensions: ["mrpack"] }] });
       if (typeof file !== "string") return;
       setStep("Comparando con lo que tienes…");
       setReady({ version: null, file, plan: await packPlan(row.instancePath, file) });
@@ -189,8 +190,8 @@ function LinkPack({ row, onLinked }: { row: InstanceRow; onLinked: () => void })
             {hits?.map((h) => (
               <li key={h.projectId}>
                 <span className="min-w-0 flex-1">
-                  <b>{h.title}</b>
-                  <span className="truncate">{h.description}</span>
+                  <b translate="no">{h.title}</b>
+                  <span translate="no" className="truncate">{h.description}</span>
                 </span>
                 <button type="button" className="btn" aria-label={`Es ${h.title}`} onClick={() => setHit(h)}>
                   Es este
@@ -202,7 +203,7 @@ function LinkPack({ row, onLinked }: { row: InstanceRow; onLinked: () => void })
       ) : (
         <>
           <p className="mb-2 text-[13.5px]">
-            ¿Qué versión de <b>{hit.title}</b> instalaste?{" "}
+            ¿Qué versión de <b translate="no">{hit.title}</b> instalaste?{" "}
             <button type="button" className="link" disabled={busy} onClick={() => setHit(null)}>
               Buscar otro
             </button>

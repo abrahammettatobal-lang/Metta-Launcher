@@ -19,6 +19,7 @@ import { formatDuration } from "../../utils/format";
 import { fullPath } from "../../utils/full-path";
 import { tap, toastOk } from "../../utils/tap";
 import "../../styles/diary.css";
+import { locale, t } from "../../i18n";
 
 const PAGE = 15;
 /** Una conversación de horas en un servidor tardaría en dibujarse. */
@@ -61,7 +62,7 @@ function Sessions({ path, name }: { path: string; name: string }) {
   };
   const exportText = () =>
     tap("Guardar el diario", async () => {
-      const dest = await save({ defaultPath: `Diario de ${name.replace(/[/\\:*?"<>|]/g, "_")}.txt`, filters: [{ name: "Texto", extensions: ["txt"] }] });
+      const dest = await save({ defaultPath: `${t(`Diario de ${name.replace(/[/\\:*?"<>|]/g, "_")}`)}.txt`, filters: [{ name: t("Texto"), extensions: ["txt"] }] });
       if (!dest) return;
       await textExport(dest, asText(`Diario de ${name}`, [...shown].reverse()));
       toastOk("Diario guardado");
@@ -105,7 +106,7 @@ function Sessions({ path, name }: { path: string; name: string }) {
       {data.cut && <Notice>Hay partidas más antiguas que no caben aquí. Sus registros siguen en la carpeta de la instancia.</Notice>}
       {searching && shown.length > 0 && (
         <p className="text-[13px] text-ink-muted" role="status">
-          {found === 1 ? "1 coincidencia" : `${found.toLocaleString("es")} coincidencias`} en {shown.length === 1 ? "1 partida" : `${shown.length} partidas`}
+          {found === 1 ? "1 coincidencia" : `${found.toLocaleString(locale())} coincidencias`} en {shown.length === 1 ? "1 partida" : `${shown.length} partidas`}
         </p>
       )}
       {!shown.length && <Empty title="Nada coincide" description={filter === "place" ? "Nadie ha escrito coordenadas en el chat." : "Prueba con otra palabra o con «Todo»."} />}
@@ -128,7 +129,7 @@ function Sessions({ path, name }: { path: string; name: string }) {
 function Total({ value, label }: { value: number; label: string }) {
   return (
     <div>
-      <dd>{value.toLocaleString("es")}</dd>
+      <dd>{value.toLocaleString(locale())}</dd>
       <dt>{label}</dt>
     </div>
   );
@@ -155,7 +156,7 @@ function SessionCard({ shown: { session, events }, open, folder, worlds }: { sho
     <article className="glass p-5">
       <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 className="text-[15px] font-semibold first-letter:uppercase">
-          {start.toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long", ...(start.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) })}
+          {start.toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long", ...(start.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) })}
         </h2>
         <span className="text-[12.5px] text-ink-faint">
           {session.start.slice(11, 16)} · {formatDuration(lasted(session))}
@@ -169,10 +170,10 @@ function SessionCard({ shown: { session, events }, open, folder, worlds }: { sho
           ))}
         </ol>
       )}
-      {visible.length > MAX_LINES && <p className="mt-2 text-[12.5px] text-ink-faint">Y {(visible.length - MAX_LINES).toLocaleString("es")} líneas más: búscalas arriba o guarda el diario como texto.</p>}
+      {visible.length > MAX_LINES && <p className="mt-2 text-[12.5px] text-ink-faint">Y {(visible.length - MAX_LINES).toLocaleString(locale())} líneas más: búscalas arriba o guarda el diario como texto.</p>}
       {!open && said > 0 && (
         <button type="button" className="btn-ghost mt-3" aria-expanded={talk} onClick={() => setTalk((v) => !v)}>
-          {talk ? "Ocultar el chat" : `Ver el chat (${said.toLocaleString("es")})`}
+          {talk ? "Ocultar el chat" : `Ver el chat (${said.toLocaleString(locale())})`}
         </button>
       )}
     </article>
@@ -188,7 +189,7 @@ function Line({ event: e, folder, world }: { event: DiaryEvent; folder: string; 
       <span className="diary-text">
         {e.kind === "chat" ? (
           <>
-            <b className={cx(e.mine && "mine")}>{e.who}</b> {e.text}
+            <b translate="no" className={cx(e.mine && "mine")}>{e.who}</b> <span translate="no">{e.text}</span>
           </>
         ) : e.kind === "screenshot" && !gone && /^[\w.-]+\.png$/.test(e.text) ? (
           <img src={convertFileSrc(`${folder}/${e.text}`)} alt={`Captura ${e.text}`} loading="lazy" decoding="async" onError={() => setGone(true)} />

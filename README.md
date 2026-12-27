@@ -62,6 +62,14 @@ Los instaladores quedan en `src-tauri/target/release/bundle/`. Cómo se publica 
 - `web/`: la página de descargas, en Next.js.
 - `scripts/build-logo.py`: genera el logo y los iconos de todos los sistemas.
 
+## Idiomas
+
+La app sale en el idioma del sistema y se cambia en Ajustes: español, inglés, portugués, francés, alemán, italiano, polaco, turco, ruso, japonés y chino simplificado.
+
+Los textos se escriben en español en el código y se traducen al pintarlos (`src/i18n/`). Cada idioma es un archivo de `src/i18n/locales/`, con el texto en español a la izquierda. El inglés está revisado a mano; los demás son traducción automática con las pantallas principales repasadas.
+
+`node scripts/extract-texts.cjs` dice qué textos faltan por traducir en cada archivo.
+
 ## Datos
 
 La carpeta del launcher es, por defecto, `%USERPROFILE%\MettaLauncher` en Windows o la carpeta de datos de cada sistema. Se puede cambiar en **Ajustes**. La primera vez, la app solo crea ahí el árbol de carpetas (`shared/...` e `instances`) y, si no hay nada elegido, toma el primer Java que encuentre y guarda estas opciones de la JVM (una por línea):

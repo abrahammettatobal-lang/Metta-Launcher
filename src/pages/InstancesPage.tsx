@@ -407,7 +407,7 @@ function InstanceCard({
       <div className="flex items-start gap-4">
         <span className={"specimen inst-block " + mineralClass(row.loaderType)} aria-hidden />
         <div className="min-w-0 flex-1">
-          <button type="button" className="content-title link-title !text-[16px]" onClick={onOpen}>
+          <button translate="no" type="button" className="content-title link-title !text-[16px]" onClick={onOpen}>
             {row.name}
           </button>
           <p className="mt-1 truncate text-[12.5px] text-ink-faint">
@@ -427,7 +427,7 @@ function InstanceCard({
           <IconStar width={17} height={17} filled={meta.favorite} />
         </button>
       </div>
-      {meta.notes.trim() && <p className="mt-3 line-clamp-2 whitespace-pre-line text-[12.5px] text-ink-muted">{meta.notes}</p>}
+      {meta.notes.trim() && <p translate="no" className="mt-3 line-clamp-2 whitespace-pre-line text-[12.5px] text-ink-muted">{meta.notes}</p>}
       <div className="mt-4 flex items-center gap-2">
         <button type="button" className={running ? "btn" : "btn-gold"} disabled={busy} onClick={() => void act()}>
           {running ? <IconStop width={14} height={14} /> : <IconPlay width={14} height={14} />}

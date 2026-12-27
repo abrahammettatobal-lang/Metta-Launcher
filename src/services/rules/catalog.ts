@@ -1,3 +1,5 @@
+import { locale } from "../../i18n";
+
 /**
  * Reglas del juego explicadas. Los nombres salen de mundos reales: hasta la
  * 1.21.10 son como `keepInventory` y desde la 1.21.11, `minecraft:keep_inventory`.
@@ -142,7 +144,7 @@ export function describeRules(rules: Record<string, string>): RuleRow[] {
       };
       return { row, order: hit?.index ?? RULES.length };
     })
-    .sort((a, b) => a.order - b.order || a.row.title.localeCompare(b.row.title, "es"))
+    .sort((a, b) => a.order - b.order || a.row.title.localeCompare(b.row.title, locale()))
     .map((x) => x.row);
 }
 

@@ -229,7 +229,7 @@ function TrashTable({
           {items.map((i) => (
             <tr key={i.id}>
               <td className="max-w-[320px]">
-                <b className="block truncate font-medium">{i.name}</b>
+                <b translate="no" className="block truncate font-medium">{i.name}</b>
                 <small className="block truncate font-mono text-[11.5px] text-ink-faint">{i.original}</small>
               </td>
               <td className="text-ink-muted">{KIND[i.kind] ?? "Archivo"}</td>

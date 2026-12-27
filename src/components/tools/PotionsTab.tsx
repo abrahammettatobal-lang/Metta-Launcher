@@ -6,6 +6,7 @@ import { Card } from "../../ui/Card";
 import { Field } from "../../ui/Field";
 import { IconArrowRight } from "../../ui/icons";
 import { ItemPicture } from "../game/ItemSearch";
+import { t } from "../../i18n";
 
 const EXTRAS = [
   { id: "redstone", text: "Dura más" },
@@ -16,7 +17,7 @@ const EXTRAS = [
 
 export function PotionsTab({ names }: { names: GameNames }) {
   const [text, setText] = useState("");
-  const list = useMemo(() => (text.trim() ? rankBy(POTIONS, text, (p) => `${p.name} ${p.effect}`) : POTIONS), [text]);
+  const list = useMemo(() => (text.trim() ? rankBy(POTIONS, text, (p) => `${t(p.name)} ${t(p.effect)}`) : POTIONS), [text]);
   const icon = useItemIcons([...POTIONS.flatMap((p) => p.steps), ...EXTRAS.map((e) => e.id), "potion", "blaze_powder"].map((i) => `minecraft:${i}`));
   const name = (id: string) => gameName(names, "item", id);
   const picture = (id: string) => <ItemPicture src={icon(`minecraft:${id}`)} name={id === "potion" ? "Botella de agua" : name(id)} />;

@@ -25,6 +25,7 @@ import { Topbar } from "../ui/Topbar";
 import { formatBytes, relativeTime } from "../utils/format";
 import { tap, toastOk } from "../utils/tap";
 import "../styles/hosting.css";
+import { t } from "../i18n";
 
 const FOLDERS: { kind: BedrockFolderKind; label: string }[] = [
   { kind: "worlds", label: "Mundos" },
@@ -196,7 +197,7 @@ function Windows() {
 function World({ world: w, busy, act }: { world: BedrockWorld; busy: boolean; act: (label: string, fn: () => Promise<void>) => Promise<unknown> }) {
   const facts = [w.gameMode, w.difficulty, w.version, w.cheats && "con trucos", w.packs > 0 && (w.packs === 1 ? "1 paquete" : `${w.packs} paquetes`), formatBytes(w.sizeBytes)].filter(Boolean);
   const exportTo = async () => {
-    const dest = await save({ defaultPath: `${w.name.replace(/[/\\:*?"<>|]/g, "_")}.mcworld`, filters: [{ name: "Mundo de Bedrock", extensions: ["mcworld"] }] });
+    const dest = await save({ defaultPath: `${w.name.replace(/[/\\:*?"<>|]/g, "_")}.mcworld`, filters: [{ name: t("Mundo de Bedrock"), extensions: ["mcworld"] }] });
     if (dest)
       await act("Exportar mundo", async () => {
         await bedrockWorldExport(w.path, dest);
@@ -215,7 +216,7 @@ function World({ world: w, busy, act }: { world: BedrockWorld; busy: boolean; ac
     <article className="glass world">
       <span className="world-icon">{w.icon ? <img src={w.icon} alt="" /> : <IconBedrock width={26} height={26} />}</span>
       <div className="min-w-0 flex-1">
-        <h2 className="truncate text-[16px] font-semibold">{w.name}</h2>
+        <h2 translate="no" className="truncate text-[16px] font-semibold">{w.name}</h2>
         <p className="mt-1 text-[12.5px] text-ink-muted">{facts.join(" · ")}</p>
         <p className="mt-1 text-[12.5px] text-ink-faint">
           Jugado {w.lastPlayed ? relativeTime(new Date(w.lastPlayed).toISOString()) : "nunca"}

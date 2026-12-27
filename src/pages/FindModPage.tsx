@@ -106,7 +106,7 @@ function Search({ instance }: { instance: InstanceRow }) {
         <summary>Ver los sospechosos</summary>
         <ul>
           {data.suspects.map((s) => (
-            <li key={s.fileName}>{s.name}</li>
+            <li translate="no" key={s.fileName}>{s.name}</li>
           ))}
         </ul>
       </details>
@@ -143,7 +143,7 @@ function Found({ instance, found, busy, run, onCancel }: FoundProps) {
       {!one && (
         <ul>
           {found.suspects.map((s) => (
-            <li key={s.fileName}>{s.name}</li>
+            <li translate="no" key={s.fileName}>{s.name}</li>
           ))}
         </ul>
       )}

@@ -11,6 +11,7 @@ import { Topbar } from "../ui/Topbar";
 import { IconDownload, IconFolder, IconImage, IconRefresh, IconTrash } from "../ui/icons";
 import { formatBytes } from "../utils/format";
 import { tap, toastOk } from "../utils/tap";
+import { locale } from "../i18n";
 
 const BATCH = 48;
 
@@ -18,7 +19,7 @@ const BATCH = 48;
 export function groupByDay(list: Screenshot[]): { day: string; items: Screenshot[] }[] {
   const out: { day: string; items: Screenshot[] }[] = [];
   for (const s of list) {
-    const day = new Date(s.takenAt).toLocaleDateString("es", { day: "numeric", month: "long", year: "numeric" });
+    const day = new Date(s.takenAt).toLocaleDateString(locale(), { day: "numeric", month: "long", year: "numeric" });
     const last = out.at(-1);
     if (last?.day === day) last.items.push(s);
     else out.push({ day, items: [s] });
@@ -57,7 +58,7 @@ export function ScreenshotsPage() {
               <select className="field w-auto" aria-label="Instancia" value={instance} onChange={(e) => setInstance(e.target.value)}>
                 <option value="">Todas las instancias</option>
                 {[...names].map(([id, name]) => (
-                  <option key={id} value={id}>
+                  <option translate="no" key={id} value={id}>
                     {name}
                   </option>
                 ))}
@@ -147,7 +148,7 @@ function Viewer({
       size="lg"
       title={shot.instanceName}
       description={[
-        new Date(shot.takenAt).toLocaleString("es", { dateStyle: "long", timeStyle: "short" }),
+        new Date(shot.takenAt).toLocaleString(locale(), { dateStyle: "long", timeStyle: "short" }),
         shot.width && `${shot.width} × ${shot.height}`,
         formatBytes(shot.sizeBytes),
       ]

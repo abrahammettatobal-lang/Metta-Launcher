@@ -1,3 +1,5 @@
+import { locale } from "../../i18n";
+
 /** Órdenes de la consola: ayuda al escribir y acciones de un clic. */
 export interface CommandInfo {
   name: string;
@@ -80,7 +82,7 @@ export interface ParsedLine {
 
 /** Separa la hora y el nivel del mensaje en los formatos de Vanilla, Paper y los antiguos. */
 export function parseLine(text: string, at: number): ParsedLine {
-  const time = new Date(at).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+  const time = new Date(at).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
   if (text.startsWith("[Metta] ")) return { time, tone: "metta", text: text.slice(8) };
   const m = /^\[[^\]]*?(\d{1,2}:\d{2}:\d{2})[^\]]*?(?:\s(INFO|WARN|ERROR|FATAL))?\](?:\s*\[[^\]]*?(?:\/(INFO|WARN|ERROR|FATAL|DEBUG))?\])*\s*:?\s?(.*)$/.exec(text);
   const body = m ? m[4]! : text;

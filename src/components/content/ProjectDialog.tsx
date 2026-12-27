@@ -203,7 +203,7 @@ export function ProjectDialog({ projectId, type, instance, installed, onClose, o
               {p.gallery.map((g) => (
                 <figure key={g.url}>
                   <img src={g.url} alt={g.title ?? ""} loading="lazy" referrerPolicy="no-referrer" />
-                  {g.title && <figcaption>{g.title}</figcaption>}
+                  {g.title && <figcaption translate="no">{g.title}</figcaption>}
                 </figure>
               ))}
             </div>

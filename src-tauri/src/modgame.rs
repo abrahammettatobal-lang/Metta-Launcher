@@ -19,8 +19,18 @@ type Inner = zip::ZipArchive<Cursor<Vec<u8>>>;
 pub const LOOT: [&str; 2] = ["loot_table/", "loot_tables/"];
 const MAX_FILE: u64 = 2 * 1024 * 1024;
 const MAX_NESTED: u64 = 48 * 1024 * 1024;
-/// De menos a más importante: el español de España manda y el inglés es el último recurso.
-const LANGS: [&str; 7] = ["en_us", "es_ec", "es_cl", "es_uy", "es_ar", "es_mx", "es_es"];
+/// Variantes de un mismo idioma, de menos a más importante.
+const KIN: [&str; 9] = ["es_ec", "es_cl", "es_uy", "es_ar", "es_mx", "es_es", "pt_pt", "fr_ca", "zh_tw"];
+
+/// Cuánto vale un idioma: manda el de la interfaz, luego sus variantes, y el inglés es el último recurso.
+fn weight(lang: &str, chosen: &str) -> Option<usize> {
+  match lang {
+    l if l == chosen => Some(100),
+    "en_us" => Some(0),
+    l if l.get(..3) == chosen.get(..3) => KIN.iter().position(|k| *k == l).map(|i| i + 1),
+    _ => None,
+  }
+}
 
 /// Un `.jar`, o uno metido dentro de otro.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -32,8 +42,9 @@ struct Source {
 /// Lo que se saca de un mod.
 #[derive(Default)]
 struct Found {
+  lang: String,
   data: Vec<(String, String, Value)>,
-  /// Por idioma, en el orden de `LANGS`.
+  /// Con el peso de su idioma.
   texts: Vec<(usize, serde_json::Map<String, Value>)>,
   items: Vec<String>,
   assets: Vec<(String, Source)>,
@@ -90,7 +101,7 @@ fn scan<R: Read + Seek>(zip: &mut modmeta::Zip<R>, source: &Source, top: bool, o
       "assets" => {
         spaces.insert(space.to_string());
         let lang = rest.strip_prefix("lang/").and_then(|l| l.strip_suffix(".json"));
-        if let Some(at) = lang.and_then(|l| LANGS.iter().position(|x| *x == l)) {
+        if let Some(at) = lang.and_then(|l| weight(l, &out.lang)) {
           if let Some(Value::Object(all)) = read() {
             out.texts.push((at, all));
           }
@@ -128,7 +139,7 @@ fn open_inside<R: Read + Seek>(zip: &mut modmeta::Zip<R>, path: &str) -> Option<
   zip::ZipArchive::new(Cursor::new(raw)).ok()
 }
 
-fn read_jars(jars: &[PathBuf]) -> Library {
+fn read_jars(jars: &[PathBuf], lang: &str) -> Library {
   // Un modpack puede llevar cientos de mods: se leen varios a la vez.
   let threads = std::thread::available_parallelism().map_or(2, |n| n.get()).clamp(1, 8);
   let next = std::sync::atomic::AtomicUsize::new(0);
@@ -139,7 +150,7 @@ fn read_jars(jars: &[PathBuf]) -> Library {
         let at = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let Some(jar) = jars.get(at) else { break };
         let Some(mut zip) = gamefiles::open_jar(jar) else { continue };
-        let mut one = Found::default();
+        let mut one = Found { lang: lang.to_string(), ..Default::default() };
         scan(&mut zip, &Source { jar: jar.clone(), inside: Vec::new() }, true, &mut one);
         if let Ok(mut all) = found.lock() {
           all.push((at, one));
@@ -351,19 +362,20 @@ pub fn files_at(state: &AppState, world: &str, jar: &Path, wanted: &[&str]) -> R
 }
 
 type Stamp = Vec<(PathBuf, u64, Option<std::time::SystemTime>)>;
-static LAST: Mutex<Option<(Stamp, Arc<Library>)>> = Mutex::new(None);
+static LAST: Mutex<Option<(String, Stamp, Arc<Library>)>> = Mutex::new(None);
 
 /// La última instancia consultada se recuerda mientras no cambien sus mods.
 fn library(jars: &[PathBuf]) -> Arc<Library> {
   let stamp: Stamp = jars.iter().map(|p| (p.clone(), p.metadata().map_or(0, |m| m.len()), p.metadata().and_then(|m| m.modified()).ok())).collect();
+  let lang = gamefiles::chosen_language();
   let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
-  if let Some((known, lib)) = &*last {
-    if *known == stamp {
+  if let Some((spoken, known, lib)) = &*last {
+    if *spoken == lang && *known == stamp {
       return lib.clone();
     }
   }
-  let lib = Arc::new(read_jars(jars));
-  *last = Some((stamp, lib.clone()));
+  let lib = Arc::new(read_jars(jars, &lang));
+  *last = Some((lang, stamp, lib.clone()));
   lib
 }
 
@@ -530,7 +542,7 @@ mod tests {
     ]);
     std::fs::write(&path, body).unwrap();
     let vanilla = Files::fake(vec![("recipe/stick", json!({"type":"crafting_shapeless","ingredients":["planks"],"result":"stick"}))]);
-    let lib = read_jars(&[path]);
+    let lib = read_jars(&[path], "es_es");
     assert_eq!((lib.mods, &lib.ids), (1, &ids(&["gears", "lib"])));
     let g = assemble(vanilla, &lib, "1".into());
     assert_eq!(g.data.recipes.iter().map(|r| r.result.as_str()).collect::<Vec<_>>(), ["minecraft:stick", "gears:dust"], "sin lo de mods que no están ni lo de otras versiones");
@@ -558,7 +570,7 @@ mod tests {
       let started = std::time::Instant::now();
       let old = jars.iter().any(|j| j.to_string_lossy().contains("1.20.1"));
       let vanilla = if old { Files::default() } else { Files::load(&game, &gamedata::WANTED).unwrap() };
-      let lib = read_jars(&jars);
+      let lib = read_jars(&jars, "es_es");
       let read = started.elapsed();
       let g = assemble(vanilla, &lib, "x".into());
       let machines = g.data.recipes.iter().filter(|r| r.kind == "machine").count();

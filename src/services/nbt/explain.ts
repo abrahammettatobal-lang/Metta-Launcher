@@ -1,5 +1,6 @@
 /** Qué significa cada dato de un mundo, en palabras normales. */
 import type { NbtFile, NbtKind, NbtStep } from "../api/nbt";
+import { locale } from "../../i18n";
 
 export interface Meaning {
   title: string;
@@ -265,9 +266,9 @@ export const isBox = (k: NbtKind) => k === "compound" || k === "list";
 
 export function sizeText(kind: NbtKind, size: number | null): string {
   const n = size ?? 0;
-  if (kind === "compound") return n === 1 ? "1 dato" : `${n.toLocaleString("es")} datos`;
-  if (kind === "list") return n === 0 ? "vacía" : n === 1 ? "1 cosa" : `${n.toLocaleString("es")} cosas`;
-  return n === 1 ? "1 número" : `${n.toLocaleString("es")} números`;
+  if (kind === "compound") return n === 1 ? "1 dato" : `${n.toLocaleString(locale())} datos`;
+  if (kind === "list") return n === 0 ? "vacía" : n === 1 ? "1 cosa" : `${n.toLocaleString(locale())} cosas`;
+  return n === 1 ? "1 número" : `${n.toLocaleString(locale())} números`;
 }
 
 /** «12 min 30 s» para los valores que se guardan en ticks. */

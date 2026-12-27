@@ -6,6 +6,7 @@ import { Empty } from "../ui/Empty";
 import { LoadError, Skeleton } from "../ui/Status";
 import { IconClock } from "../ui/icons";
 import { formatDuration } from "../utils/format";
+import { locale } from "../i18n";
 
 /** Partidas una a una; pestaña de Actividad. */
 export function HistoryList() {
@@ -22,7 +23,7 @@ export function HistoryList() {
           <thead>
             <tr>
               <th>Instancia</th>
-              <th>Inicio</th>
+              <th>Empezó</th>
               <th className="!text-right">Duración</th>
               <th>Resultado</th>
             </tr>
@@ -51,8 +52,8 @@ function HistoryRow({ row }: { row: LaunchHistoryRow }) {
   return (
     <tr>
       <td className="font-medium">{row.instanceName ?? "Instancia eliminada"}</td>
-      <td className="text-ink-muted" title={new Date(row.startedAt).toLocaleString("es")}>
-        {new Date(row.startedAt).toLocaleString("es", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+      <td className="text-ink-muted" title={new Date(row.startedAt).toLocaleString(locale())}>
+        {new Date(row.startedAt).toLocaleString(locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
       </td>
       <td className="num !text-right text-ink-muted">{seconds === null ? "—" : formatDuration(seconds)}</td>
       <td>

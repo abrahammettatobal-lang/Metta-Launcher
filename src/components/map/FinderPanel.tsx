@@ -8,6 +8,7 @@ import { cx } from "../../ui/cx";
 import { IconArrowLeft } from "../../ui/icons";
 import { LoadError, Skeleton } from "../../ui/Status";
 import { ItemPicture } from "../game/ItemSearch";
+import { locale } from "../../i18n";
 
 interface Props {
   world: string;
@@ -76,7 +77,7 @@ export function FinderPanel({ world, names, dimension, from, selected, onSelect,
       ) : overview ? (
         <>
           <p className="map-note">
-            Guardas {total.toLocaleString("es")} objetos en {hits.length.toLocaleString("es")} sitios.
+            Guardas {total.toLocaleString(locale())} objetos en {hits.length.toLocaleString(locale())} sitios.
           </p>
           <ul className="finder-list">
             {sum.slice(0, SHOWN).map(([id, n]) => (
@@ -85,7 +86,7 @@ export function FinderPanel({ world, names, dimension, from, selected, onSelect,
                   <ItemPicture src={icon(id)} name={gameName(names, "item", id)} />
                   <span>
                     <b>{gameName(names, "item", id)}</b>
-                    <small>{n.toLocaleString("es")}</small>
+                    <small>{n.toLocaleString(locale())}</small>
                   </span>
                 </button>
               </li>
@@ -96,7 +97,7 @@ export function FinderPanel({ world, names, dimension, from, selected, onSelect,
         <>
           <div className="finder-sum">
             <p className="map-note" aria-live="polite">
-              {group === "items" ? `${total.toLocaleString("es")} en ${hits.length} ${hits.length === 1 ? "sitio" : "sitios"}` : `${hits.length.toLocaleString("es")} en total`}
+              {group === "items" ? `${total.toLocaleString(locale())} en ${hits.length} ${hits.length === 1 ? "sitio" : "sitios"}` : `${hits.length.toLocaleString(locale())} en total`}
             </p>
             {group === "items" && hits.length > 1 && (
               <button type="button" className={cx("chip", near && "on")} aria-pressed={near} onClick={() => setNear(!near)}>
@@ -115,14 +116,14 @@ export function FinderPanel({ world, names, dimension, from, selected, onSelect,
                       {h.items.length > 0 && `${placeName(names, h.found)}${h.items[0].inside ? ` › ${gameName(names, "item", h.items[0].inside)}` : ""} · `}
                       {h.found.owner && `de ${h.found.owner} · `}
                       {h.found.at.join(" ")}
-                      {h.found.dimension === dimension ? ` · a ${distance(h.found, from.x, from.z).toLocaleString("es")} bloques` : ` · ${dimensionName(h.found.dimension)}`}
+                      {h.found.dimension === dimension ? ` · a ${distance(h.found, from.x, from.z).toLocaleString(locale())} bloques` : ` · ${dimensionName(h.found.dimension)}`}
                     </small>
                   </span>
                 </button>
               </li>
             ))}
           </ul>
-          {hits.length > SHOWN && <p className="map-note">Se muestran {SHOWN} de {hits.length.toLocaleString("es")}. Escribe algo más concreto para ver el resto.</p>}
+          {hits.length > SHOWN && <p className="map-note">Se muestran {SHOWN} de {hits.length.toLocaleString(locale())}. Escribe algo más concreto para ver el resto.</p>}
         </>
       )}
       {data && (
@@ -141,5 +142,5 @@ export function FinderPanel({ world, names, dimension, from, selected, onSelect,
 function describe(h: Hit, names: GameNames): string {
   const [first, ...rest] = h.items;
   const label = first.name ? `«${first.name}»` : gameName(names, "item", first.id);
-  return `${first.count > 1 ? `${first.count.toLocaleString("es")} × ` : ""}${label}${rest.length ? ` y ${rest.length} más` : ""}`;
+  return `${first.count > 1 ? `${first.count.toLocaleString(locale())} × ` : ""}${label}${rest.length ? ` y ${rest.length} más` : ""}`;
 }

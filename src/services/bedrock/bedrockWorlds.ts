@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { locale } from "../../i18n";
 
 export interface BedrockWorld {
   path: string;
@@ -50,5 +51,5 @@ export function importedSummary(items: BedrockImported[]): string {
     .map((kind) => [kind, items.filter((i) => i.kind === kind).length] as const)
     .filter(([, n]) => n > 0)
     .map(([kind, n]) => `${n} ${KINDS[kind][n === 1 ? 0 : 1]}`);
-  return new Intl.ListFormat("es").format(parts);
+  return new Intl.ListFormat(locale()).format(parts);
 }

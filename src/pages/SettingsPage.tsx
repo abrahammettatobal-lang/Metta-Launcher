@@ -12,6 +12,7 @@ import { checkAppUpdate, type AppUpdateStatus } from "../services/updateService"
 import { MemorySlider } from "../components/instances/MemorySlider";
 import { useUpdater } from "../components/UpdateProvider";
 import { useAsync } from "../hooks/useAsync";
+import { LANGUAGES, setLanguage, useLanguage, useLanguageChoice, type LanguageChoice } from "../i18n";
 import { setSkyMode, useSkyMode, type SkyMode } from "../scenery/sky";
 import { Card } from "../ui/Card";
 import { cx } from "../ui/cx";
@@ -97,6 +98,7 @@ function Form({ saved, onSaved }: { saved: Settings; onSaved: (s: Settings) => v
         </div>
 
         <div className="space-y-5">
+          <LanguageCard unsaved={changes > 0} />
           <SkyCard />
           <Card title="Mientras juegas">
             <div className="divide-y divide-line">
@@ -185,6 +187,33 @@ function SkyCard() {
           </button>
         ))}
       </div>
+    </Card>
+  );
+}
+
+/** Se aplica en el momento. Cada idioma se escribe en el suyo para poder encontrarlo. */
+function LanguageCard({ unsaved }: { unsaved: boolean }) {
+  const choice = useLanguageChoice();
+  const language = useLanguage();
+  const change = (next: LanguageChoice) =>
+    tap("Cambiar el idioma", async () => {
+      // La pantalla se vuelve a montar y perdería lo que no se ha guardado.
+      if (unsaved && !(await ask.confirm({ title: "¿Cambiar el idioma sin guardar?", message: "Los cambios en los ajustes se perderán.", confirmLabel: "Cambiar sin guardar", danger: true }))) return;
+      await setLanguage(next);
+    });
+  return (
+    <Card title="Idioma">
+      <FieldSelect label="Idioma del launcher" value={choice} onChange={(e) => void change(e.target.value as LanguageChoice)} hint="El del juego se cambia dentro de Minecraft.">
+        <option value="auto">El del sistema</option>
+        {LANGUAGES.map((l) => (
+          <option key={l.id} value={l.id} lang={l.id} translate="no">
+            {l.name}
+          </option>
+        ))}
+      </FieldSelect>
+      {language !== "es" && language !== "en" && (
+        <p className="mt-3 text-[13px] text-ink-muted">Traducción automática: solo están repasadas a mano las pantallas principales. Puede tener fallos.</p>
+      )}
     </Card>
   );
 }

@@ -4,6 +4,7 @@ import { atLeast } from "../tools/give";
 import { attributeId, attributeInfo, effectName, effectNumber, INSTANT } from "./attributes";
 import { NATIVE, WORN } from "./base";
 import { byte, double, float, ints, short, snbt, type Nbt } from "./snbt";
+import { locale } from "../../i18n";
 
 export interface Power {
   id: string;
@@ -205,7 +206,7 @@ export const itemTitle = (it: OwnItem, names: GameNames) => plainName(it.name) |
 /** Lo que hace, en una línea por cosa, como en el recuadro del juego. */
 export function powerText(p: Power): string {
   const n = Math.round(p.amount * 100) / 100;
-  return `${n < 0 ? "−" : "+"}${Math.abs(n).toLocaleString("es")}${p.percent ? " %" : ""} ${attributeInfo(p.id).label}`;
+  return `${n < 0 ? "−" : "+"}${Math.abs(n).toLocaleString(locale())}${p.percent ? " %" : ""} ${attributeInfo(p.id).label}`;
 }
 export function effectText(e: Effect): string {
   const level = e.level > 1 ? ` ${e.level}` : "";

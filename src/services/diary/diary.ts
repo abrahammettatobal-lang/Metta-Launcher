@@ -1,5 +1,6 @@
 /** Filtros, resumen y texto del diario de partidas. */
 import type { DiaryEvent, DiarySession, EventKind } from "../api/diary";
+import { locale } from "../../i18n";
 
 export type DiaryFilter = "all" | "chat" | "advancement" | "death" | "screenshot" | "place";
 
@@ -143,7 +144,7 @@ export function eventText(e: DiaryEvent): string {
 /** Para guardarlo en un archivo de texto. */
 export function asText(title: string, shown: Shown[]): string {
   const days = shown.map(({ session, events }) => {
-    const head = `${new Date(session.start).toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}${placesOf(session).length ? ` · ${placesOf(session).join(", ")}` : ""}`;
+    const head = `${new Date(session.start).toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long", year: "numeric" })}${placesOf(session).length ? ` · ${placesOf(session).join(", ")}` : ""}`;
     return [head, ...events.map((e) => `  ${e.at.slice(11, 16)}  ${eventText(e)}`)].join("\n");
   });
   return `${title}\n\n${days.join("\n\n")}\n`;

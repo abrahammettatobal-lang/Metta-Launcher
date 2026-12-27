@@ -1,4 +1,5 @@
 import { gameName, plainText, pretty, type GameNames } from "../game/gameFiles";
+import { t as translate } from "../../i18n";
 
 export const FOLDERS: { id: string; label: string }[] = [
   { id: "block", label: "Bloques" },
@@ -54,7 +55,7 @@ export function findTextures(all: string[], names: GameNames, folder: string | n
   });
   if (!words.length) return rows;
   return rows
-    .map((t) => ({ t, name: plainText(textureName(names, t)), id: t.replace(/[_/]/g, " ") }))
+    .map((t) => ({ t, name: plainText(translate(textureName(names, t))), id: t.replace(/[_/]/g, " ") }))
     .filter(({ name, id }) => words.every((w) => name.includes(w) || id.includes(w)))
     .sort((a, b) => Number(b.name.startsWith(words[0]!)) - Number(a.name.startsWith(words[0]!)) || a.name.length - b.name.length)
     .map(({ t }) => t);

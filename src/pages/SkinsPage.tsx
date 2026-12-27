@@ -174,7 +174,7 @@ export function SkinsPage() {
           <div className="skin-worn">
             {mine ? <Figure skin={mine} width={150} height={230} walk /> : <div className="skin-none">{now.loading ? "" : <IconUser width={34} height={34} />}</div>}
             <div>
-              <h2>{account.username}</h2>
+              <h2 translate="no">{account.username}</h2>
               <p>{mine ? `Lleva «${mine.name}».` : now.loading ? "Mirando qué lleva…" : account.kind === "microsoft" ? "No se pudo ver qué skin lleva ahora." : "Lleva la que le da el juego."}</p>
               <p>{account.kind === "microsoft" ? "La skin que te pongas la verán todos los jugadores." : "Con un perfil local solo ves tú la skin. Otros la ven si el servidor tiene un plugin de skins."}</p>
               <div className="mt-4 flex flex-wrap gap-2">
@@ -218,7 +218,7 @@ export function SkinsPage() {
                   <Figure skin={s} width={120} height={186} />
                 </button>
                 <div className="skin-title">
-                  <span title={s.name}>{s.name}</span>
+                  <span translate="no" title={s.name}>{s.name}</span>
                   <Menu
                     label={`Más sobre ${s.name}`}
                     items={[

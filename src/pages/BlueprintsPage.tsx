@@ -20,6 +20,7 @@ import { tap, toastOk } from "../utils/tap";
 import "../styles/map.css";
 import "../styles/player.css";
 import "../styles/blueprint.css";
+import { t } from "../i18n";
 
 const FORMATS: { value: BlueprintFormat; label: string }[] = [
   { value: "litematic", label: "Guardar para Litematica" },
@@ -37,7 +38,7 @@ export function BlueprintsPage() {
   const add = () =>
     tap("Añadir plano", async () => {
       if (!path) return;
-      const source = await openDialog({ filters: [{ name: "Planos", extensions: ["litematic", "schem", "schematic", "nbt"] }] });
+      const source = await openDialog({ filters: [{ name: t("Planos"), extensions: ["litematic", "schem", "schematic", "nbt"] }] });
       if (typeof source !== "string") return;
       const added = await blueprintImport(path, source);
       await reload();
@@ -89,7 +90,7 @@ export function BlueprintsPage() {
               <button type="button" onClick={() => open(b.file)}>
                 <IconBlueprint width={20} height={20} />
                 <span>
-                  <b>{b.name}</b>
+                  <b translate="no">{b.name}</b>
                   <small>{origin(b.file)}</small>
                 </span>
                 <small className="num">

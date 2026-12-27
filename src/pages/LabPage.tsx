@@ -35,6 +35,7 @@ import { Topbar } from "../ui/Topbar";
 import { IconFlask, IconPlay } from "../ui/icons";
 import { cx } from "../ui/cx";
 import { tap, toastOk, toastWarn } from "../utils/tap";
+import { t as translate } from "../i18n";
 
 export function LabPage() {
   const nav = useNavigate();
@@ -94,7 +95,7 @@ function Lab({ row }: { row: InstanceRow }) {
     return TWEAKS.filter(
       (t) =>
         data?.available.has(t.id) &&
-        (q ? `${t.name} ${t.what}`.toLowerCase().includes(q) : !group || t.group === group),
+        (q ? `${translate(t.name)} ${translate(t.what)}`.toLowerCase().includes(q) : !group || t.group === group),
     );
   }, [data, group, query]);
 
@@ -244,7 +245,7 @@ function Lab({ row }: { row: InstanceRow }) {
                   const on = usable.every(([t, v]) => recipe.tweaks[t] === v);
                   return (
                     <button key={p.id} type="button" className={cx("option-card", on && "on")} aria-pressed={on} onClick={() => (on ? removePack(p.id) : applyPack(p.id))}>
-                      <b>{p.name}</b>
+                      <b translate="no">{p.name}</b>
                       <span>{p.what}</span>
                     </button>
                   );

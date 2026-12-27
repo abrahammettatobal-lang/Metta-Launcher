@@ -13,6 +13,7 @@ import { Menu } from "../../ui/Menu";
 import { Notice } from "../../ui/Status";
 import { ItemPicture, ItemSearch } from "../game/ItemSearch";
 import { Num, Switch } from "../making/bits";
+import { locale } from "../../i18n";
 
 interface Props {
   version: string;
@@ -21,7 +22,7 @@ interface Props {
   onSave: (f: Favourite) => void;
 }
 
-const byName = (a: Findable, b: Findable) => a.name.localeCompare(b.name, "es");
+const byName = (a: Findable, b: Findable) => a.name.localeCompare(b.name, locale());
 const creatureName = (names: GameNames, id: string) => names[`entity.${id.replace(/[:/]/g, ".")}`] ?? pretty(id);
 
 export function CommandBuilder({ version, names, items, onSave }: Props) {

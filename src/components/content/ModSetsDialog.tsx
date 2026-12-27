@@ -82,7 +82,7 @@ export function ModSetsDialog({ instance, locked, onClose, onChange }: Props) {
           {data.map((s) => (
             <li key={s.name} className="flex items-center gap-4 py-3">
               <div className="min-w-0 flex-1">
-                <b className="text-[14px] font-medium">{s.name}</b>
+                <b translate="no" className="text-[14px] font-medium">{s.name}</b>
                 <p className="mt-0.5 text-[12.5px] text-ink-muted">
                   {s.on === 1 ? "1 mod" : `${s.on} mods`}. {changesText(s)}
                 </p>

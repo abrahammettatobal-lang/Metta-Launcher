@@ -17,6 +17,7 @@
     "@fontsource-variable/geist-mono": "^5.3.1",
     "@fontsource-variable/rubik": "^6.0.0",
     "@fontsource/jersey-15": "^6.0.0",
+    "@fontsource/pixelify-sans": "^6.0.0",
     "@tauri-apps/api": "^2.5.0",
     "@tauri-apps/plugin-dialog": "^2.2.2",
     "@tauri-apps/plugin-opener": "^2.2.6",

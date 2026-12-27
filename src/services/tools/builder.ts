@@ -4,6 +4,7 @@ import { component, textValue } from "../making/items";
 import { byte, ints, quoted, snbt, type Nbt } from "../making/snbt";
 import { structureName } from "../map/places";
 import { atLeast, giveCommand } from "./give";
+import { locale } from "../../i18n";
 
 /** Comandos que se hacen rellenando casillas, con la escritura de cada versión del juego. */
 
@@ -248,7 +249,7 @@ export const KINDS: CommandKind[] = [
     },
     problem: (v) => {
       const total = Number(v.wide) * Number(v.high) * Number(v.deep);
-      return total > 32768 ? `Son ${total.toLocaleString("es")} bloques y el juego solo cambia 32.768 de una vez. Hazlo más pequeño o en varias partes.` : null;
+      return total > 32768 ? `Son ${total.toLocaleString(locale())} bloques y el juego solo cambia 32.768 de una vez. Hazlo más pequeño o en varias partes.` : null;
     },
   },
   {

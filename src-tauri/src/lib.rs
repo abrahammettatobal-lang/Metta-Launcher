@@ -1243,6 +1243,7 @@ pub fn run() {
       gamedata::game_data,
       gamedata::game_items,
       gamefiles::game_names,
+      gamefiles::set_language,
       modgame::mod_game_data,
       modgame::mod_names,
       gamefiles::game_icons,

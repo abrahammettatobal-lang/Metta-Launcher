@@ -60,8 +60,9 @@ import {
 } from "../ui/icons";
 import { formatBytes, loaderLabel, relativeTime } from "../utils/format";
 import { tap, toastOk, toastWarn } from "../utils/tap";
+import { locale, t } from "../i18n";
 
-const ZIP = [{ name: "Mundo en ZIP", extensions: ["zip"] }];
+const zipOnly = () => [{ name: t("Mundo en ZIP"), extensions: ["zip"] }];
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export function WorldsPage() {
@@ -94,7 +95,7 @@ export function WorldsPage() {
 
   const importWorld = async () => {
     if (!path) return;
-    const file = await open({ multiple: false, filters: ZIP });
+    const file = await open({ multiple: false, filters: zipOnly() });
     if (typeof file !== "string") return;
     await act("Importar mundo", async () => {
       const folder = await worldImport(path, file);
@@ -265,7 +266,7 @@ function WorldCard({ world: w, instance, others, lastBackup, disabled, locked, a
     }
   };
   const exportZip = async () => {
-    const dest = await save({ defaultPath: `${w.name.replace(/[/\\:*?"<>|]/g, "_")}.zip`, filters: ZIP });
+    const dest = await save({ defaultPath: `${w.name.replace(/[/\\:*?"<>|]/g, "_")}.zip`, filters: zipOnly() });
     if (dest) {
       await act("Exportar mundo", async () => {
         await worldExport(path, w.folder, dest);
@@ -289,7 +290,7 @@ function WorldCard({ world: w, instance, others, lastBackup, disabled, locked, a
         {w.iconPath ? <img src={convertFileSrc(w.iconPath)} alt="" /> : <IconGlobe width={26} height={26} />}
       </span>
       <div className="min-w-0 flex-1">
-        <h2 className="truncate text-[16px] font-semibold">{w.name}</h2>
+        <h2 translate="no" className="truncate text-[16px] font-semibold">{w.name}</h2>
         <p className="mt-1 text-[12.5px] text-ink-muted">{facts.join(" · ")}</p>
         <p className="mt-1 text-[12.5px] text-ink-faint">
           Jugado {w.lastPlayed ? relativeTime(new Date(w.lastPlayed).toISOString()) : "nunca"} ·{" "}
@@ -413,7 +414,7 @@ function BackupList({
           {backups.map((b) => (
             <tr key={b.fileName}>
               <td className="font-medium">{b.world}</td>
-              <td className="text-ink-muted" title={new Date(b.createdAt).toLocaleString("es")}>
+              <td className="text-ink-muted" title={new Date(b.createdAt).toLocaleString(locale())}>
                 {relativeTime(b.createdAt)}
                 {b.auto && " · automática"}
               </td>
@@ -474,7 +475,7 @@ function DatapacksDialog({
   );
   const add = () =>
     tap("Añadir paquete de datos", async () => {
-      const files = await open({ multiple: true, filters: [{ name: "Paquete de datos", extensions: ["zip"] }] });
+      const files = await open({ multiple: true, filters: [{ name: t("Paquete de datos"), extensions: ["zip"] }] });
       if (!files) return;
       try {
         for (const f of files) await datapackAdd(instancePath, world.folder, f);
@@ -500,7 +501,7 @@ function DatapacksDialog({
         {data?.map((d) => (
           <li key={d.fileName} className="glass-soft flex items-center gap-3 px-4 py-3">
             <span className="min-w-0 flex-1">
-              <b className="block truncate text-[13.5px]">{d.fileName}</b>
+              <b translate="no" className="block truncate text-[13.5px]">{d.fileName}</b>
               <small className="block truncate text-ink-faint">
                 {[d.description, formatBytes(d.sizeBytes), !d.enabled && "Desactivado en el mundo"].filter(Boolean).join(" · ")}
               </small>

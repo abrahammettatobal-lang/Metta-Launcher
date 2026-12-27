@@ -8,6 +8,7 @@ import { FieldSelect } from "../../ui/Field";
 import { IconUndo, IconX } from "../../ui/icons";
 import { ItemPicture } from "../game/ItemSearch";
 import { Times } from "./Times";
+import { locale } from "../../i18n";
 
 export function Biomes({ land, plan, onChange }: { land: Land; plan: TerrainPlan; onChange: (p: TerrainPlan) => void }) {
   const names = useGameNames();
@@ -16,7 +17,7 @@ export function Biomes({ land, plan, onChange }: { land: Land; plan: TerrainPlan
   const groups = useMemo(() => {
     const want = plainText(text.trim());
     const all = land.biomes.map((b) => ({ ...b, name: gameName(names, "biome", b.id) })).filter((b) => plainText(b.name).includes(want));
-    all.sort((a, b) => a.name.localeCompare(b.name, "es"));
+    all.sort((a, b) => a.name.localeCompare(b.name, locale()));
     return (Object.keys(PLACES) as (keyof typeof PLACES)[]).map((place) => ({ place, rows: all.filter((b) => b.place === place) })).filter((g) => g.rows.length);
   }, [land, names, text]);
   const row = (id: string, name: string) => {
@@ -60,7 +61,7 @@ function Editor({ land, plan, biome, onChange }: { land: Land; plan: TerrainPlan
   const icon = useItemIcons(rows.map((r) => `${r.id}_spawn_egg`));
   const outside = info?.place === "nether" || info?.place === "end";
   const others = useMemo(
-    () => Object.keys(land.mobs).filter((id) => !rows.some((r) => r.id === id)).map((id) => ({ id, name: mobName(names, id) })).sort((a, b) => a.name.localeCompare(b.name, "es")),
+    () => Object.keys(land.mobs).filter((id) => !rows.some((r) => r.id === id)).map((id) => ({ id, name: mobName(names, id) })).sort((a, b) => a.name.localeCompare(b.name, locale())),
     [land, names, rows.length],
   );
   const kinds = [

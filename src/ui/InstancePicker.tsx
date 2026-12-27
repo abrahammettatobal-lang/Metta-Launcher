@@ -15,7 +15,7 @@ export function InstancePicker({ rows, current, onSelect }: Props) {
     <label className="picker">
       <span className={"picker-block " + mineralClass(current.loaderType)} aria-hidden />
       <span className="picker-text">
-        <b>{current.name}</b>
+        <b translate="no">{current.name}</b>
         <small>
           {loaderLabel(current.loaderType)} {current.minecraftVersion}
         </small>

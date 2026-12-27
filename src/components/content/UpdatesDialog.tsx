@@ -91,7 +91,7 @@ export function UpdatesDialog({
                 />
                 <ContentIcon url={u.iconUrl} size={36} />
                 <span className="min-w-0 flex-1">
-                  <b className="block truncate">{u.title}</b>
+                  <b translate="no" className="block truncate">{u.title}</b>
                   <small className="block truncate">
                     {u.currentVersion} → {u.newVersion.versionNumber} · {relativeTime(u.newVersion.datePublished)}
                     {u.newVersion.versionType !== "release" && ` · ${releaseLabel[u.newVersion.versionType]}`}

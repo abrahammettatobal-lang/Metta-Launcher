@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { describeRules, presetChanges, rawValue, RULE_GROUPS, RULE_PRESETS, type RuleRow } from "../../services/rules/catalog";
 import { Empty } from "../../ui/Empty";
 import { Toggle } from "../../ui/Toggle";
+import { t } from "../../i18n";
 
 interface Props {
   rules: Record<string, string>;
@@ -20,7 +21,7 @@ export function RulesPanel({ rules, onChange, empty = "Este mundo todavía no gu
   const [query, setQuery] = useState("");
   const rows = useMemo(() => describeRules(rules), [rules]);
   const q = fold(query.trim());
-  const shown = q ? rows.filter((r) => fold(`${r.title} ${r.help} ${r.key}`).includes(q)) : rows;
+  const shown = q ? rows.filter((r) => fold(`${t(r.title)} ${t(r.help)} ${r.key}`).includes(q)) : rows;
   const groups = [...RULE_GROUPS, { id: "mods" as const, label: "De mods y otras" }]
     .map((g) => ({ ...g, rows: shown.filter((r) => r.group === g.id) }))
     .filter((g) => g.rows.length);

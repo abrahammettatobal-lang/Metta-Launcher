@@ -16,6 +16,7 @@ import { Notice } from "../../ui/Status";
 import { copyText } from "../../utils/copy";
 import { tap, toastOk } from "../../utils/tap";
 import { Num, Switch } from "../making/bits";
+import { locale } from "../../i18n";
 
 interface Props {
   land: Land;
@@ -95,9 +96,9 @@ export function Builds({ land, plan, world, version, instance, settle, onChange 
 function BuildCard({ land, build: b, onChange, onRemove }: { land: Land; build: OwnBuild; onChange: (b: OwnBuild) => void; onRemove: () => void }) {
   const names = useGameNames();
   const set = (part: Partial<OwnBuild>) => onChange({ ...b, ...part });
-  const biomes = useMemo(() => biomesFor(land, b.place).map((x) => ({ id: x.id, name: biomeName(names, x.id) })).sort((x, y) => x.name.localeCompare(y.name, "es")), [land, b.place, names]);
-  const loot = useMemo(() => land.loot.map((id) => ({ id, name: tableName(names, id) })).sort((x, y) => x.name.localeCompare(y.name, "es")), [land, names]);
-  const mobs = useMemo(() => Object.keys(land.mobs).map((id) => ({ id, name: mobName(names, id) })).sort((x, y) => x.name.localeCompare(y.name, "es")), [land, names]);
+  const biomes = useMemo(() => biomesFor(land, b.place).map((x) => ({ id: x.id, name: biomeName(names, x.id) })).sort((x, y) => x.name.localeCompare(y.name, locale())), [land, b.place, names]);
+  const loot = useMemo(() => land.loot.map((id) => ({ id, name: tableName(names, id) })).sort((x, y) => x.name.localeCompare(y.name, locale())), [land, names]);
+  const mobs = useMemo(() => Object.keys(land.mobs).map((id) => ({ id, name: mobName(names, id) })).sort((x, y) => x.name.localeCompare(y.name, locale())), [land, names]);
   const inside = b.guards === null ? "usual" : b.guards.length ? "own" : "none";
   const every = FREQUENCIES.some((f) => f.every === b.every) ? b.every : 28;
   const remove = async () => {

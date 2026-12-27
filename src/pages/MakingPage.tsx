@@ -28,6 +28,7 @@ import { tap, toastOk } from "../utils/tap";
 import "../styles/player.css";
 import "../styles/loot.css";
 import "../styles/making.css";
+import { t } from "../i18n";
 
 /** Los nombres y dibujos salen también de los mods de ese mundo. */
 export function MakingPage() {
@@ -90,7 +91,7 @@ function MakingOfWorld() {
   const exportPack = () =>
     tap("Exportar creaciones", async () => {
       await settle();
-      const dest = await saveDialog({ defaultPath: `creaciones-${name}.zip`, filters: [{ name: "Paquete de datos", extensions: ["zip"] }] });
+      const dest = await saveDialog({ defaultPath: `creaciones-${name}.zip`, filters: [{ name: t("Paquete de datos"), extensions: ["zip"] }] });
       if (!dest) return;
       await makingExport(world, dest);
       toastOk("Creaciones exportadas", "Se puede poner en otro mundo o en un servidor como paquete de datos.");

@@ -8,6 +8,7 @@ import { Modal } from "../../ui/dialogs/Modal";
 import { IconPlay, IconStop } from "../../ui/icons";
 import { Tabs } from "../../ui/Tabs";
 import { tap, toastOk } from "../../utils/tap";
+import { t } from "../../i18n";
 
 interface Props {
   instance: string;
@@ -49,7 +50,7 @@ export function SoundDialog({ instance, version, sound, all, saved, running, onC
     });
   const pickFile = () =>
     tap("Elegir el sonido", async () => {
-      const path = await open({ filters: [{ name: "Sonidos", extensions: ["ogg", "mp3", "wav", "flac", "m4a", "opus", "aac"] }] });
+      const path = await open({ filters: [{ name: t("Sonidos"), extensions: ["ogg", "mp3", "wav", "flac", "m4a", "opus", "aac"] }] });
       if (typeof path !== "string") return;
       setBusy(true);
       try {

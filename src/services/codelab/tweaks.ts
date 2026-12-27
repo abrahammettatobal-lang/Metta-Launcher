@@ -4,6 +4,7 @@
  * juego original: si una versión no los tiene, el ajuste no se ofrece.
  */
 import type { CodeTarget, CodeValue, TweakValue } from "../api/codelab";
+import { locale } from "../../i18n";
 
 export type TweakGroup = "jugador" | "combate" | "criaturas" | "mundo" | "trabajo" | "imagen";
 
@@ -80,7 +81,7 @@ const yes = () => int(1);
 const no = () => int(0);
 const n = (v: TweakValue) => Number(v);
 
-const comma = (v: number, digits = 2) => v.toLocaleString("es", { maximumFractionDigits: digits });
+const comma = (v: number, digits = 2) => v.toLocaleString(locale(), { maximumFractionDigits: digits });
 const times = (v: number) => (v === 1 ? "Normal" : `×${comma(v)}`);
 const seconds = (v: number) => (v < 60 ? `${comma(v)} s` : `${comma(v / 60, 1)} min`);
 const minutes = (v: number) => `${comma(v, 1)} min`;
@@ -818,7 +819,7 @@ export const TWEAKS: Tweak[] = [
     name: "Cantidad de estrellas",
     what: "Cuántas estrellas hay en el cielo nocturno.",
     how: "Al arrancar, el juego reparte 1500 estrellas. El número aparece en dos sitios y se cambian los dos.",
-    control: range(0, 10000, 500, 1500, (v) => (v === 0 ? "Ninguna" : v.toLocaleString("es"))),
+    control: range(0, 10000, 500, 1500, (v) => (v === 0 ? "Ninguna" : v.toLocaleString(locale()))),
     // Con cero estrellas no habría nada que dibujar y el juego fallaría.
     targets: swap("client.renderer.SkyRenderer", "buildStars", int(1500), (v) => int(Math.max(1, n(v))), [0, 1]),
   },
@@ -828,7 +829,7 @@ export const TWEAKS: Tweak[] = [
     name: "Mensajes guardados en el chat",
     what: "Hasta dónde puedes subir para leer mensajes antiguos.",
     how: "El chat borra los más viejos al pasar de 100 líneas.",
-    control: range(100, 5000, 100, 100, (v) => `${v.toLocaleString("es")} líneas`),
+    control: range(100, 5000, 100, 100, (v) => `${v.toLocaleString(locale())} líneas`),
     targets: swap("client.gui.components.ChatComponent", "addMessageToDisplayQueue", int(100), (v) => int(n(v))),
   },
   {

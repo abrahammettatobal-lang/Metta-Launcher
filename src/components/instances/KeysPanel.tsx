@@ -11,6 +11,7 @@ import { IconWarning } from "../../ui/icons";
 import { Menu } from "../../ui/Menu";
 import { toastOk, toastWarn } from "../../utils/tap";
 import { KeyboardMap } from "./KeyboardMap";
+import { t } from "../../i18n";
 
 interface Props {
   instanceId: string;
@@ -35,7 +36,7 @@ export function KeysPanel({ instanceId, options, combos, onWrite, onReset }: Pro
   const [fixing, setFixing] = useState(false);
   const conflicts = list.filter((b) => b.conflicts.length);
   const q = plainText(query).trim();
-  const shown = list.filter((b) => (!only || b.conflicts.length) && (!picked || b.named.split(":")[0] === picked) && (!q || plainText(`${b.action} ${b.keyLabel} ${b.owner}`).includes(q)));
+  const shown = list.filter((b) => (!only || b.conflicts.length) && (!picked || b.named.split(":")[0] === picked) && (!q || plainText(`${t(b.action)} ${t(b.keyLabel)} ${t(b.owner)}`).includes(q)));
 
   const set = (b: Binding, named: string) => {
     const value = storedKey(named, options);

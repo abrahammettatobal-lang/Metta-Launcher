@@ -21,6 +21,7 @@ import { tap, toastOk, toastWarn } from "../utils/tap";
 import "../styles/player.css";
 import "../styles/loot.css";
 import "../styles/goals.css";
+import { t } from "../i18n";
 
 /** Los nombres y dibujos salen también de los mods de ese mundo. */
 export function GoalsPage() {
@@ -71,7 +72,7 @@ function GoalsOfWorld() {
   };
   const exportPack = () =>
     tap("Exportar retos", async () => {
-      const dest = await saveDialog({ defaultPath: `retos-${name}.zip`, filters: [{ name: "Paquete de datos", extensions: ["zip"] }] });
+      const dest = await saveDialog({ defaultPath: `retos-${name}.zip`, filters: [{ name: t("Paquete de datos"), extensions: ["zip"] }] });
       if (!dest) return;
       await goalsExport(world, dest);
       toastOk("Retos exportados", "Se puede poner en otro mundo o en un servidor como paquete de datos.");
@@ -132,8 +133,8 @@ function GoalsOfWorld() {
                     <button type="button" onClick={() => setEditing({ goal: g, isNew: false })}>
                       <ItemPicture src={icon(g.icon)} name={g.title} />
                       <span>
-                        <b>{g.title}</b>
-                        <small>{g.text}</small>
+                        <b translate="no">{g.title}</b>
+                        <small translate="no">{g.text}</small>
                       </span>
                       <span className="goal-gives">
                         {data.done[g.id] ? <em>{data.done[g.id] === 1 ? "Conseguido" : `Conseguido por ${data.done[g.id]}`}</em> : null}

@@ -1,6 +1,7 @@
 /** Teclas de `options.txt`: nombres legibles, conflictos y lectura del teclado. */
 import type { KeyNames, OptionsMap } from "../api/library";
 import { codeOf, fromCode } from "./oldKeys";
+import { locale } from "../../i18n";
 
 const ACTIONS: Record<string, string> = {
   "key.forward": "Avanzar",
@@ -169,7 +170,7 @@ export function bindings(options: OptionsMap, info: KeyNames = { names: {}, mods
       // Las de F3 vienen repetidas de fábrica y el juego sabe distinguirlas.
       conflicts: b.named === UNBOUND || b.context === "debug" ? [] : users.get(slot(b))!.filter((k) => k !== b.key).map((k) => named.get(k)!),
     }))
-    .sort((a, b) => Number(b.owner === VANILLA) - Number(a.owner === VANILLA) || a.owner.localeCompare(b.owner, "es") || a.action.localeCompare(b.action, "es", { numeric: true }));
+    .sort((a, b) => Number(b.owner === VANILLA) - Number(a.owner === VANILLA) || a.owner.localeCompare(b.owner, locale()) || a.action.localeCompare(b.action, locale(), { numeric: true }));
 }
 
 /** Teclas cómodas, de las más cercanas a la mano a las más lejanas. */

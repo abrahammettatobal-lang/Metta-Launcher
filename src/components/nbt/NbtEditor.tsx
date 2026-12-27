@@ -9,6 +9,7 @@ import { relativeTime } from "../../utils/format";
 import { tap, toastOk, toastWarn } from "../../utils/tap";
 import { AddData } from "./AddData";
 import { NbtRowView } from "./NbtRow";
+import { locale } from "../../i18n";
 
 interface Props {
   world: string;
@@ -73,7 +74,7 @@ export function NbtEditor({ world, file, edits, onEdits }: Props) {
       const copy = await ask.choose({
         title: "Volver a una versión anterior",
         message: `Solo cambia «${fileName(file)}». Lo que hay ahora también se guarda.`,
-        options: copies.map((c) => ({ value: c.name, label: `${relativeTime(c.createdAt)} (${new Date(c.createdAt).toLocaleString("es")})` })),
+        options: copies.map((c) => ({ value: c.name, label: `${relativeTime(c.createdAt)} (${new Date(c.createdAt).toLocaleString(locale())})` })),
       });
       if (!copy) return;
       await nbtRestore(world, file.path, copy);
@@ -166,7 +167,7 @@ export function NbtEditor({ world, file, edits, onEdits }: Props) {
                 })}
               </ul>
               {!data.rows.length && <p className="py-6 text-[13.5px] text-ink-muted">Aquí no hay nada.</p>}
-              {data.total > data.rows.length && <p className="mt-3 text-[13px] text-ink-faint">Se enseñan los primeros {data.rows.length.toLocaleString("es")}. Usa el buscador para el resto.</p>}
+              {data.total > data.rows.length && <p className="mt-3 text-[13px] text-ink-faint">Se enseñan los primeros {data.rows.length.toLocaleString(locale())}. Usa el buscador para el resto.</p>}
               <button type="button" className="btn mt-4" onClick={() => setAdding(true)}>
                 Añadir
               </button>

@@ -22,6 +22,7 @@ import "../styles/loot.css";
 import "../styles/making.css";
 import "../styles/newworld.css";
 import "../styles/perks.css";
+import { t } from "../i18n";
 
 export function PerksPage() {
   const [params] = useSearchParams();
@@ -55,7 +56,7 @@ function PerksOfWorld() {
   const exportPack = () =>
     tap("Exportar comodidades", async () => {
       await settle();
-      const dest = await saveDialog({ defaultPath: `comodidades-${name}.zip`, filters: [{ name: "Paquete de datos", extensions: ["zip"] }] });
+      const dest = await saveDialog({ defaultPath: `comodidades-${name}.zip`, filters: [{ name: t("Paquete de datos"), extensions: ["zip"] }] });
       if (!dest) return;
       await perksExport(world, dest);
       toastOk("Comodidades exportadas", "Se pueden poner en otro mundo o en un servidor como paquete de datos.");

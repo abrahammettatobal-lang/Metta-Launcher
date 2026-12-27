@@ -19,6 +19,7 @@ import { tap, toastOk, toastWarn } from "../utils/tap";
 import "../styles/player.css";
 import "../styles/recipes.css";
 import "../styles/loot.css";
+import { t } from "../i18n";
 
 const PAGE = 60;
 
@@ -77,7 +78,7 @@ function LootOfWorld() {
   };
   const exportPack = () =>
     tap("Exportar botín", async () => {
-      const dest = await saveDialog({ defaultPath: `botin-${params.get("name") ?? "mundo"}.zip`, filters: [{ name: "Paquete de datos", extensions: ["zip"] }] });
+      const dest = await saveDialog({ defaultPath: `botin-${params.get("name") ?? "mundo"}.zip`, filters: [{ name: t("Paquete de datos"), extensions: ["zip"] }] });
       if (!dest) return;
       await lootExport(world, dest);
       toastOk("Botín exportado", "Se puede poner en otro mundo o en un servidor como paquete de datos.");

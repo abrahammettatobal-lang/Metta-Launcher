@@ -479,11 +479,11 @@ function ContentRow({
       <ContentIcon url={item.icon} size={40} />
       <div className="min-w-0 flex-1">
         {onOpen ? (
-          <button type="button" className="content-title link-title" onClick={onOpen}>
+          <button translate="no" type="button" className="content-title link-title" onClick={onOpen}>
             {item.title}
           </button>
         ) : (
-          <span className="content-title">{item.title}</span>
+          <span translate="no" className="content-title">{item.title}</span>
         )}
         <span className="block truncate text-[12.5px] text-ink-faint" title={item.fileName}>
           {item.subtitle}

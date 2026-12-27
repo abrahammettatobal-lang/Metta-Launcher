@@ -1,6 +1,7 @@
 /** Botín: nombres, probabilidades y cambios de las tablas del juego. */
 import type { AddedDrop, DropEdit, Loot, LootEntry, LootGroup, LootTable, Need, Range, TableEdit } from "../api/loot";
 import { gameName, plainText, pretty, type GameNames } from "../game/gameFiles";
+import { locale, t as translate } from "../../i18n";
 
 export type LootKind = "entities" | "blocks" | "chests" | "other";
 export const LOOT_KINDS: { id: LootKind; label: string }[] = [
@@ -157,7 +158,7 @@ export const needsText = (needs: Need[]) => needs.map((n) => NEEDS[n]).join(", "
 
 export const percent = (p: number) => {
   const v = p * 100;
-  return `${v.toLocaleString("es", { maximumFractionDigits: v < 1 ? 2 : v < 10 ? 1 : 0 })} %`;
+  return `${v.toLocaleString(locale(), { maximumFractionDigits: v < 1 ? 2 : v < 10 ? 1 : 0 })} %`;
 };
 export const countText = ([min, max]: Range) => (Math.max(0, min) === max ? String(max) : `de ${Math.max(0, min)} a ${max}`);
 
@@ -218,11 +219,11 @@ export function findTables(all: LootTable[], names: GameNames, kind: LootKind, t
     return all
       .filter((t) => kindOf(t.id) === kind && !isPlain(t))
       .map((t) => ({ t, name: tableName(names, t.id) }))
-      .sort((a, b) => a.name.localeCompare(b.name, "es"))
+      .sort((a, b) => a.name.localeCompare(b.name, locale()))
       .map(({ t }) => t);
   const rows: { t: LootTable; score: number; name: string }[] = [];
   for (const t of all) {
-    const name = plainText(tableName(names, t.id));
+    const name = plainText(translate(tableName(names, t.id)));
     const has = (s: string) => words.every((w) => s.includes(w));
     if (has(name)) rows.push({ t, name, score: (name.startsWith(words[0]!) ? 0 : 1) + (kindOf(t.id) === kind ? 0 : 0.5) });
     else if (dropsOf(t).some((d) => has(plainText(gameName(names, "item", d))))) rows.push({ t, name, score: 3 + (kindOf(t.id) === kind ? 0 : 0.5) });

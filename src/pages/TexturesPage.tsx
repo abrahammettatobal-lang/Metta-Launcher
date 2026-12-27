@@ -18,6 +18,7 @@ import { LoadError, Skeleton } from "../ui/Status";
 import { Topbar } from "../ui/Topbar";
 import { tap, toastOk } from "../utils/tap";
 import "../styles/textures.css";
+import { t } from "../i18n";
 
 const PAGE = 120;
 
@@ -72,7 +73,7 @@ export function TexturesPage() {
   const picture = useAsync(async () => (path && chosen ? textureOpen(path, version, chosen) : null), [path, version, chosen]);
   const exportPack = () =>
     tap("Exportar texturas", async () => {
-      const dest = await saveDialog({ defaultPath: "mis-texturas.zip", filters: [{ name: "Paquete de recursos", extensions: ["zip"] }] });
+      const dest = await saveDialog({ defaultPath: "mis-texturas.zip", filters: [{ name: t("Paquete de recursos"), extensions: ["zip"] }] });
       if (!dest) return;
       await textureExport(path, dest);
       toastOk("Texturas exportadas", "Es un paquete de recursos normal: se puede compartir.");

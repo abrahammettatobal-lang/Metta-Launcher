@@ -189,7 +189,7 @@ export function Dashboard() {
     <div className="home">
       <Landscape id={cur.id} />
       <div className="home-hero">
-        <h1 className={cx("home-name", nameSize(cur.name))}>{cur.name}</h1>
+        <h1 translate="no" className={cx("home-name", nameSize(cur.name))}>{cur.name}</h1>
         <p className="home-facts">
           <span>Minecraft {cur.minecraftVersion}</span>
           {cur.loaderType !== "vanilla" && <span>{loaderLabel(cur.loaderType, cur.loaderVersion)}</span>}

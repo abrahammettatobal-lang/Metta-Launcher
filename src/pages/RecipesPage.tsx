@@ -19,6 +19,7 @@ import "../styles/player.css";
 import "../styles/guide.css";
 import "../styles/lists.css";
 import "../styles/recipes.css";
+import { t } from "../i18n";
 
 /** Los nombres y dibujos salen también de los mods de ese mundo. */
 export function RecipesPage() {
@@ -70,7 +71,7 @@ function RecipesOfWorld() {
   };
   const exportPack = () =>
     tap("Exportar recetas", async () => {
-      const dest = await saveDialog({ defaultPath: `recetas-${params.get("name") ?? "mundo"}.zip`, filters: [{ name: "Paquete de datos", extensions: ["zip"] }] });
+      const dest = await saveDialog({ defaultPath: `recetas-${params.get("name") ?? "mundo"}.zip`, filters: [{ name: t("Paquete de datos"), extensions: ["zip"] }] });
       if (!dest) return;
       await ownRecipesExport(world, dest);
       toastOk("Recetas exportadas", "Se puede poner en otro mundo o en un servidor como paquete de datos.");

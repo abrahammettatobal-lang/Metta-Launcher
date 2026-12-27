@@ -1,6 +1,7 @@
 /** Nombre en español de cada sonido, a partir de su identificador. */
 import { plainText, pretty, type GameNames } from "../game/gameFiles";
 import type { Sound } from "../api/sounds";
+import { locale, t as translate } from "../../i18n";
 
 export const GROUPS = [
   { id: "entity", label: "Criaturas" },
@@ -198,9 +199,9 @@ export function nameSounds(sounds: Sound[], names: GameNames): NamedSound[] {
   return sounds
     .map((s) => {
       const name = soundName(names, s.id);
-      return { ...s, name, group: groupOf(s.id), find: plainText(`${name} ${s.text ?? ""} ${s.id.replace(/[._]/g, " ")}`) };
+      return { ...s, name, group: groupOf(s.id), find: plainText(`${translate(name)} ${s.text ?? ""} ${s.id.replace(/[._]/g, " ")}`) };
     })
-    .sort((a, b) => a.name.localeCompare(b.name, "es"));
+    .sort((a, b) => a.name.localeCompare(b.name, locale()));
 }
 
 export function findSounds(sounds: NamedSound[], text: string): NamedSound[] {

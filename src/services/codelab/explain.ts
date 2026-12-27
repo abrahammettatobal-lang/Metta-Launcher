@@ -3,6 +3,7 @@
  * nombre que Mojang da a cada cosa, así que orientan; no son una garantía.
  */
 import type { CodeLine, CodeValue, MethodSummary } from "../api/codelab";
+import { locale } from "../../i18n";
 
 export const shortName = (name: string) => name.split(".").pop()!.replace(/\$/g, " › ");
 
@@ -208,7 +209,7 @@ export function explainValue(v: CodeValue): string | null {
     if (value === 24000) return "24 000 instantes son un día completo del juego (20 minutos).";
     if (value >= 20 && value <= 1_728_000 && value % 20 === 0) {
       const s = value / 20;
-      return `Si es un tiempo, equivale a ${s < 60 ? `${s} s` : `${(s / 60).toLocaleString("es", { maximumFractionDigits: 1 })} min`} (20 instantes por segundo).`;
+      return `Si es un tiempo, equivale a ${s < 60 ? `${s} s` : `${(s / 60).toLocaleString(locale(), { maximumFractionDigits: 1 })} min`} (20 instantes por segundo).`;
     }
     if (Math.abs(value) > 0xffffff) return "Un número tan grande suele ser un color o un código interno.";
     return null;
@@ -254,7 +255,7 @@ export function parseValue(type: CodeValue["type"], raw: string, exact?: string)
   if (type === "int") {
     const [min, max] = LIMITS[(exact ?? "int") as keyof typeof LIMITS] ?? LIMITS.int;
     if (!Number.isInteger(value)) return { error: "Aquí solo cabe un número entero, sin decimales." };
-    if (value < min || value > max) return { error: `Tiene que estar entre ${min.toLocaleString("es")} y ${max.toLocaleString("es")}.` };
+    if (value < min || value > max) return { error: `Tiene que estar entre ${min.toLocaleString(locale())} y ${max.toLocaleString(locale())}.` };
   }
   if (!Number.isFinite(type === "float" ? Math.fround(value) : value)) return { error: "El número es demasiado grande." };
   return { value: { type, value } as CodeValue };

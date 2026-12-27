@@ -13,6 +13,7 @@ import { copyText } from "../../utils/copy";
 import { toastOk } from "../../utils/tap";
 import { ItemPicture } from "../game/ItemSearch";
 import { PlanCanvas, type PlanHandle } from "./PlanCanvas";
+import { locale } from "../../i18n";
 
 type Mode = "3d" | FlatView;
 const MODES: { value: Mode; label: string }[] = [
@@ -209,7 +210,7 @@ function Plan({ instancePath, file, info }: Props) {
       </div>
       <aside className="plan-side">
         <p className="plan-facts">
-          {width} × {height} × {depth} · {info.blocks.toLocaleString("es")} bloques
+          {width} × {height} × {depth} · {info.blocks.toLocaleString(locale())} bloques
           {info.author && ` · de ${info.author}`}
         </p>
         <div className="plan-head">
@@ -239,7 +240,7 @@ function Plan({ instancePath, file, info }: Props) {
                 <ItemPicture src={icon(id)} name={name(id)} />
                 <span>
                   <b>{name(id)}</b>
-                  <small>{n >= 64 ? `${n.toLocaleString("es")} · ${stacks(n)}` : n}</small>
+                  <small>{n >= 64 ? `${n.toLocaleString(locale())} · ${stacks(n)}` : n}</small>
                 </span>
               </label>
             </li>

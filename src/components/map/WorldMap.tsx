@@ -4,6 +4,7 @@ import { SMALL, TileStore } from "../../services/map/tiles";
 import { slimeRegion } from "../../services/map/slime";
 import { structureKind, structureName } from "../../services/map/places";
 import { fit, REGION, ruler, toScreen, toWorld, visibleRegions, zoomAt, type Size, type Viewport } from "../../services/map/viewport";
+import { locale, t } from "../../i18n";
 
 export interface Pin {
   key: string;
@@ -195,7 +196,7 @@ export const WorldMap = forwardRef<MapHandle, Props>(function WorldMap(props, ha
     g.fill();
     g.fillStyle = "#f1f4ff";
     g.font = FONT;
-    g.fillText(`${r.blocks.toLocaleString("es")} ${r.blocks === 1 ? "bloque" : "bloques"}`, 22, height - 25);
+    g.fillText(t(`${r.blocks.toLocaleString(locale())} ${r.blocks === 1 ? "bloque" : "bloques"}`), 22, height - 25);
     g.fillRect(22, height - 19, r.px, 2);
   }, [known]);
 

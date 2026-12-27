@@ -1,14 +1,20 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { locale, t } from "../../i18n";
 
-/** Nombres oficiales en español e imágenes del juego que ya está descargado. */
+/** Nombres oficiales, en el idioma de la interfaz, e imágenes del juego que ya está descargado. */
 export type GameNames = Record<string, string>;
 
 /** Instancia (identificador) o mundo (carpeta) de cuyos mods salen también nombres y dibujos. */
 export const GameSource = createContext<string | null>(null);
 
 let names: Promise<GameNames> | null = null;
+let spoken = "";
 export function gameNames(): Promise<GameNames> {
+  if (spoken !== locale()) {
+    spoken = locale();
+    names = null;
+  }
   names ??= invoke<GameNames>("game_names").then(
     (n) => {
       // Vacío: todavía no hay ninguna versión descargada. Se volverá a mirar.
@@ -50,7 +56,7 @@ export function pretty(id: string): string {
 
 type Kind = "block" | "item" | "biome" | "enchantment";
 
-/** Nombre oficial en español, o el identificador hecho legible. */
+/** Nombre oficial, o el identificador hecho legible. */
 export function gameName(all: GameNames, kind: Kind, id: string): string {
   const [space, name] = id.includes(":") ? id.split(":") : ["minecraft", id];
   const key = `${space}.${name.replace(/\//g, ".")}`;
@@ -69,17 +75,17 @@ export function allItems(all: GameNames, ids: string[]): Findable[] {
   return ids
     .filter((id) => all[`item.${key(id)}`] ?? all[`block.${key(id)}`])
     .map((id) => ({ id, name: gameName(all, "item", id) }))
-    .sort((a, b) => a.name.localeCompare(b.name, "es"));
+    .sort((a, b) => a.name.localeCompare(b.name, locale()));
 }
 
 export const plainText = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
-/** Primero lo que empieza por lo escrito. Vale en español o por identificador. */
+/** Primero lo que empieza por lo escrito. Vale el nombre o el identificador. */
 export function searchItems(items: Findable[], text: string, max = 30): Findable[] {
   const words = plainText(text).split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   return items
-    .map((i) => ({ i, name: plainText(i.name), id: i.id.slice(i.id.indexOf(":") + 1).replace(/[_/]/g, " ") }))
+    .map((i) => ({ i, name: plainText(t(i.name)), id: i.id.slice(i.id.indexOf(":") + 1).replace(/[_/]/g, " ") }))
     .filter(({ name, id }) => words.every((w) => name.includes(w) || id.includes(w)))
     .sort((a, b) => Number(b.name.startsWith(words[0])) - Number(a.name.startsWith(words[0])) || a.name.length - b.name.length)
     .slice(0, max)

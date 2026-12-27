@@ -16,6 +16,7 @@ import { Toggle } from "../../ui/Toggle";
 import { cx } from "../../ui/cx";
 import { formatBytes } from "../../utils/format";
 import { tap, toastOk, toastWarn } from "../../utils/tap";
+import { t } from "../../i18n";
 
 const KINDS: { value: HostKind; title: string; help: string }[] = [
   { value: "vanilla", title: "Normal", help: "El servidor oficial de Minecraft, tal cual." },
@@ -37,7 +38,7 @@ export function CreateHost({ rows, onDone, onCancel }: Props) {
   const { data: account } = useAsync(async () => (await accountsList()).find((a) => a.isActive) ?? null, []);
   /** Instancia a la que se parece el servidor: mismo Minecraft, mismo cargador, mismos mods. */
   const [like, setLike] = useState("");
-  const [name, setName] = useState("Mi servidor");
+  const [name, setName] = useState(() => t("Mi servidor"));
   const [kind, setKind] = useState<HostKind>("vanilla");
   const [version, setVersion] = useState("");
   const [memory, setMemory] = useState<number | null>(null);

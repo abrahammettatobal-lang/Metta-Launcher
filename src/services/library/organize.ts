@@ -1,6 +1,7 @@
 /** Orden, filtro y grupos de la biblioteca. */
 import type { InstanceRow } from "../bridge";
 import { emptyMeta, type InstanceMeta } from "../api/library";
+import { locale } from "../../i18n";
 
 export type LibrarySort = "recent" | "name" | "created" | "size" | "version";
 
@@ -35,12 +36,12 @@ export function matchesQuery({ row, meta }: LibraryItem, query: string): boolean
 
 export function sortItems(items: LibraryItem[], sort: LibrarySort, sizes: Record<string, number> = {}): LibraryItem[] {
   const by = {
-    name: (a: LibraryItem, b: LibraryItem) => a.row.name.localeCompare(b.row.name, "es", { numeric: true }),
+    name: (a: LibraryItem, b: LibraryItem) => a.row.name.localeCompare(b.row.name, locale(), { numeric: true }),
     recent: (a: LibraryItem, b: LibraryItem) => (b.row.lastPlayedAt ?? "").localeCompare(a.row.lastPlayedAt ?? ""),
     created: (a: LibraryItem, b: LibraryItem) => b.row.createdAt.localeCompare(a.row.createdAt),
     size: (a: LibraryItem, b: LibraryItem) => (sizes[b.row.id] ?? 0) - (sizes[a.row.id] ?? 0),
     version: (a: LibraryItem, b: LibraryItem) =>
-      b.row.minecraftVersion.localeCompare(a.row.minecraftVersion, "es", { numeric: true }),
+      b.row.minecraftVersion.localeCompare(a.row.minecraftVersion, locale(), { numeric: true }),
   }[sort];
   return [...items].sort((a, b) => Number(b.meta.favorite) - Number(a.meta.favorite) || by(a, b) || a.row.name.localeCompare(b.row.name));
 }
@@ -54,7 +55,7 @@ export function groupItems(items: LibraryItem[]): LibraryGroup[] {
   }
   return [...groups]
     .map(([name, list]) => ({ name, items: list }))
-    .sort((a, b) => Number(!a.name) - Number(!b.name) || a.name.localeCompare(b.name, "es", { numeric: true }));
+    .sort((a, b) => Number(!a.name) - Number(!b.name) || a.name.localeCompare(b.name, locale(), { numeric: true }));
 }
 
 export const groupNames = (items: LibraryItem[]): string[] =>

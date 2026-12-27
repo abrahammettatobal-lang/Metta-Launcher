@@ -1,5 +1,6 @@
 import type { Goal, GoalFrame, GoalKind, Goals } from "../api/goals";
 import { allItems, gameName, pretty, type Findable, type GameNames } from "../game/gameFiles";
+import { locale } from "../../i18n";
 
 export type Wants = "item" | "food" | "block" | "entity" | "tamable" | "breedable" | "biome" | "dimension" | "stat";
 
@@ -138,7 +139,7 @@ export function targetName(names: GameNames, kind: GoalKind, id: string): string
 /** Todo lo que se puede elegir para un tipo de reto en esa versión. */
 export function choices(wants: Wants, items: string[], biomes: string[], names: GameNames): Findable[] {
   const known = new Set(items);
-  const byName = (list: Findable[]) => list.sort((a, b) => a.name.localeCompare(b.name, "es"));
+  const byName = (list: Findable[]) => list.sort((a, b) => a.name.localeCompare(b.name, locale()));
   const entities = () => {
     const eggs = items.filter((i) => i.endsWith("_spawn_egg")).map((i) => i.slice(0, -"_spawn_egg".length));
     return [...eggs, ...BOSSES].map((id) => ({ id, name: entityName(names, id) }));
@@ -180,7 +181,7 @@ export function pictureOf(kind: GoalKind, target: string | undefined, has: (id: 
   return [...tries, info.icon, "minecraft:stone"].find((id) => !id.startsWith("#") && has(id)) ?? "minecraft:stone";
 }
 
-const number = (n: number) => n.toLocaleString("es");
+const number = (n: number) => n.toLocaleString(locale());
 const join = (list: string[], word: string) => (list.length < 2 ? (list[0] ?? "") : `${list.slice(0, -1).join(", ")} ${word} ${list[list.length - 1]}`);
 
 /** Lo que hay que hacer, en una frase. */

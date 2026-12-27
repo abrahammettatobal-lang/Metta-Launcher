@@ -23,6 +23,7 @@ import { Topbar } from "../ui/Topbar";
 import { tap, toastOk } from "../utils/tap";
 import "../styles/textures.css";
 import "../styles/personalize.css";
+import { t } from "../i18n";
 
 const PAGE = 80;
 type Shown = GroupId | "quick" | "changed";
@@ -38,7 +39,7 @@ export function SoundsPage() {
 
   const exportPack = () =>
     tap("Exportar sonidos", async () => {
-      const dest = await saveDialog({ defaultPath: "mis-sonidos.zip", filters: [{ name: "Paquete de recursos", extensions: ["zip"] }] });
+      const dest = await saveDialog({ defaultPath: "mis-sonidos.zip", filters: [{ name: t("Paquete de recursos"), extensions: ["zip"] }] });
       if (!dest) return;
       await soundExport(path, dest);
       toastOk("Sonidos exportados", "Es un paquete de recursos normal: se puede compartir.");

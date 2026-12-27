@@ -1,3 +1,5 @@
+import { locale } from "../../i18n";
+
 /** Ajustes de `server.properties` explicados sin tecnicismos. */
 export type PropGroup = "play" | "access" | "performance" | "advanced";
 
@@ -100,7 +102,7 @@ export function checkValue(p: PropInfo, value: string): string | null {
   if (p.kind !== "number") return null;
   if (!/^-?\d+$/.test(value.trim())) return "Escribe un número entero.";
   const n = Number(value);
-  return n < p.min || n > p.max ? `Tiene que estar entre ${p.min.toLocaleString("es")} y ${p.max.toLocaleString("es")}.` : null;
+  return n < p.min || n > p.max ? `Tiene que estar entre ${p.min.toLocaleString(locale())} y ${p.max.toLocaleString(locale())}.` : null;
 }
 
 /** Memoria razonable para un servidor, dejando sitio al juego y al sistema. */

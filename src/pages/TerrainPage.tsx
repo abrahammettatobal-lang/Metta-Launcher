@@ -26,6 +26,7 @@ import "../styles/loot.css";
 import "../styles/making.css";
 import "../styles/newworld.css";
 import "../styles/terrain.css";
+import { t } from "../i18n";
 
 type Part = "ideas" | "things" | "structures" | "biomes" | "builds";
 
@@ -65,7 +66,7 @@ function TerrainOfWorld() {
   const exportPack = () =>
     tap("Exportar el terreno", async () => {
       await settle();
-      const dest = await saveDialog({ defaultPath: `terreno-${name}.zip`, filters: [{ name: "Paquete de datos", extensions: ["zip"] }] });
+      const dest = await saveDialog({ defaultPath: `terreno-${name}.zip`, filters: [{ name: t("Paquete de datos"), extensions: ["zip"] }] });
       if (!dest) return;
       await terrainExport(world, dest);
       toastOk("Terreno exportado", "Se puede poner en otro mundo o en un servidor como paquete de datos.");

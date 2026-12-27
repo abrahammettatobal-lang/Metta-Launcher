@@ -5,6 +5,7 @@ import type { RecipeBook } from "../../services/tools/recipes";
 import { Card } from "../../ui/Card";
 import { IconArrowRight } from "../../ui/icons";
 import { ItemPicture, ItemSearch } from "../game/ItemSearch";
+import { locale } from "../../i18n";
 
 const KINDS: Record<RecipeKind, string> = {
   shaped: "Mesa de trabajo",
@@ -104,7 +105,7 @@ function ByMod({ names, items, origins, onItem }: { names: GameNames; items: str
       const space = i.id.split(":")[0];
       if (space !== "minecraft") out.set(space, [...(out.get(space) ?? []), i]);
     }
-    return [...out].map(([space, list]) => ({ space, list, title: origins[space] ?? pretty(space) })).sort((a, b) => a.title.localeCompare(b.title, "es"));
+    return [...out].map(([space, list]) => ({ space, list, title: origins[space] ?? pretty(space) })).sort((a, b) => a.title.localeCompare(b.title, locale()));
   }, [names, items, origins]);
   const open = groups.find((g) => g.space === mod) ?? groups[0];
   const page = open?.list.slice(0, shown) ?? [];
@@ -150,7 +151,7 @@ function ByMod({ names, items, origins, onItem }: { names: GameNames; items: str
   );
 }
 
-const percent = (chance?: number) => (chance === undefined ? "" : `${(chance * 100).toLocaleString("es", { maximumFractionDigits: 1 })} %`);
+const percent = (chance?: number) => (chance === undefined ? "" : `${(chance * 100).toLocaleString(locale(), { maximumFractionDigits: 1 })} %`);
 
 interface ViewProps {
   recipe: Recipe;
@@ -198,7 +199,7 @@ function RecipeView({ recipe: r, book, icon, names, stations, onItem }: ViewProp
         )}
         {r.fluids?.map((f) => (
           <span key={f.id} className="block">
-            Con {f.amount.toLocaleString("es")} mB de {liquid(f.id).toLowerCase()}
+            Con {f.amount.toLocaleString(locale())} mB de {liquid(f.id).toLowerCase()}
           </span>
         ))}
         {extras.length > 0 && (

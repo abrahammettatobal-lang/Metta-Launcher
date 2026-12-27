@@ -12,6 +12,7 @@ import { fullPath } from "../../utils/full-path";
 import { formatBytes, relativeTime } from "../../utils/format";
 import { tap, toastOk } from "../../utils/tap";
 import { DiagnosisPanel } from "./DiagnosisPanel";
+import { locale } from "../../i18n";
 
 const KIND: Record<LogFile["kind"], string> = { crash: "Informe de error", jvm: "Error de Java", log: "Registro" };
 const MAX_LINES = 6000;
@@ -52,7 +53,7 @@ export function LogFiles({ instance }: { instance: InstanceRow }) {
             <button type="button" className={cx(f === file && "on")} aria-current={f === file} onClick={() => setPicked(f.kind + f.fileName)}>
               {f.kind !== "log" && <IconWarning width={14} height={14} className="shrink-0 text-red-300" />}
               <span className="min-w-0">
-                <b>{f.fileName}</b>
+                <b translate="no">{f.fileName}</b>
                 <small>
                   {KIND[f.kind]} · {relativeTime(f.modifiedAt)} · {formatBytes(f.sizeBytes)}
                 </small>
@@ -105,7 +106,7 @@ export function LogFiles({ instance }: { instance: InstanceRow }) {
         {content.error && <LoadError message={content.error} onRetry={() => void content.reload()} />}
         <div className="console scrollbar-thin" tabIndex={0} aria-label={`Contenido de ${file.fileName}`}>
           {!content.data && content.loading && <p className="console-empty">Cargando…</p>}
-          {lines.length > MAX_LINES && <p className="console-empty !py-3">Se muestran las últimas {MAX_LINES.toLocaleString("es")} líneas.</p>}
+          {lines.length > MAX_LINES && <p className="console-empty !py-3">Se muestran las últimas {MAX_LINES.toLocaleString(locale())} líneas.</p>}
           {lines.slice(-MAX_LINES).map((l, i) => (
             <div key={i} className={cx("c-line", /\/(ERROR|FATAL)\]|^Caused by|Exception/.test(l) ? "error" : /\/WARN\]/.test(l) && "warn")}>
               <span>{l || " "}</span>

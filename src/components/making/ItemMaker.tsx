@@ -7,6 +7,7 @@ import { IconX } from "../../ui/icons";
 import { ItemPicture, ItemSearch } from "../game/ItemSearch";
 import { Rich } from "../texts/Rich";
 import { ColorText, Num, Switch, type Shelf } from "./bits";
+import { locale } from "../../i18n";
 
 const WHERE: Record<string, string> = { mainhand: "En la mano", offhand: "En la otra mano", head: "En la cabeza", chest: "En el pecho", legs: "En las piernas", feet: "En los pies", body: "Puesto en el animal", saddle: "Puesto en el animal" };
 
@@ -82,7 +83,7 @@ export function ItemMaker({ shelf, item: it, onChange }: { shelf: Shelf; item: O
   const set = (part: Partial<OwnItem>) => onChange({ ...it, ...part });
   const potion = isPotion(it.item);
   const canEat = !potion && atLeast(version, "1.20.5");
-  const spells = shelf.enchantments.filter((e) => !it.enchantments.some((x) => x.id === e.id)).sort((a, b) => gameName(names, "enchantment", a.id).localeCompare(gameName(names, "enchantment", b.id), "es"));
+  const spells = shelf.enchantments.filter((e) => !it.enchantments.some((x) => x.id === e.id)).sort((a, b) => gameName(names, "enchantment", a.id).localeCompare(gameName(names, "enchantment", b.id), locale()));
   return (
     <div className="making-body">
       <div className="making-look">

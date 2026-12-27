@@ -5,6 +5,7 @@ import { Card } from "../../ui/Card";
 import { Field } from "../../ui/Field";
 import { Tabs } from "../../ui/Tabs";
 import { Toggle } from "../../ui/Toggle";
+import { locale } from "../../i18n";
 
 const KINDS: { value: ShapeKind; label: string }[] = [
   { value: "circle", label: "Círculo" },
@@ -51,13 +52,13 @@ export function ShapesTab() {
           </div>
           <dl className="shape-count">
             <dt>Bloques en total</dt>
-            <dd>{total.toLocaleString("es")}</dd>
+            <dd>{total.toLocaleString(locale())}</dd>
             {total >= 64 && <dd>{stacks(total)}</dd>}
           </dl>
         </Card>
         <Card
           title={layers > 1 ? `Capa ${y + 1} de ${layers}` : "Vista desde arriba"}
-          action={<span className="text-[13px] text-ink-muted">{here === 1 ? "1 bloque" : `${here.toLocaleString("es")} bloques`}</span>}
+          action={<span className="text-[13px] text-ink-muted">{here === 1 ? "1 bloque" : `${here.toLocaleString(locale())} bloques`}</span>}
         >
           {layers > 1 && (
             <div className="mb-4 flex items-center gap-3">

@@ -7,6 +7,7 @@ import { LoadError, Notice, Skeleton } from "../../ui/Status";
 import { Modal } from "../../ui/dialogs/Modal";
 import { formatBytes } from "../../utils/format";
 import { tap, toastOk } from "../../utils/tap";
+import { locale } from "../../i18n";
 
 interface Props {
   world: string;
@@ -67,7 +68,7 @@ export function PruneDialog({ world, instancePath, folder, dimension, playing, o
           <p className="map-prune">
             <b>{formatBytes(data.freedBytes)}</b>
             <span>
-              {data.removed.toLocaleString("es")} de {data.total.toLocaleString("es")} chunks
+              {data.removed.toLocaleString(locale())} de {data.total.toLocaleString(locale())} chunks
             </span>
           </p>
         ) : (
