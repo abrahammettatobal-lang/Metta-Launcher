@@ -45,7 +45,7 @@ export function RepairPanel({ row, locked }: { row: InstanceRow; locked: boolean
                   {c.ok ? (
                     <IconCheck width={16} height={16} className="text-ink-faint" aria-label="Correcto" />
                   ) : (
-                    <IconWarning width={16} height={16} className="text-[#ecd08a]" aria-label="Pendiente" />
+                    <IconWarning width={16} height={16} className="text-amber-300" aria-label="Pendiente" />
                   )}
                 </li>
               ))}

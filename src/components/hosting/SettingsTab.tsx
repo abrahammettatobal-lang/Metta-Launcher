@@ -167,7 +167,7 @@ function PropRow({ prop: p, value, onChange }: { prop: PropInfo; value: string; 
         <b>{p.title}</b>
         <p>{p.help}</p>
         {problem && <p className="!text-red-300">{problem}</p>}
-        {warning && <p className="!text-[#e7c46d]">{warning}</p>}
+        {warning && <p className="!text-amber-300">{warning}</p>}
       </div>
       {p.kind === "toggle" && <Toggle label={p.title} checked={value === "true"} onChange={(v) => onChange(String(v))} />}
       {p.kind === "choice" && (

@@ -39,7 +39,7 @@ fn neo_series_prefix(mc_version: &str) -> Option<String> {
     let patch = parts.get(1).copied().unwrap_or("0");
     return Some(format!("{minor}.{patch}."));
   }
-  // New Minecraft versioning (26.1.2, 26.2, 26.2-rc-1, …) — NeoForge shares the base prefix.
+  // Numeración nueva de Minecraft (26.1.2, 26.2, 26.2-rc-1…): NeoForge comparte el prefijo.
   let base = mc_version.split('-').next()?.trim();
   if base.contains('.') {
     return Some(format!("{base}."));
@@ -61,7 +61,7 @@ fn neoforge_for_mc(stable: &[String], all: &[String], mc_version: &str) -> Vec<S
     return stable_filtered;
   }
 
-  // No stable NeoForge builds for this MC line yet (e.g. 26.2 only has betas).
+  // Esta versión de MC aún no tiene NeoForge estable (p. ej. la 26.2 solo tiene betas).
   all.iter()
     .filter(|v| v.starts_with(&prefix))
     .cloned()

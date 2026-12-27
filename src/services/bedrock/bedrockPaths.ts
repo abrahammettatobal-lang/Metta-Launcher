@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { logAppend } from "../bridge";
 import type { BedrockFolderKind } from "../../types/bedrock";
 
-/** Open one of the Bedrock data folders in Explorer. */
+/** Abre en el Explorador una de las carpetas de datos de Bedrock. */
 export async function openBedrockFolder(
   kind: BedrockFolderKind,
 ): Promise<string> {

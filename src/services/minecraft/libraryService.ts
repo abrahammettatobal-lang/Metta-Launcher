@@ -10,7 +10,7 @@ export interface LibraryDownloads {
 
 export interface LibraryEntry {
   name?: string;
-  /** Maven repository base (Fabric: https://maven.fabricmc.net/). */
+  /** Repositorio Maven de origen (Fabric: https://maven.fabricmc.net/). */
   url?: string;
   sha1?: string;
   downloads?: LibraryDownloads;
@@ -24,7 +24,7 @@ export interface LibraryEntry {
 
 export interface McVersionJson {
   id: string;
-  /** Present on Mojang manifests (release, snapshot, …). */
+  /** Viene en los manifiestos de Mojang (release, snapshot…). */
   type?: string;
   inheritsFrom?: string;
   mainClass: string;

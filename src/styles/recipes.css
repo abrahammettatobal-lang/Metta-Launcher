@@ -90,11 +90,10 @@
   gap: 14px;
   width: 100%;
   padding: 7px 9px;
-  border-radius: 11px;
   text-align: left;
 }
 .own-recipes.ideas > li > button:hover {
-  background: #232427;
+  background: var(--panel-2);
 }
 .small-recipe {
   display: flex;
@@ -111,7 +110,6 @@
 .small-recipe > span:first-child .slot {
   width: 20px;
   height: 20px;
-  border-radius: 3px;
 }
 .small-recipe > span:first-child .slot img {
   width: 16px;

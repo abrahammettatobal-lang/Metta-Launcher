@@ -13,8 +13,7 @@
   place-items: center;
   height: 170px;
   padding: 12px;
-  border-radius: 12px;
-  background: #18191b;
+  background: var(--well);
   color: var(--muted);
 }
 .art-gallery img {
@@ -36,13 +35,12 @@
   width: 100%;
   min-width: 0;
   padding: 6px 8px;
-  border-radius: 8px;
   background: none;
   font-size: 14px;
 }
 .art-name:hover,
 .art-name:focus {
-  background: rgb(255 255 255 / 0.06);
+  background: var(--line);
 }
 .art-songs li {
   display: grid;
@@ -52,7 +50,7 @@
   padding: 8px 0;
 }
 .art-songs li + li {
-  border-top: 1px solid rgb(255 255 255 / 0.06);
+  border-top: 1px solid var(--line);
 }
 .art-disc {
   position: relative;
@@ -64,8 +62,7 @@
   width: 16px;
   height: 16px;
   padding: 3px;
-  border-radius: 50%;
-  background: #3a3b40;
+  background: var(--line-strong);
 }
 .art-dialog {
   display: grid;
@@ -83,7 +80,6 @@
   min-height: 300px;
   padding: 20px 14px;
   overflow: hidden;
-  border-radius: 14px;
   background-color: #2b2622;
   background-image: linear-gradient(rgb(0 0 0 / 0.28) 1px, transparent 1px), linear-gradient(90deg, rgb(0 0 0 / 0.28) 1px, transparent 1px);
   background-position: center bottom 20px;

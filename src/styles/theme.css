@@ -1,0 +1,175 @@
+/*
+ * Colores. De día la app es clara y de noche azul profundo.
+ * Van en tríos (--x-c) para que Tailwind pueda aplicarles opacidad.
+ */
+:root {
+  color-scheme: light;
+  --base-c: 207 226 252;
+  --base: rgb(var(--base-c));
+  --panel-c: 255 255 255;
+  --panel: rgb(var(--panel-c));
+  --hover-c: 240 245 253;
+  --hover: rgb(var(--hover-c));
+  --panel-2-c: 227 236 249;
+  --panel-2: rgb(var(--panel-2-c));
+  --panel-3-c: 208 222 242;
+  --panel-3: rgb(var(--panel-3-c));
+  --well-c: 220 232 248;
+  --well: rgb(var(--well-c));
+  --line-c: 211 223 241;
+  --line: rgb(var(--line-c));
+  --line-strong-c: 141 163 203;
+  --line-strong: rgb(var(--line-strong-c));
+  --ink-c: 20 34 74;
+  --ink: rgb(var(--ink-c));
+  --soft-c: 42 58 104;
+  --soft: rgb(var(--soft-c));
+  --muted-c: 68 84 127;
+  --muted: rgb(var(--muted-c));
+  --faint-c: 78 93 136;
+  --faint: rgb(var(--faint-c));
+  --link-c: 29 71 196;
+  --link: rgb(var(--link-c));
+  --accent-c: 255 197 38;
+  --accent: rgb(var(--accent-c));
+  --accent-hover-c: 255 212 87;
+  --accent-hover: rgb(var(--accent-hover-c));
+  --accent-edge-c: 207 142 0;
+  --accent-edge: rgb(var(--accent-edge-c));
+  --accent-ink-c: 43 29 0;
+  --accent-ink: rgb(var(--accent-ink-c));
+  --sel-c: 255 232 163;
+  --sel: rgb(var(--sel-c));
+  --sel-ink-c: 63 43 0;
+  --sel-ink: rgb(var(--sel-ink-c));
+  --ok-c: 30 158 85;
+  --ok: rgb(var(--ok-c));
+  --ok-ink-c: 14 107 55;
+  --ok-ink: rgb(var(--ok-ink-c));
+  --ok-bg-c: 211 242 223;
+  --ok-bg: rgb(var(--ok-bg-c));
+  --warn-c: 227 154 18;
+  --warn: rgb(var(--warn-c));
+  --warn-ink-c: 122 75 0;
+  --warn-ink: rgb(var(--warn-ink-c));
+  --warn-bg-c: 255 239 201;
+  --warn-bg: rgb(var(--warn-bg-c));
+  --bad-c: 214 64 58;
+  --bad: rgb(var(--bad-c));
+  --bad-ink-c: 168 31 34;
+  --bad-ink: rgb(var(--bad-ink-c));
+  --bad-bg-c: 255 224 220;
+  --bad-bg: rgb(var(--bad-bg-c));
+  --bad-bg-2-c: 249 200 194;
+  --bad-bg-2: rgb(var(--bad-bg-2-c));
+  --xp-c: 44 158 72;
+  --xp: rgb(var(--xp-c));
+  --magic-c: 107 63 181;
+  --magic: rgb(var(--magic-c));
+  --magic-bg-c: 235 226 251;
+  --magic-bg: rgb(var(--magic-bg-c));
+}
+/* La noche. Las consolas y los lienzos la llevan puesta siempre, para leerse igual a cualquier hora. */
+:root[data-sky="night"],
+.console,
+.log,
+.lab-code,
+.md pre,
+.map-stage,
+.plan-stage,
+.skin-paper,
+.studio-paper,
+.splash-title,
+.text-preview,
+.shot span,
+.menu,
+.bars-tip,
+.host-prompt ul,
+.save-bar,
+.toast,
+.always-night {
+  color-scheme: dark;
+  --base-c: 21 28 66;
+  --base: rgb(var(--base-c));
+  --panel-c: 32 42 92;
+  --panel: rgb(var(--panel-c));
+  --hover-c: 39 50 106;
+  --hover: rgb(var(--hover-c));
+  --panel-2-c: 44 56 115;
+  --panel-2: rgb(var(--panel-2-c));
+  --panel-3-c: 58 71 136;
+  --panel-3: rgb(var(--panel-3-c));
+  --well-c: 14 20 51;
+  --well: rgb(var(--well-c));
+  --line-c: 48 60 120;
+  --line: rgb(var(--line-c));
+  --line-strong-c: 101 117 181;
+  --line-strong: rgb(var(--line-strong-c));
+  --ink-c: 241 244 255;
+  --ink: rgb(var(--ink-c));
+  --soft-c: 213 220 248;
+  --soft: rgb(var(--soft-c));
+  --muted-c: 178 189 230;
+  --muted: rgb(var(--muted-c));
+  --faint-c: 174 185 228;
+  --faint: rgb(var(--faint-c));
+  --link-c: 164 192 255;
+  --link: rgb(var(--link-c));
+  --accent-c: 255 197 38;
+  --accent: rgb(var(--accent-c));
+  --accent-hover-c: 255 212 87;
+  --accent-hover: rgb(var(--accent-hover-c));
+  --accent-edge-c: 182 122 0;
+  --accent-edge: rgb(var(--accent-edge-c));
+  --accent-ink-c: 43 29 0;
+  --accent-ink: rgb(var(--accent-ink-c));
+  --sel-c: 90 71 20;
+  --sel: rgb(var(--sel-c));
+  --sel-ink-c: 255 229 155;
+  --sel-ink: rgb(var(--sel-ink-c));
+  --ok-c: 63 196 124;
+  --ok: rgb(var(--ok-c));
+  --ok-ink-c: 139 229 176;
+  --ok-ink: rgb(var(--ok-ink-c));
+  --ok-bg-c: 23 68 63;
+  --ok-bg: rgb(var(--ok-bg-c));
+  --warn-c: 240 177 58;
+  --warn: rgb(var(--warn-c));
+  --warn-ink-c: 255 217 138;
+  --warn-ink: rgb(var(--warn-ink-c));
+  --warn-bg-c: 74 60 30;
+  --warn-bg: rgb(var(--warn-bg-c));
+  --bad-c: 238 92 85;
+  --bad: rgb(var(--bad-c));
+  --bad-ink-c: 255 177 170;
+  --bad-ink: rgb(var(--bad-ink-c));
+  --bad-bg-c: 78 35 66;
+  --bad-bg: rgb(var(--bad-bg-c));
+  --bad-bg-2-c: 106 46 76;
+  --bad-bg-2: rgb(var(--bad-bg-2-c));
+  --xp-c: 121 219 98;
+  --xp: rgb(var(--xp-c));
+  --magic-c: 210 182 255;
+  --magic: rgb(var(--magic-c));
+  --magic-bg-c: 59 44 112;
+  --magic-bg: rgb(var(--magic-bg-c));
+}
+.console,
+.log,
+.lab-code,
+.md pre,
+.map-stage,
+.plan-stage,
+.skin-paper,
+.studio-paper,
+.splash-title,
+.text-preview,
+.shot span,
+.menu,
+.bars-tip,
+.host-prompt ul,
+.save-bar,
+.toast,
+.always-night {
+  color: var(--ink);
+}

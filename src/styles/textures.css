@@ -11,7 +11,6 @@
   width: 100%;
   height: 100%;
   padding: 13px 8px 11px;
-  border-radius: 13px;
   font-size: 12.5px;
   line-height: 1.35;
   text-align: center;
@@ -19,7 +18,7 @@
   overflow-wrap: anywhere;
 }
 .texture-grid button:hover {
-  background: #232427;
+  background: var(--panel-2);
   color: var(--ink);
 }
 .texture-grid span {
@@ -39,7 +38,7 @@
 .texture-grid em {
   font-size: 11.5px;
   font-style: normal;
-  color: var(--accent);
+  color: var(--link);
 }
 .studio > header {
   display: flex;
@@ -52,9 +51,10 @@
   min-width: 0;
 }
 .studio h1 {
-  font-size: 24px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
+  font-family: var(--display);
+  font-size: 30px;
+  font-weight: 400;
+  line-height: 1;
 }
 .studio header p {
   font-size: 13px;
@@ -78,19 +78,18 @@
   place-items: center;
   width: 44px;
   height: 40px;
-  border-radius: 11px;
   font-size: 20px;
   color: var(--soft);
 }
 .studio-tools button:not(:disabled):hover {
-  background: #26272a;
+  background: var(--panel-2);
 }
 .studio-tools button:disabled {
   opacity: 0.35;
 }
 .studio-tools button.on {
-  background: #3a2114;
-  color: #f3c4a4;
+  background: var(--sel);
+  color: var(--sel-ink);
 }
 .studio-tools hr {
   margin: 5px 10px;
@@ -98,17 +97,16 @@
 }
 .studio-paper {
   display: grid;
-  max-height: calc(100vh - 170px);
+  max-height: calc(100vh - 170px - var(--bar));
   min-height: 420px;
   overflow: auto;
-  border-radius: 16px;
-  background: #131415;
+  background: var(--base);
 }
 .pixels {
   margin: auto;
   cursor: crosshair;
   touch-action: none;
-  background: repeating-conic-gradient(#232427 0 25%, #1b1c1e 0 50%) 0 0 / 24px 24px;
+  background: repeating-conic-gradient(var(--panel-2) 0 25%, var(--hover) 0 50%) 0 0 / 24px 24px;
 }
 .studio aside {
   display: grid;
@@ -129,7 +127,6 @@
   height: 42px;
   padding: 0;
   border: 0;
-  border-radius: 10px;
   background: none;
   cursor: pointer;
 }
@@ -138,7 +135,6 @@
 }
 .studio-color input[type="color"]::-webkit-color-swatch {
   border: 0;
-  border-radius: 10px;
 }
 .studio-swatches {
   display: grid;
@@ -148,7 +144,6 @@
 }
 .studio-swatches button {
   aspect-ratio: 1;
-  border-radius: 6px;
 }
 .studio-swatches button.on {
   outline: 2px solid var(--ink);
@@ -189,5 +184,4 @@
 .studio-preview.wall {
   width: 192px;
   height: 128px;
-  border-radius: 8px;
 }

@@ -12,10 +12,12 @@ import { checkAppUpdate, type AppUpdateStatus } from "../services/updateService"
 import { MemorySlider } from "../components/instances/MemorySlider";
 import { useUpdater } from "../components/UpdateProvider";
 import { useAsync } from "../hooks/useAsync";
+import { setSkyMode, useSkyMode, type SkyMode } from "../scenery/sky";
 import { Card } from "../ui/Card";
+import { cx } from "../ui/cx";
 import { ask } from "../ui/dialogs/ask";
 import { Field, FieldSelect, FieldTextarea } from "../ui/Field";
-import { IconBolt, IconFolder } from "../ui/icons";
+import { IconBolt, IconFolder, MettaMark } from "../ui/icons";
 import { LoadError, Notice, Skeleton } from "../ui/Status";
 import { Toggle } from "../ui/Toggle";
 import { Topbar } from "../ui/Topbar";
@@ -95,8 +97,9 @@ function Form({ saved, onSaved }: { saved: Settings; onSaved: (s: Settings) => v
         </div>
 
         <div className="space-y-5">
+          <SkyCard />
           <Card title="Mientras juegas">
-            <div className="divide-y divide-white/5">
+            <div className="divide-y divide-line">
               <Switch checked={draft.closeOnLaunch} onChange={(v) => set("closeOnLaunch", v)} title="Minimizar al jugar" help="Esconde el launcher en la barra de tareas al abrir el juego." />
               <Switch checked={draft.verboseGameLogs} onChange={(v) => set("verboseGameLogs", v)} title="Guardar la consola del juego" help="Lo que escribe Minecraft se queda también en Registros → Launcher." />
             </div>
@@ -163,6 +166,29 @@ function Form({ saved, onSaved }: { saved: Settings; onSaved: (s: Settings) => v
   );
 }
 
+const SKIES: { value: SkyMode; label: string; help: string }[] = [
+  { value: "auto", label: "Según la hora", help: "Amanece y anochece contigo." },
+  { value: "day", label: "Siempre de día", help: "Fondo claro." },
+  { value: "night", label: "Siempre de noche", help: "Fondo oscuro." },
+];
+
+/** Se aplica en el momento y solo en este equipo: no pasa por «Guardar». */
+function SkyCard() {
+  const mode = useSkyMode();
+  return (
+    <Card title="Cielo">
+      <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Cielo">
+        {SKIES.map((s) => (
+          <button key={s.value} type="button" role="radio" aria-checked={mode === s.value} className={cx("option-card", mode === s.value && "on")} onClick={() => setSkyMode(s.value)}>
+            <b>{s.label}</b>
+            <span>{s.help}</span>
+          </button>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
 /** La carpeta se cambia aparte: afecta a todo el launcher en el momento. */
 function RootCard() {
   const { data: paths, reload } = useAsync(appPaths, []);
@@ -215,7 +241,7 @@ function MirrorField({ value, onChange }: { value: string; onChange: (dir: strin
       onChange(dir);
     });
   return (
-    <div className="mt-3 border-t border-white/5 pt-4">
+    <div className="mt-3 border-t border-line pt-4">
       <b className="text-[13.5px] font-medium">Guardarlas también en otra carpeta</b>
       <p className="mt-0.5 text-[12.5px] text-ink-muted">Un USB, otro disco o una carpeta que se suba a la nube. Se ponen al día con cada copia nueva.</p>
       {value && <p className="mt-2 break-all font-mono text-[12.5px]">{value}</p>}
@@ -262,7 +288,7 @@ function JavaCard({ value, onChange }: { value: string; onChange: (v: string) =>
         )}
       </div>
       {found.length > 0 && (
-        <ul className="mt-4 divide-y divide-white/5">
+        <ul className="mt-4 divide-y divide-line">
           {found.map((j) => (
             <li key={j.path}>
               <button type="button" className="flex w-full items-center justify-between gap-3 py-2.5 text-left hover:underline" aria-pressed={j.path === value} onClick={() => onChange(j.path)}>
@@ -297,11 +323,14 @@ function UpdatesCard({ draft, set }: { draft: Settings; set: <K extends keyof Se
     });
   return (
     <Card title="Versión y actualizaciones">
-      <p className="text-[13.5px]">
-        Metta Launcher {version ?? "…"}
-        {host && <span className="text-ink-muted"> · {`${hostOsLabel(host.os)} ${hostArchLabel(host.arch)}`}</span>}
-      </p>
-      <div className="mt-2 divide-y divide-white/5">
+      <div className="flex items-center gap-4">
+        <MettaMark size={72} />
+        <p className="text-[15px] font-medium">
+          Metta Launcher {version ?? "…"}
+          {host && <span className="block text-[13px] font-normal text-ink-muted">{`${hostOsLabel(host.os)} ${hostArchLabel(host.arch)}`}</span>}
+        </p>
+      </div>
+      <div className="mt-2 divide-y divide-line">
         <Switch checked={draft.autoCheckUpdates} onChange={(v) => set("autoCheckUpdates", v)} title="Buscar actualizaciones" help="Al abrir Metta y cada hora." />
         <Switch checked={draft.autoInstallUpdates} onChange={(v) => set("autoInstallUpdates", v)} title="Instalarlas solas" help="Se instalan encima y Metta se reinicia. Si estás jugando, espera a que termines." />
       </div>

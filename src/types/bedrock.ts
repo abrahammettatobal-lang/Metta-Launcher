@@ -1,7 +1,7 @@
 /**
- * Minecraft Bedrock Edition (Windows UWP) types.
+ * Tipos de Minecraft Bedrock Edition (UWP de Windows).
  *
- * Mirrors the `BedrockInstallation` struct in `src-tauri/src/bedrock.rs`.
+ * Refleja la estructura `BedrockInstallation` de `src-tauri/src/bedrock.rs`.
  */
 export interface BedrockInstallation {
   installed: boolean;

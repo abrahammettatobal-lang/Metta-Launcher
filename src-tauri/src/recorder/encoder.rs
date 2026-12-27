@@ -150,7 +150,7 @@ pub fn resolve_encoder(
       _ => "20",
     };
     if quality_preset == "lossless" {
-      // Still usable for gameplay: near-lossless, not archive veryslow.
+      // Sigue sirviendo para partidas: casi sin pérdida, sin llegar al veryslow de archivo.
       video_args.extend([
         "-preset".into(),
         "superfast".into(),
@@ -361,7 +361,7 @@ fn which_ffmpeg(name: &str) -> Result<String, String> {
       }
     }
   }
-  Err("not found".into())
+  Err("no encontrado".into())
 }
 
 #[cfg(windows)]
@@ -384,7 +384,7 @@ fn run_where(name: &str, path_override: Option<&str>) -> Result<String, String> 
       return Ok(line);
     }
   }
-  Err("not found".into())
+  Err("no encontrado".into())
 }
 
 #[cfg(windows)]

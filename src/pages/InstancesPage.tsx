@@ -411,10 +411,10 @@ function InstanceCard({
             {row.name}
           </button>
           <p className="mt-1 truncate text-[12.5px] text-ink-faint">
-            {loaderLabel(row.loaderType, row.loaderVersion)} · {row.minecraftVersion}
+            {row.loaderType === "vanilla" ? `Minecraft ${row.minecraftVersion}` : `${loaderLabel(row.loaderType, row.loaderVersion)} para ${row.minecraftVersion}`}
           </p>
           <p className="mt-1 truncate text-[12px] text-ink-faint">
-            {size === undefined ? "Calculando…" : formatBytes(size)} · {row.lastPlayedAt ? `jugada ${relativeTime(row.lastPlayedAt)}` : "sin jugar"}
+            {row.lastPlayedAt ? `Jugada ${relativeTime(row.lastPlayedAt)}` : "Sin estrenar"}, {size === undefined ? "calculando tamaño…" : formatBytes(size)}
           </p>
         </div>
         <button

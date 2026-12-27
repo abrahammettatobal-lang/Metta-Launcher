@@ -362,7 +362,7 @@ export function AccountsPage() {
                       className={cx(
                         "pill",
                         a.kind === "microsoft"
-                          ? "!border-mineral-lapis/60 !text-[#9db8ea]"
+                          ? "!border-mineral-lapis/60 !text-gold-300"
                           : "border-line bg-canvas-raised text-ink-muted",
                       )}
                     >

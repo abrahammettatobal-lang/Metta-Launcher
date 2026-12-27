@@ -11,9 +11,10 @@
   gap: 28px;
 }
 .skin-worn h2 {
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-family: var(--display);
+  font-size: 30px;
+  font-weight: 400;
+  line-height: 1;
 }
 .skin-worn p {
   max-width: 52ch;
@@ -35,17 +36,15 @@
 }
 .skin-grid li {
   padding: 12px;
-  border-radius: 16px;
-  background: #1d1e20;
+  background: var(--panel);
 }
 .skin-open {
   display: grid;
   place-items: center;
   width: 100%;
-  border-radius: 12px;
 }
 .skin-open:hover {
-  background: #26272a;
+  background: var(--panel-2);
 }
 .skin-title {
   display: flex;
@@ -64,11 +63,10 @@
 }
 .skin-paper {
   position: relative;
-  height: calc(100vh - 230px);
+  height: calc(100vh - 230px - var(--bar));
   min-height: 420px;
   overflow: hidden;
-  border-radius: 16px;
-  background: #131415;
+  background: var(--base);
 }
 .skin-easel {
   position: absolute;
@@ -95,15 +93,15 @@
   width: 100%;
   padding: 3px 8px;
   margin-left: -8px;
-  border-radius: 9px;
   background: none;
-  font-size: 24px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
+  font-family: var(--display);
+  font-size: 30px;
+  font-weight: 400;
+  line-height: 1;
 }
 .skin-name:hover,
 .skin-name:focus {
-  background: #1d1e20;
+  background: var(--panel);
 }
 .skin-parts {
   display: flex;

@@ -8,9 +8,9 @@ interface AvatarProps {
   className?: string;
 }
 
-/** Los minerales codifican loaders; las personas llevan un tono neutro. */
-function mineralFor(name: string): string {
-  const palette = ["#3a3b3e", "#45403b", "#3b4044"];
+/** Un color fijo por nombre, para reconocer cada perfil de un vistazo. */
+function colorFor(name: string): string {
+  const palette = ["#2769a8", "#2f7434", "#a22e2e", "#6d3fb3"];
   let h = 0;
   for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
   return palette[h % palette.length];
@@ -43,13 +43,13 @@ export function Avatar({ name, src, size = 40, className }: AvatarProps) {
   return (
     <div
       className={cx(
-        "flex shrink-0 items-center justify-center rounded-sm text-xs font-semibold text-white",
+        "flex shrink-0 items-center justify-center rounded-sm font-display text-[30px] leading-none text-white",
         className,
       )}
       style={{
         width: size,
         height: size,
-        background: mineralFor(name),
+        background: colorFor(name),
       }}
     >
       {initials || "?"}

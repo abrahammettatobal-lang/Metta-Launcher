@@ -15,14 +15,13 @@ export function Topbar({ title, subtitle, actions }: TopbarProps) {
         <div className="min-w-0">
           <h1 className="page-title text-balance">{title}</h1>
           {subtitle && (
-            <p className="page-subtitle mt-2 max-w-2xl text-pretty">{subtitle}</p>
+            <p className="page-subtitle mt-3 max-w-2xl text-pretty">{subtitle}</p>
           )}
         </div>
         {actions && (
           <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>
         )}
       </div>
-      <div className="page-header-line mt-5" aria-hidden />
     </header>
   );
 }

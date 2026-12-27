@@ -13,7 +13,7 @@
 .configs nav {
   display: grid;
   gap: 1px;
-  max-height: calc(100vh - 230px);
+  max-height: calc(100vh - 230px - var(--bar));
   overflow-y: auto;
 }
 .configs nav button {
@@ -22,24 +22,22 @@
   justify-content: space-between;
   gap: 8px;
   padding: 8px 11px;
-  border-radius: 9px;
   text-align: left;
   font-size: 13.5px;
   color: var(--soft);
   overflow-wrap: anywhere;
 }
 .configs nav button:hover {
-  background: #232427;
+  background: var(--panel-2);
 }
 .configs nav button.on {
-  background: #3a2114;
+  background: var(--sel);
   color: var(--ink);
 }
 .configs nav i {
   flex: none;
   width: 6px;
   height: 6px;
-  border-radius: 9px;
   background: var(--accent);
 }
 .configs nav h2 {
@@ -70,9 +68,10 @@
   gap: 16px;
 }
 .configs-head h2 {
-  font-size: 20px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-family: var(--display);
+  font-size: 30px;
+  font-weight: 400;
+  line-height: 1;
 }
 .setting-section {
   content-visibility: auto;
@@ -86,8 +85,7 @@
 .setting-section li.marked {
   margin: 0 -12px;
   padding-inline: 12px;
-  border-radius: 10px;
-  background: #2b1d14;
+  background: var(--sel);
 }
 .setting-field {
   flex: none;
@@ -126,7 +124,7 @@
   color: var(--faint);
 }
 .setting-number small.bad {
-  color: #f0857a;
+  color: var(--bad-ink);
 }
 @media (max-width: 1000px) {
   .configs {

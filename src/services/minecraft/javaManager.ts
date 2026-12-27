@@ -63,17 +63,17 @@ async function normalizeJavaPath(path: string): Promise<string> {
   return fullPath(trimmed);
 }
 
-// Adoptium Temurin API — get latest LTS release for the given major version
+// API de Adoptium Temurin: última versión LTS de esa versión mayor de Java
 const ADOPTIUM_API = "https://api.adoptium.net/v3";
 
-/** Map Minecraft OS → Adoptium OS name */
+/** Sistema de Minecraft → nombre del sistema en Adoptium */
 function adoptiumOs(): string {
   const os = detectMcOs();
   if (os === "osx") return "mac";
-  return os; // "windows" | "linux" match Adoptium
+  return os; // "windows" y "linux" se llaman igual en Adoptium
 }
 
-/** Map process.arch → Adoptium architecture (uses Rust host arch on macOS). */
+/** process.arch → arquitectura de Adoptium (en macOS, la real que da Rust). */
 async function adoptiumArch(): Promise<string> {
   const host = await getHostPlatform();
   const arch = mapHostArch(host.arch);
@@ -87,7 +87,7 @@ interface JavaDownload {
   extractDir: string;
 }
 
-/** Fetch the latest Adoptium Temurin download URL for the given major version. */
+/** Dirección de descarga de la última Temurin de esa versión mayor de Java. */
 async function fetchTemurinUrl(major: number): Promise<JavaDownload> {
   const os = adoptiumOs();
   const arch = await adoptiumArch();
@@ -197,12 +197,12 @@ async function downloadBundledJava(
 }
 
 /**
- * Returns the path to a usable java binary.
- * Order of preference:
- *  1. Instance-specific javaPath (if compatible)
- *  2. Global "javaPath" setting (if compatible)
- *  3. Best system Java for this MC version
- *  4. Auto-download: Temurin (Adoptium), or Amazon Corretto if Adoptium is down
+ * Devuelve la ruta de un ejecutable de Java que sirva.
+ * Orden de preferencia:
+ *  1. El javaPath de la instancia (si es compatible)
+ *  2. El ajuste global "javaPath" (si es compatible)
+ *  3. El mejor Java del sistema para esta versión de MC
+ *  4. Descarga automática: Temurin (Adoptium), o Amazon Corretto si Adoptium está caído
  */
 export async function ensureJava(
   instanceJavaPath: string | null,

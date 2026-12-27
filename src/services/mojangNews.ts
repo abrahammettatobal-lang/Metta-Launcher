@@ -1,6 +1,6 @@
 /**
- * Mojang launcher news feed.
- * Endpoint is public and CORS-friendly.
+ * Noticias del launcher de Mojang.
+ * La dirección es pública y admite CORS.
  */
 
 const FEED_URL = "https://launchercontent.mojang.com/news.json";
@@ -59,17 +59,17 @@ function plain(text: string | undefined): string {
     .trim();
 }
 
-/** Keep only Minecraft Java Edition (no Bedrock, Dungeons, Legends, Marketplace, Education…). */
+/** Solo Minecraft Java Edition (fuera Bedrock, Dungeons, Legends, Marketplace, Education…). */
 function isJavaEdition(e: RawEntry): boolean {
   const c = (e.category ?? "").toLowerCase();
   if (c.includes("java")) return true;
-  // Some Mojang entries use newsType tags to indicate Java content.
+  // Algunas entradas de Mojang marcan en newsType que son de Java.
   const types = (e.newsType ?? []).map((t) => t.toLowerCase());
   if (types.some((t) => t.includes("java"))) return true;
   return false;
 }
 
-/** Reject obvious cross-product titles (Bedrock-only updates, etc.). */
+/** Descarta los títulos que claramente son de otro producto (novedades solo de Bedrock, etc.). */
 function looksOffTopic(e: RawEntry): boolean {
   const title = (e.title ?? "").toLowerCase();
   return (
@@ -116,10 +116,10 @@ export async function fetchMojangNews(): Promise<MojangNewsEntry[]> {
   }
 }
 
-/** Returns a stable image URL for a Minecraft version cinematic banner. */
+/** Dirección fija de la imagen de portada de una versión de Minecraft. */
 export function versionBannerUrl(version: string): string {
-  // Mojang publishes feature artwork on this CDN as well, but no public mapping.
-  // We fall back to a deterministic seeded gradient implemented in CSS.
+  // Mojang también publica las portadas en este CDN, pero sin una lista pública.
+  // Se usa en su lugar un degradado calculado con una semilla, hecho en CSS.
   return `https://launchercontent.mojang.com/news/${encodeURIComponent(
     version,
   )}.png`;

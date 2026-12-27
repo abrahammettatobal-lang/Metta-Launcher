@@ -3,14 +3,14 @@ export type MacArch = "apple-silicon" | "intel" | "unknown";
 
 export interface DetectedPlatform {
   os: Platform;
-  /** Only meaningful on macOS; on other OSes it stays "unknown". */
+  /** Solo importa en macOS; en los demás sistemas se queda en "unknown". */
   macArch: MacArch;
 }
 
 /**
- * Detects the visitor's OS using userAgentData when available (modern Chromium)
- * and falling back to userAgent / platform sniffing. Safe to call only on the
- * client — returns "unknown" if invoked during SSR.
+ * Detecta el sistema del visitante con userAgentData si existe (Chromium moderno)
+ * y, si no, con userAgent / platform. Solo se puede llamar en el
+ * cliente: durante el SSR devuelve "unknown".
  */
 export function detectPlatform(): DetectedPlatform {
   if (typeof navigator === "undefined") {
@@ -42,9 +42,9 @@ export function detectPlatform(): DetectedPlatform {
 
   let macArch: MacArch = "unknown";
   if (os === "macos") {
-    // Browsers don't expose CPU directly. Apple Silicon Macs may still report
-    // "Intel" in userAgent for compatibility. We can only guess via
-    // userAgentData (Chromium) and the modern Mac touch heuristic.
+    // Los navegadores no dicen qué CPU hay. Los Mac con Apple Silicon pueden seguir
+    // diciendo "Intel" en userAgent por compatibilidad. Solo queda deducirlo de
+    // userAgentData (Chromium) y de la pantalla táctil que simulan los Mac modernos.
     const arch = (
       navigator as Navigator & {
         userAgentData?: { getHighEntropyValues?: unknown };

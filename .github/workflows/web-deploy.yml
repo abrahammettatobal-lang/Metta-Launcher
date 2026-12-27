@@ -1,4 +1,4 @@
-name: Deploy Website (GitHub Pages)
+name: Publicar la web (GitHub Pages)
 
 on:
   push:
@@ -24,29 +24,29 @@ jobs:
       run:
         working-directory: web
     steps:
-      - name: Checkout
+      - name: Descargar el repo
         uses: actions/checkout@v4
 
-      - name: Setup Node
+      - name: Preparar Node
         uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
           cache-dependency-path: web/package-lock.json
 
-      - name: Install
+      - name: Instalar dependencias
         run: npm ci || npm install
 
-      - name: Build static site (GitHub Pages only)
+      - name: Compilar el sitio estático (solo GitHub Pages)
         run: npm run build:static
 
-      - name: Add .nojekyll
+      - name: Añadir .nojekyll
         run: touch out/.nojekyll
 
-      - name: Setup Pages
+      - name: Preparar Pages
         uses: actions/configure-pages@v5
 
-      - name: Upload artifact
+      - name: Subir el resultado
         uses: actions/upload-pages-artifact@v3
         with:
           path: web/out
@@ -58,6 +58,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy to GitHub Pages
+      - name: Publicar en GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

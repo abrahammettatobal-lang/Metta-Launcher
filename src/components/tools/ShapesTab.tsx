@@ -99,13 +99,13 @@ function Drawing({ grid }: { grid: boolean[][] }) {
     c.width = cols * cell * k;
     c.height = rows * cell * k;
     g.scale(k, k);
-    const accent = getComputedStyle(c).getPropertyValue("--accent").trim() || "#d9682f";
+    const accent = getComputedStyle(c).getPropertyValue("--accent").trim() || "#ffc526";
     const gap = cell > 6 ? 1 : 0;
     // Las filas y columnas del centro van más claras: sirven para situarse.
     const middle = (i: number, n: number) => i === Math.floor(n / 2) || (n % 2 === 0 && i === n / 2 - 1);
     for (let z = 0; z < rows; z++) {
       for (let x = 0; x < cols; x++) {
-        g.fillStyle = grid[z][x] ? accent : middle(x, cols) || middle(z, rows) ? "#2d2e31" : "#1b1c1e";
+        g.fillStyle = grid[z][x] ? accent : middle(x, cols) || middle(z, rows) ? "#3a4788" : "#202a5c";
         g.fillRect(x * cell, z * cell, cell - gap, cell - gap);
       }
     }
@@ -116,7 +116,7 @@ function Drawing({ grid }: { grid: boolean[][] }) {
       <div className="overflow-auto">
         <canvas
           ref={canvas}
-          className="mx-auto block"
+          className="always-night mx-auto block"
           style={{ width: cols * cell, height: rows * cell }}
           role="img"
           aria-label={`Plano de ${cols} por ${rows} bloques`}

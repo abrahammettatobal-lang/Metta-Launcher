@@ -84,20 +84,20 @@ export interface ResolvedMinecraftVersion extends MinecraftVersionJson {
 let _manifestCache: MojangVersionManifest | null = null;
 
 /**
- * Fetches (and caches in-memory) the official Mojang version manifest.
- * Never hardcodes individual version URLs.
+ * Descarga (y guarda en memoria) el manifiesto oficial de versiones de Mojang.
+ * Nunca lleva escritas las direcciones de cada versión.
  */
 export async function getMojangVersionManifest(): Promise<MojangVersionManifest> {
   if (_manifestCache) return _manifestCache;
-  console.log("[MojangManifest] Downloading version_manifest_v2.json");
+  console.log("[MojangManifest] Descargando version_manifest_v2.json");
   // Sin conexión vale la lista guardada de la última vez.
   _manifestCache = (await readVersionManifest()) as MojangVersionManifest;
   return _manifestCache;
 }
 
 /**
- * Finds and returns the manifest entry for a specific Minecraft version.
- * Throws a descriptive error if the version doesn't exist in the manifest.
+ * Busca en el manifiesto la entrada de una versión de Minecraft.
+ * Si no existe, lanza un error que lo explica.
  */
 export async function getMinecraftVersionEntry(
   versionId: string
@@ -115,9 +115,9 @@ export async function getMinecraftVersionEntry(
 }
 
 /**
- * Downloads the version JSON for a Minecraft version using the EXACT url
- * from the manifest entry. Never constructs URLs manually.
- * Saves to: shared/versions/{versionId}/{versionId}.json
+ * Descarga el JSON de una versión de Minecraft con la dirección EXACTA que da
+ * el manifiesto. Nunca se construyen direcciones a mano.
+ * Se guarda en: shared/versions/{versionId}/{versionId}.json
  */
 export async function downloadVanillaVersionJson(
   versionId: string
@@ -139,18 +139,18 @@ export async function downloadVanillaVersionJson(
 }
 
 /**
- * Returns the vanilla version JSON, loading from disk if already cached,
- * or downloading it from the official manifest URL otherwise.
+ * Devuelve el JSON de la versión vanilla: del disco si ya está guardado, o
+ * descargado de la dirección oficial del manifiesto si no.
  */
 export async function ensureVanillaVersionJson(
   versionId: string
 ): Promise<MinecraftVersionJson> {
   const rel = `shared/versions/${versionId}/${versionId}.json`;
   if (await pathExists(rel)) {
-    console.log(`[MojangManifest] Loading cached version JSON for ${versionId}`);
+    console.log(`[MojangManifest] Usando el JSON guardado de ${versionId}`);
     const text = await readTextFile(rel);
     const parsed = JSON.parse(text) as MinecraftVersionJson;
-    // If the cached file is already merged (no inheritsFrom) return it directly
+    // Si el archivo guardado ya está combinado (sin inheritsFrom), vale tal cual
     return parsed;
   }
   return downloadVanillaVersionJson(versionId);
@@ -159,11 +159,11 @@ export async function ensureVanillaVersionJson(
 // ─── Inheritance Resolver ─────────────────────────────────────────────────────
 
 /**
- * Recursively resolves version inheritance.
- * - Loads child JSON from disk
- * - If it has `inheritsFrom`, downloads parent from OFFICIAL Mojang URL (not hardcoded)
- * - Merges parent into child
- * - Detects cycles
+ * Resuelve la herencia entre versiones de forma recursiva.
+ * - Lee del disco el JSON hijo
+ * - Si tiene `inheritsFrom`, descarga el padre de la dirección OFICIAL de Mojang
+ * - Combina el padre con el hijo
+ * - Detecta ciclos
  */
 export async function resolveVersionInheritance(
   versionId: string,
@@ -176,7 +176,7 @@ export async function resolveVersionInheritance(
   }
   visited.add(versionId);
 
-  console.log(`[InheritanceResolver] Resolving version: ${versionId}`);
+  console.log(`[InheritanceResolver] Resolviendo la versión ${versionId}`);
   const childJson = await ensureVanillaVersionJson(versionId);
 
   if (!childJson.inheritsFrom) {
@@ -191,14 +191,14 @@ export async function resolveVersionInheritance(
   const parentId = childJson.inheritsFrom;
   console.log(`[InheritanceResolver] ${versionId} inheritsFrom ${parentId}`);
 
-  // Ensure parent vanilla JSON is downloaded using official manifest URL
+  // El JSON vanilla del padre se descarga de la dirección oficial del manifiesto
   await ensureVanillaVersionJson(parentId);
 
-  // Recursively resolve parent
+  // Resuelve también la herencia del padre
   const resolvedParent = await resolveVersionInheritance(parentId, visited);
-  console.log(`[InheritanceResolver] Parent ${parentId} resolved successfully`);
+  console.log(`[InheritanceResolver] Versión padre ${parentId} resuelta`);
 
-  // Merge: parent fields first, child overrides
+  // Combinación: primero los campos del padre; el hijo los sustituye
   const merged = mergeVersionJsons(resolvedParent, childJson);
   merged.resolvedParents = [parentId, ...resolvedParent.resolvedParents];
 
@@ -206,30 +206,30 @@ export async function resolveVersionInheritance(
 }
 
 /**
- * Merges child JSON on top of parent JSON following Mojang's rules:
- * - Child overrides simple fields (id, mainClass, minecraftArguments)
- * - Libraries are combined: parent.libraries + child.libraries (deduped by name)
- * - arguments.game and arguments.jvm are combined: parent + child
- * - Asset info (assetIndex, assets, downloads, javaVersion, logging) comes from parent if child doesn't define them
+ * Combina el JSON hijo sobre el padre según las reglas de Mojang:
+ * - El hijo sustituye los campos simples (id, mainClass, minecraftArguments)
+ * - Las librerías se suman: parent.libraries + child.libraries (sin nombres repetidos)
+ * - arguments.game y arguments.jvm se suman: padre + hijo
+ * - Los recursos (assetIndex, assets, downloads, javaVersion, logging) salen del padre si el hijo no los define
  */
 export function mergeVersionJsons(
   parent: ResolvedMinecraftVersion,
   child: MinecraftVersionJson
 ): ResolvedMinecraftVersion {
-  // Deduplicate libraries by group:artifact:classifier (child wins on version conflict)
-  // Format: group:artifact:version[:classifier]
-  // Key: group:artifact[:classifier] — so version conflicts resolve but classifier variants are preserved
+  // Librerías sin repetir por group:artifact:classifier (si chocan versiones, gana la del hijo)
+  // Formato: group:artifact:version[:classifier]
+  // Clave: group:artifact[:classifier]; así se resuelven los choques de versión sin perder las variantes por clasificador
   const libMap = new Map<string, MinecraftLibrary>();
   
   const getLibKey = (lib: MinecraftLibrary) => {
     if (lib.name) {
       const parts = lib.name.split(":");
       if (parts.length >= 4) {
-        // group:artifact:version:classifier → key = group:artifact:classifier
+        // group:artifact:version:classifier → clave = group:artifact:classifier
         return `${parts[0]}:${parts[1]}:${parts[3]}`;
       }
       if (parts.length >= 2) {
-        // group:artifact:version → key = group:artifact
+        // group:artifact:version → clave = group:artifact
         return `${parts[0]}:${parts[1]}`;
       }
       return lib.name;
@@ -245,7 +245,7 @@ export function mergeVersionJsons(
   }
   const mergedLibraries = [...libMap.values()];
 
-  // Merge arguments
+  // Combina los argumentos
   const mergedGameArgs = [
     ...(parent.arguments?.game ?? []),
     ...(child.arguments?.game ?? []),
@@ -256,29 +256,29 @@ export function mergeVersionJsons(
   ];
 
   return {
-    // Start with parent
+    // Se parte del padre
     ...parent,
-    // Child overrides scalar fields
+    // El hijo sustituye los campos simples
     id: child.id,
     type: child.type ?? parent.type,
     mainClass: child.mainClass ?? parent.mainClass,
-    // Legacy minecraftArguments: child overrides parent if it defines them
+    // minecraftArguments antiguo: si el hijo lo define, gana el suyo
     minecraftArguments: child.minecraftArguments ?? parent.minecraftArguments,
-    // Arguments merged: parent first, then child
+    // Argumentos combinados: primero el padre, después el hijo
     arguments:
       mergedGameArgs.length > 0 || mergedJvmArgs.length > 0
         ? { game: mergedGameArgs, jvm: mergedJvmArgs }
         : parent.arguments,
-    // Libraries deduped
+    // Librerías sin repetir
     libraries: mergedLibraries,
-    // Downloads: parent has client.jar info, child may override
+    // Descargas: el padre trae los datos de client.jar; el hijo puede sustituirlos
     downloads: { ...parent.downloads, ...child.downloads },
-    // Asset info from parent unless child overrides
+    // Los recursos salen del padre, salvo que el hijo los cambie
     assetIndex: child.assetIndex ?? parent.assetIndex,
     assets: child.assets ?? parent.assets,
     javaVersion: child.javaVersion ?? parent.javaVersion,
     logging: child.logging ?? parent.logging,
-    // Keep resolvedParents from parent resolution
+    // Conserva los resolvedParents de la resolución del padre
     resolvedParents: parent.resolvedParents,
   };
 }
@@ -297,11 +297,11 @@ export async function fetchVersionJsonUrl(
 ): Promise<string> {
   const entry = manifest.versions.find((v) => v.id === versionId);
   if (!entry?.url)
-    throw new Error(`[MojangManifest] Version not found in manifest: ${versionId}`);
+    throw new Error(`La versión ${versionId} no está en el manifiesto de Mojang.`);
   return entry.url;
 }
 
-/** Save a version JSON to disk (used by fabric installer) */
+/** Guarda en el disco el JSON de una versión (lo usa el instalador de Fabric) */
 export async function saveVersionJson(
   versionId: string,
   json: MinecraftVersionJson

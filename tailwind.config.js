@@ -1,80 +1,70 @@
 /** @type {import('tailwindcss').Config} */
-// Gabinete de minerales: basalto neutro, cobre del logo como único acento de
-// marca y minerales planos que solo codifican loader y estado.
+// Todos los colores salen de src/styles/theme.css, que tiene la versión de día
+// y la de noche. Aquí solo se les da nombre.
+const v = (name) => `rgb(var(--${name}-c) / <alpha-value>)`;
+const status = (name) => ({
+  100: v(`${name}-ink`),
+  200: v(`${name}-ink`),
+  300: v(`${name}-ink`),
+  400: v(name),
+  500: v(name),
+  800: v(name),
+  900: v(`${name}-bg`),
+  950: v(`${name}-bg`),
+});
+
 export default {
   content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
-  darkMode: "class",
   theme: {
     extend: {
       fontFamily: {
-        sans: ["Geist Variable", "Segoe UI", "system-ui", "sans-serif"],
-        display: ["Geist Variable", "Segoe UI", "system-ui", "sans-serif"],
+        sans: ["Rubik Variable", "Segoe UI", "system-ui", "sans-serif"],
+        display: ['"Jersey 15"', "Rubik Variable", "sans-serif"],
         mono: ["Geist Mono Variable", "Consolas", "monospace"],
       },
       colors: {
         canvas: {
-          deep: "#0e0f10",
-          DEFAULT: "#131415",
-          secondary: "#17181a",
-          raised: "#202123",
-          card: "#1a1b1d",
-          lift: "#28292c",
+          deep: v("well"),
+          DEFAULT: v("base"),
+          secondary: v("panel"),
+          raised: v("panel-2"),
+          card: v("panel"),
+          lift: v("panel-3"),
         },
         ink: {
-          DEFAULT: "#ecebe8",
-          soft: "#d2d1cd",
-          muted: "#aaa9a5",
-          faint: "#92918d",
-          dim: "#686763",
+          DEFAULT: v("ink"),
+          soft: v("soft"),
+          muted: v("muted"),
+          faint: v("faint"),
+          dim: v("line-strong"),
         },
         line: {
-          subtle: "#1f2022",
-          DEFAULT: "#242528",
-          strong: "#34353a",
-          gold: "#6a3a24",
+          subtle: v("line"),
+          DEFAULT: v("line"),
+          strong: v("line-strong"),
+          gold: v("line-strong"),
         },
-        // "gold" es el nombre histórico del acento: ahora es el cobre del logo.
+        // Los tonos claros son para texto; los medios, el amarillo de relleno.
         gold: {
-          50: "#fbefe7",
-          100: "#f6dac8",
-          200: "#efb894",
-          300: "#e79868",
-          400: "#de7a45",
-          500: "#d4692f",
-          600: "#b55522",
-          700: "#8c411b",
-          800: "#5c2b14",
-          900: "#391c0f",
-          glow: "#472516",
-          haze: "#271a13",
+          50: v("link"),
+          100: v("link"),
+          200: v("link"),
+          300: v("link"),
+          400: v("accent"),
+          500: v("accent"),
+          600: v("accent-edge"),
+          700: v("sel"),
+          haze: v("sel"),
         },
-        mineral: {
-          amethyst: "#8f6fd3",
-          emerald: "#2f9e63",
-          redstone: "#c4473d",
-          gold: "#c49a37",
-          lapis: "#4371c4",
-          quartz: "#b8b3ab",
-        },
+        red: status("bad"),
+        amber: status("warn"),
+        emerald: status("ok"),
+        xp: v("xp"),
+        mineral: { lapis: v("link") },
       },
-      borderRadius: {
-        // Suave en todo: paneles 16px, controles en píldora.
-        sm: "8px",
-        DEFAULT: "8px",
-        md: "10px",
-        lg: "12px",
-        xl: "14px",
-        "2xl": "16px",
-        "3xl": "20px",
-        pill: "999px",
-      },
-      boxShadow: {
-        innerline: "none",
-        plate: "none",
-        ambient: "0 8px 24px #0004",
-        floating: "0 12px 32px #0006",
-        "gold-soft": "none",
-      },
+      // Nada se redondea: las esquinas van recortadas en píxeles (ver --notch).
+      borderRadius: { none: "0", sm: "0", DEFAULT: "0", md: "0", lg: "0", xl: "0", "2xl": "0", "3xl": "0", full: "0" },
+      boxShadow: { innerline: "none", plate: "none", floating: "0 8px 0 rgb(10 16 45 / 0.18)" },
       transitionTimingFunction: { soft: "cubic-bezier(.16,1,.3,1)" },
     },
   },

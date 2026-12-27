@@ -13,8 +13,8 @@ import {
   Routes,
   useLocation,
 } from "react-router-dom";
-import { Sidebar, type SidebarStatus } from "./ui/Sidebar";
-import { CommandBar } from "./ui/CommandBar";
+import { Hotbar, type AppStatus } from "./ui/Hotbar";
+import { Backpack, type BackpackHandle } from "./ui/Backpack";
 import { Dashboard } from "./pages/Dashboard";
 import { PageBoundary } from "./ui/PageBoundary";
 import { PageTransition } from "./ui/PageTransition";
@@ -148,6 +148,7 @@ function Shell() {
   const serving = (useHosts() ?? []).filter((h) => h.state.phase !== "off");
   const { pathname } = useLocation();
   const scroller = useRef<HTMLDivElement>(null);
+  const pack = useRef<BackpackHandle>(null);
   useEffect(() => {
     scroller.current?.scrollTo(0, 0);
   }, [pathname]);
@@ -234,7 +235,7 @@ function Shell() {
       window.removeEventListener("metta-settings-changed", readVerbose);
     };
   }, []);
-  const status: SidebarStatus = progress
+  const status: AppStatus = progress
     ? { text: progress.label, variant: progress.phase === "error" ? "error" : "busy" }
     : running.length
       ? {
@@ -248,12 +249,10 @@ function Shell() {
   return (
     <MotionConfig reducedMotion="user">
     <div className="app-shell">
-      <Sidebar />
       {isTauri() && <WantedInstance />}
       <main className="workspace">
-        <CommandBar status={status} />
-        <div ref={scroller} className="workspace-scroll scrollbar-thin">
-          <div className="workspace-inner">
+        <div ref={scroller} className="workspace-scroll">
+          <div className={pathname === "/" ? "workspace-home" : "workspace-inner"}>
             {isTauri() && <RootGuard />}
             <PageTransition>
               <Suspense fallback={<p role="status">Cargando sección…</p>}>
@@ -290,7 +289,9 @@ function Shell() {
           </div>
         </div>
       </main>
+      <Hotbar status={status} onBackpack={() => pack.current?.open()} />
     </div>
+    <Backpack ref={pack} />
     <DialogHost />
     </MotionConfig>
   );

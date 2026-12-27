@@ -5,9 +5,9 @@ export interface LaunchReplacements {
   auth_player_name: string;
   auth_uuid: string;
   auth_access_token: string;
-  /** Xbox user id for Microsoft accounts; empty for offline. */
+  /** Identificador de Xbox en cuentas de Microsoft; vacío en offline. */
   auth_xuid: string;
-  /** Mojang `--versionType` (e.g. release, snapshot). */
+  /** `--versionType` de Mojang (p. ej. release, snapshot). */
   version_type: string;
   user_type: string;
   version_name: string;
@@ -19,15 +19,15 @@ export interface LaunchReplacements {
   launcher_name: string;
   launcher_version: string;
   classpath: string;
-  /** Set automatically in buildLaunchCommand if omitted. */
+  /** Si se omite, lo pone buildLaunchCommand. */
   classpath_separator?: string;
   library_directory: string;
   natives_directory: string;
   primary_jar: string;
   clientid: string;
   /**
-   * Vanilla Minecraft version (1.21.1). Forge/NeoForge JSON ignoreList uses
-   * `${version_name}.jar`; Prism sets version_name to this so 1.21.1.jar is ignored.
+   * Versión vanilla de Minecraft (1.21.1). El ignoreList del JSON de Forge/NeoForge
+   * usa `${version_name}.jar`; Prism pone ahí esta versión para que se ignore 1.21.1.jar.
    */
   minecraft_version?: string;
 }
@@ -146,12 +146,12 @@ function modulePathJarNames(jvmArgs: string[], cpSep: string): Set<string> {
   return names;
 }
 
-/** Vanilla client names like 1.21.1.jar become automatic modules `_1._21._1`. */
+/** Los clientes vanilla llamados 1.21.1.jar se vuelven módulos automáticos `_1._21._1`. */
 function isVanillaClientJarName(name: string): boolean {
   return /^\d+(?:\.\d+)+(?:-rc\d+|-pre\d+)?\.jar$/i.test(name);
 }
 
-/** Keep the Minecraft client jar off JPMS; Forge/NeoForge create module `minecraft` themselves. */
+/** Mantiene el jar del cliente fuera de JPMS; el módulo `minecraft` lo crean Forge/NeoForge. */
 function removeVersionJarFromModulePath(
   jvmArgs: string[],
   cpSep: string,
@@ -202,11 +202,11 @@ function classpathWithoutModuleJars(
 }
 
 /**
- * BootstrapLauncher 2.0.2 ignores classpath jars whose *filename* startsWith an
- * ignoreList entry. NeoForge ships `-DignoreList=client-extra,${version_name}.jar`.
- * Metta used to set version_name to `neoforge-21.1.265`, so ignoreList missed
- * `1.21.1.jar` → automatic module `_1._21._1` split-packages with `minecraft`.
- * Prism sets --version / version_name to the MC version so the JSON already matches.
+ * BootstrapLauncher 2.0.2 ignora los jar del classpath cuyo *nombre* empieza por una
+ * entrada de ignoreList. NeoForge trae `-DignoreList=client-extra,${version_name}.jar`.
+ * Metta ponía version_name a `neoforge-21.1.265`, ignoreList no veía `1.21.1.jar` y
+ * su módulo automático `_1._21._1` chocaba con los paquetes de `minecraft`.
+ * Prism pone en --version / version_name la versión de MC, y así el JSON ya coincide.
  */
 function collectIgnoreJarNames(
   versionJar: string,
@@ -319,10 +319,10 @@ export function buildLaunchCommand(
   jvmPieces = chosen.version;
 
   /*
-   * Prism/CurseForge: Forge's `-p` is only bootstrap/ModLauncher jars.
-   * The Minecraft version JAR (1.20.1.jar) stays on `-cp` so Java 17+ does
-   * not turn it into an automatic module (split package vs module `minecraft`,
-   * which breaks Sinytra Connector). Jars already on `-p` must not also be on `-cp`.
+   * Prism/CurseForge: el `-p` de Forge solo lleva los jar de arranque y ModLauncher.
+   * El jar de la versión de Minecraft (1.20.1.jar) se queda en `-cp` para que Java 17+
+   * no lo convierta en módulo automático (paquetes repetidos con el módulo `minecraft`,
+   * que rompen Sinytra Connector). Lo que ya está en `-p` no puede estar también en `-cp`.
    */
   jvmPieces = stripClasspathFlags(jvmPieces);
   jvmPieces = removeVersionJarFromModulePath(jvmPieces, cpSep, rep.primary_jar);

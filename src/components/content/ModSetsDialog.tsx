@@ -78,7 +78,7 @@ export function ModSetsDialog({ instance, locked, onClose, onChange }: Props) {
       ) : !data.length ? (
         <p className="py-4 text-[13.5px] text-ink-muted">Todavía no hay ninguno. Deja encendidos los mods que quieras y guárdalos: por ejemplo, «Con shaders» y «Ligero».</p>
       ) : (
-        <ul className="divide-y divide-white/5">
+        <ul className="divide-y divide-line">
           {data.map((s) => (
             <li key={s.name} className="flex items-center gap-4 py-3">
               <div className="min-w-0 flex-1">

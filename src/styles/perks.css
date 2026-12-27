@@ -1,6 +1,6 @@
 .perk-rows > li {
   padding: 11px 0;
-  border-bottom: 1px solid rgb(255 255 255 / 0.06);
+  border-bottom: 1px solid var(--line);
 }
 .perk-rows > li:last-child {
   border-bottom: 0;
@@ -70,10 +70,9 @@
   align-items: center;
   gap: 8px;
   padding: 5px 10px;
-  border-radius: 8px;
-  background: #27282b;
-  color: var(--text, #ececee);
+  background: var(--panel-2);
+  color: var(--text, var(--ink));
 }
 .perk-says button:hover {
-  background: #303135;
+  background: var(--panel-3);
 }

@@ -329,7 +329,7 @@ pub fn scaled_resolution(
   target: &CaptureTarget,
   resolution: &str,
 ) -> (u32, u32) {
-  // yuv420p / most encoders require even dimensions.
+  // yuv420p y casi todos los codificadores piden dimensiones pares.
   let even = |v: u32| v.max(2) & !1u32;
   if resolution == "original" {
     return (even(target.width), even(target.height));
@@ -345,7 +345,7 @@ pub fn scaled_resolution(
 #[derive(Debug, Clone)]
 pub struct VideoInputPlan {
   pub args: Vec<String>,
-  /// Prefix for `-vf` (e.g. ddagrab needs hwdownload before software filters).
+  /// Prefijo para `-vf` (p. ej. ddagrab necesita hwdownload antes de los filtros por software).
   pub filter_prefix: String,
 }
 
@@ -369,7 +369,7 @@ pub fn build_video_input_plan(
   }
 }
 
-/// Back-compat helper used by screenshots.
+/// Se mantiene por compatibilidad; la usan las capturas de pantalla.
 pub fn build_video_input_args(target: &CaptureTarget, fps: u32, record_cursor: bool) -> Vec<String> {
   build_video_input_plan("", target, fps, record_cursor).args
 }
@@ -446,7 +446,7 @@ fn windows_video_input(
   fps: u32,
   record_cursor: bool,
 ) -> VideoInputPlan {
-  // Desktop Duplication (ddagrab) captures fullscreen games; gdigrab often records black.
+  // Desktop Duplication (ddagrab) captura juegos a pantalla completa; gdigrab suele grabar en negro.
   if ffmpeg_has_ddagrab(ffmpeg) && target.width >= 320 && target.height >= 240 {
     let (output_idx, ox, oy, w, h) = resolve_dda_region(target);
     let draw = if record_cursor { "1" } else { "0" };
@@ -468,7 +468,7 @@ fn windows_video_input(
     if record_cursor { "1" } else { "0" }.into(),
   ];
 
-  // Windowed Minecraft: title= tracks the HWND better than a static desktop crop.
+  // Minecraft en ventana: title= sigue mejor al HWND que un recorte fijo del escritorio.
   if target.mode == "window" {
     if let Some(title) = &target.title {
       if !title.is_empty() {

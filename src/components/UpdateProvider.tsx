@@ -199,7 +199,7 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
               className="glass mx-4 w-full max-w-md p-8 text-center"
             >
               <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-gold-500/35 bg-gold-haze/30">
-                <MettaMark size={36} />
+                <MettaMark size={48} />
               </div>
 
               {phase === "downloading" && (

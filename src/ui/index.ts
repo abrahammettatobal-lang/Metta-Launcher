@@ -1,6 +1,5 @@
 export * from "./icons";
 export * from "./cx";
-export * from "./Sidebar";
 export * from "./Topbar";
 export * from "./StatTile";
 export * from "./Card";

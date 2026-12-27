@@ -35,8 +35,7 @@
   align-items: center;
   gap: 16px;
   padding: 16px 18px;
-  border-radius: 16px;
-  background: #1d1e20;
+  background: var(--panel);
 }
 .checkup article > div {
   flex: 1;
@@ -55,16 +54,16 @@
   flex: none;
 }
 .checkup .good > svg {
-  color: #6fce97;
+  color: var(--ok-ink);
 }
 .checkup .warn > svg {
-  color: #e9b44c;
+  color: var(--warn-ink);
 }
 .checkup .bad {
-  background: #2a1a18;
+  background: var(--bad-bg);
 }
 .checkup .bad > svg {
-  color: #f0857a;
+  color: var(--bad-ink);
 }
 .net-list li {
   font-size: 13.5px;
@@ -77,11 +76,10 @@
 .net-list i {
   width: 8px;
   height: 8px;
-  border-radius: 99px;
-  background: #6fce97;
+  background: var(--ok-ink);
 }
 .net-list i.down {
-  background: #f0857a;
+  background: var(--bad-ink);
 }
 .net-list small {
   font-size: 12.5px;
@@ -121,11 +119,10 @@
   align-items: flex-start;
   gap: 13px;
   padding: 10px;
-  border-radius: 11px;
   cursor: pointer;
 }
 .perf-list label:hover {
-  background: #26272a;
+  background: var(--panel-2);
 }
 .perf-list input {
   margin-top: 2px;

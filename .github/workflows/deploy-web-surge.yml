@@ -1,4 +1,4 @@
-name: Deploy Web to Surge
+name: Publicar la web en Surge
 
 on:
   push:
@@ -13,21 +13,21 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repo
+      - name: Descargar el repo
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - name: Preparar Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
 
-      - name: Install dependencies
+      - name: Instalar dependencias
         working-directory: web
         run: npm install
 
-      - name: Build static Next.js site
+      - name: Compilar el sitio estático
         working-directory: web
         run: npm run build
 
-      - name: Deploy to Surge
+      - name: Publicar en Surge
         run: npx surge ./web/out metta-launcher.surge.sh --token ${{ secrets.SURGE_TOKEN }}

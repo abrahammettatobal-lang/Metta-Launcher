@@ -9,9 +9,9 @@ import { cx } from "./cx";
 type Wrap = {
   label?: ReactNode;
   hint?: ReactNode;
-  /** Class on the outer <label> wrapper (use for layout: flex-1, mt-*, etc.) */
+  /** Clase del <label> exterior (para colocarlo: flex-1, mt-*, etc.) */
   className?: string;
-  /** Class merged into the input/select/textarea itself (font-mono, etc.) */
+  /** Clase que se suma a la del propio input/select/textarea (font-mono, etc.) */
   inputClassName?: string;
 };
 

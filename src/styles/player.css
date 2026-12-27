@@ -14,18 +14,17 @@
   place-items: center;
   width: 40px;
   height: 40px;
-  border-radius: 6px;
-  background: #131415;
+  background: var(--base);
 }
 button.slot:not(:disabled):hover {
-  background: #2c2d30;
+  background: var(--panel-3);
 }
 .slot.on {
-  outline: 2px solid var(--accent);
+  outline: 3px solid var(--link);
   outline-offset: -1px;
 }
 .slot.magic {
-  background: #221c31;
+  background: var(--magic-bg);
 }
 .slot img {
   width: 30px;
@@ -70,7 +69,7 @@ button.slot:not(:disabled):hover {
 }
 .bag-info ul {
   margin-top: 8px;
-  color: #b7a3e6;
+  color: var(--magic);
 }
 .bag-results {
   display: grid;
@@ -84,10 +83,9 @@ button.slot:not(:disabled):hover {
   gap: 10px;
   width: 100%;
   padding: 4px;
-  border-radius: 8px;
   font-size: 13px;
   text-align: left;
 }
 .bag-results button:hover {
-  background: #232427;
+  background: var(--panel-2);
 }

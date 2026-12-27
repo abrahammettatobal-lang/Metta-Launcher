@@ -49,7 +49,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <div aria-live="polite" className="pointer-events-none fixed bottom-5 right-5 z-[100] flex w-[min(100vw-2rem,380px)] flex-col gap-2">
+      <div aria-live="polite" className="pointer-events-none toasts fixed right-6 z-[100] flex w-[min(100vw-2rem,380px)] flex-col gap-2">
         <AnimatePresence initial={false}>
           {items.map((t) => (
             <motion.div
@@ -58,23 +58,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 8, scale: 0.98 }}
               transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-              className={cx(
-                "pointer-events-auto overflow-hidden rounded-2xl border shadow-floating",
-                t.kind === "success" && "border-emerald-800/40 bg-emerald-950/85",
-                t.kind === "error" && "border-red-900/45 bg-red-950/88",
-                t.kind === "warning" && "border-amber-800/40 bg-amber-950/85",
-                t.kind === "info" && "border-line bg-canvas-card/92",
-              )}
+              className={cx("toast pointer-events-auto", `toast-${t.kind}`)}
             >
               <div className="flex items-start gap-3 p-4">
-                <span
-                  className={cx(
-                    "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg",
-                    t.kind === "success" && "bg-emerald-900/50 text-emerald-300",
-                    t.kind === "error" && "bg-red-900/50 text-red-300",
-                    t.kind === "warning" && "bg-amber-900/50 text-amber-200",
-                    t.kind === "info" && "bg-canvas-raised text-gold-300",
-                  )}
+                <span className="toast-mark"
                 >
                   {t.kind === "error" ? (
                     <IconX width={13} height={13} />
@@ -83,16 +70,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   )}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="text-[13px] font-semibold text-ink">{t.title}</div>
+                  <div className="text-[14px] font-semibold text-ink">{t.title}</div>
                   {t.message && (
-                    <p className="mt-1 text-[12px] leading-relaxed text-ink-muted">
+                    <p className="mt-1 text-[13px] leading-relaxed text-ink-muted">
                       {t.message}
                     </p>
                   )}
                   {t.action && (
                     <button
                       type="button"
-                      className="btn-ghost mt-2 !px-0 !text-[11.5px] !text-gold-300"
+                      className="btn-ghost mt-2 !px-0 !text-[13px] !text-gold-300"
                       onClick={() => {
                         t.action?.onClick();
                         dismiss(t.id);

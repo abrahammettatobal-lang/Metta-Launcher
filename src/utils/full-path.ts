@@ -1,6 +1,6 @@
 import { appPaths } from "../services/bridge";
 
-/** Strip Windows `\\?\` / `//?/` extended paths — Java classpath cannot load jars through them. */
+/** Quita los prefijos de ruta larga de Windows `\\?\` y `//?/`: con ellos el classpath de Java no carga los jar. */
 export function simplifyPath(p: string): string {
   let s = p.trim();
   if (s.startsWith("\\\\?\\UNC\\")) {

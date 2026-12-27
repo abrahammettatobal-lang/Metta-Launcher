@@ -1,6 +1,6 @@
 import { pathExists } from "../bridge";
 
-/** Resolve a library artifact path under shared or legacy installer `libraries/`. */
+/** Ruta de una librería en `libraries/`, la compartida o la del instalador antiguo. */
 export async function resolveLibraryRel(
   relPath: string,
   options?: { preferLegacyRoot?: boolean },

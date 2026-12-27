@@ -1,6 +1,6 @@
 use std::path::{Component, Path, PathBuf};
 
-/// Strip Windows extended-length prefixes so JVM/classpath can resolve jar paths.
+/// Quita los prefijos de ruta larga de Windows para que la JVM y el classpath encuentren los jar.
 pub fn strip_extended_path_prefix(raw: &str) -> String {
   let s = raw.trim();
   if let Some(rest) = s.strip_prefix(r"\\?\UNC\") {
@@ -18,7 +18,7 @@ pub fn strip_extended_path_prefix(raw: &str) -> String {
   s.to_string()
 }
 
-/// Canonicalize when possible and return a normal path (no `\\?\` prefix).
+/// Canonicaliza si se puede y devuelve una ruta normal (sin el prefijo `\\?\`).
 pub fn normalize_launcher_root(raw: &Path) -> PathBuf {
   if raw.exists() {
     if let Ok(canon) = dunce::canonicalize(raw) {
@@ -102,7 +102,7 @@ pub fn ensure_path_under_root(root: &Path, candidate: &Path) -> Result<PathBuf, 
   Ok(candidate.to_path_buf())
 }
 
-/// Optional profile root for a second installation or a removable drive.
+/// Raíz de perfil opcional, para una segunda instalación o una unidad extraíble.
 pub fn profile_dir() -> Option<PathBuf> {
   std::env::var_os("METTA_PROFILE_DIR").map(PathBuf::from).filter(|p| p.is_absolute())
 }

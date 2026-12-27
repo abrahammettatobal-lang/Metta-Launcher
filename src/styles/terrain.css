@@ -3,7 +3,7 @@
   align-items: center;
   gap: 10px;
   padding: 7px 0;
-  border-bottom: 1px solid rgb(255 255 255 / 0.06);
+  border-bottom: 1px solid var(--line);
 }
 .terrain-rows li:last-child {
   border-bottom: 0;
@@ -22,7 +22,7 @@
 .terrain-pair small {
   display: block;
   font-size: 12.5px;
-  color: var(--ink-muted, #a7a7ad);
+  color: var(--ink-muted, var(--muted));
 }
 .terrain-pair {
   display: grid;
@@ -48,10 +48,10 @@
   width: 74px;
   text-align: left;
   font-size: 13px;
-  color: #a7a7ad;
+  color: var(--muted);
 }
 .terrain-times.on button {
-  color: #f3a36b;
+  color: var(--link);
   font-weight: 600;
 }
 .terrain-times.on button:hover {
@@ -72,7 +72,7 @@
 .terrain-list h3 {
   margin: 14px 0 4px;
   font-size: 12.5px;
-  color: #a7a7ad;
+  color: var(--muted);
 }
 .terrain-list button {
   display: flex;
@@ -80,15 +80,14 @@
   gap: 10px;
   width: 100%;
   padding: 6px 8px;
-  border-radius: 8px;
   text-align: left;
   font-size: 13.5px;
 }
 .terrain-list button:hover {
-  background: rgb(255 255 255 / 0.05);
+  background: var(--line);
 }
 .terrain-list button.on {
-  background: rgb(255 255 255 / 0.1);
+  background: var(--panel-3);
 }
 .terrain-list button > span:nth-child(2) {
   flex: 1;
@@ -97,20 +96,17 @@
 .terrain-list i {
   width: 7px;
   height: 7px;
-  border-radius: 50%;
-  background: #f3a36b;
+  background: var(--link);
 }
 .terrain-swatch {
   flex: none;
   width: 24px;
   height: 24px;
-  border-radius: 6px;
 }
 .terrain-scene {
   display: block;
   width: 100%;
   height: 170px;
-  border-radius: 12px;
 }
 .terrain-colors {
   display: flex;
@@ -130,7 +126,6 @@
   height: 30px;
   padding: 0;
   border: 0;
-  border-radius: 8px;
   background: none;
   cursor: pointer;
 }
@@ -141,17 +136,16 @@
   gap: 4px 12px;
   width: 100%;
   padding: 9px 12px;
-  border-radius: 10px;
-  background: #27282b;
+  background: var(--panel-2);
   font-size: 13px;
   text-align: left;
 }
 .terrain-command span {
   flex: 1;
-  color: #a7a7ad;
+  color: var(--muted);
 }
 .terrain-command:hover {
-  background: #303135;
+  background: var(--panel-3);
 }
 @media (max-width: 900px) {
   .terrain-biomes {

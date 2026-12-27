@@ -1,7 +1,7 @@
-//! Minecraft Bedrock Edition (UWP) integration.
+//! Integración con Minecraft Bedrock Edition (UWP).
 //!
-//! Detection, launching and folder discovery for `Microsoft.MinecraftUWP`.
-//! Strictly read-only over Microsoft Store / Xbox App installations.
+//! Detección, arranque y búsqueda de carpetas de `Microsoft.MinecraftUWP`.
+//! Solo lee: nunca toca lo que instalan Microsoft Store o la app de Xbox.
 #[cfg(windows)]
 use crate::proc_util::NoConsole;
 
@@ -89,7 +89,7 @@ fn folder(kind: &str) -> Option<String> {
   Places::here().folder(kind).ok().map(|p| p.to_string_lossy().into_owned())
 }
 
-/// Detect Bedrock UWP install. Always returns; check `installed` to branch.
+/// Detecta la instalación UWP de Bedrock. Siempre devuelve algo; mira `installed` para decidir.
 #[cfg(windows)]
 pub fn detect() -> BedrockInstallation {
   let script = "$ErrorActionPreference = 'SilentlyContinue'; \
@@ -139,8 +139,8 @@ pub fn detect() -> BedrockInstallation {
   let version = entry
     .get("Version")
     .and_then(|v| {
-      // ConvertTo-Json may serialize Version as either string ("1.21.0.3") or
-      // an object {Major,Minor,Build,Revision}; handle both.
+      // ConvertTo-Json puede escribir Version como texto ("1.21.0.3") o como
+      // objeto {Major,Minor,Build,Revision}; se aceptan los dos.
       if let Some(s) = v.as_str() {
         Some(s.to_string())
       } else if v.is_object() {
@@ -155,8 +155,8 @@ pub fn detect() -> BedrockInstallation {
     });
 
   let pfn = get_str("PackageFamilyName").or_else(|| Some(PACKAGE_FAMILY.to_string()));
-  // Prefer the AUMID exposed by the Start menu (authoritative); fall back to
-  // "<PFN>!App" if Get-StartApps doesn't return anything for diagnostics.
+  // Se prefiere el AUMID que da el menú Inicio (es el bueno); si Get-StartApps
+  // no devuelve nada, se usa "<PFN>!App" para el diagnóstico.
   let alias = match find_minecraft_aumid() {
     Ok(aumid) => Some(format!("shell:AppsFolder\\{aumid}")),
     Err(_) => pfn.as_ref().map(|n| format!("shell:AppsFolder\\{n}!App")),
@@ -196,21 +196,21 @@ pub fn detect() -> BedrockInstallation {
 
 #[cfg(windows)]
 pub fn launch() -> Result<(), String> {
-  // Why we don't use simpler approaches:
-  //   * `cmd /C start "" shell:AppsFolder\...!App` → cmd's delayed expansion
-  //     eats the `!` and the AUMID becomes "...8wekyb3d8bbweApp".
-  //   * `explorer.exe shell:AppsFolder\...!App`    → explorer *navigates* the
-  //     shell namespace (and falls back to Documents) instead of activating
-  //     the app.
-  //   * `powershell Start-Process 'shell:...'`     → PowerShell uses
-  //     `CreateProcess`, not `ShellExecute`, so the `shell:` URI fails with
+  // Por qué no valen los métodos más sencillos:
+  //   * `cmd /C start "" shell:AppsFolder\...!App` → la expansión retardada de
+  //     cmd se come el `!` y el AUMID queda en "...8wekyb3d8bbweApp".
+  //   * `explorer.exe shell:AppsFolder\...!App`    → explorer *navega* por el
+  //     espacio de nombres del shell (y acaba en Documentos) en vez de abrir
+  //     la app.
+  //   * `powershell Start-Process 'shell:...'`     → PowerShell usa
+  //     `CreateProcess`, no `ShellExecute`, y la URI `shell:` falla con
   //     "El sistema no puede encontrar el archivo".
   //
-  // The reliable approach is `Shell.Application::ShellExecute`, which delegates
-  // to Win32 `ShellExecuteEx` and correctly resolves AppsFolder AUMIDs.
+  // Lo que sí funciona es `Shell.Application::ShellExecute`, que delega en
+  // `ShellExecuteEx` de Win32 y resuelve bien los AUMID de AppsFolder.
   //
-  // The Application Id (the part after `!`) is *not* guaranteed to be `App`,
-  // so we always query the actual AUMID from `Get-StartApps`.
+  // No está garantizado que el identificador de la aplicación (lo que va tras
+  // el `!`) sea `App`: por eso se pregunta siempre el real a `Get-StartApps`.
   let aumid = find_minecraft_aumid()?;
   let alias = format!("shell:AppsFolder\\{aumid}");
   shell_execute_via_com(&alias)
@@ -219,9 +219,9 @@ pub fn launch() -> Result<(), String> {
 
 #[cfg(windows)]
 fn find_minecraft_aumid() -> Result<String, String> {
-  // `Get-StartApps` lists every entry the Start menu can activate, with its
-  // canonical AUMID. We pick anything whose AppID starts with our package
-  // family — that's the authoritative source.
+  // `Get-StartApps` lista todo lo que puede abrir el menú Inicio, con su AUMID
+  // canónico. Vale cualquiera cuyo AppID empiece por la familia de nuestro
+  // paquete: esa es la fuente buena.
   let script = "$ErrorActionPreference = 'Stop'; \
     $a = Get-StartApps \
       | Where-Object { $_.AppID -like 'Microsoft.MinecraftUWP_*' } \
@@ -241,8 +241,8 @@ fn find_minecraft_aumid() -> Result<String, String> {
 
 #[cfg(windows)]
 fn shell_execute_via_com(target: &str) -> Result<(), String> {
-  // The target is wrapped in single quotes inside a PowerShell string; escape
-  // any embedded single quote per PowerShell rules.
+  // El destino va entre comillas simples dentro de un texto de PowerShell: las
+  // comillas simples que contenga se escapan según sus reglas.
   let escaped = target.replace('\'', "''");
   let script = format!(
     "(New-Object -ComObject Shell.Application).ShellExecute('{escaped}')"
@@ -288,8 +288,8 @@ pub fn open_folder(kind: &str) -> Result<String, String> {
 
 #[cfg(windows)]
 pub fn open_store() -> Result<(), String> {
-  // Same reasoning as `launch`: only Win32 ShellExecute (via the Shell COM
-  // automation object) reliably resolves the `ms-windows-store://` protocol.
+  // Igual que en `launch`: solo ShellExecute de Win32 (con el objeto COM del
+  // Shell) resuelve siempre el protocolo `ms-windows-store://`.
   shell_execute_via_com(STORE_PDP_URL)
     .map_err(|e| format!("No se pudo abrir Microsoft Store: {e}"))
 }

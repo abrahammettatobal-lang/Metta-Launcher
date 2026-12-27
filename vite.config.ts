@@ -12,7 +12,7 @@ const { version } = JSON.parse(
 
 const host = process.env.TAURI_DEV_HOST;
 
-/** Tauri's asset protocol does not send CORS headers; WebKit drops crossorigin assets. */
+/** El protocolo de recursos de Tauri no manda cabeceras CORS y WebKit descarta los recursos con crossorigin. */
 function stripCrossoriginForTauri(): Plugin {
   return {
     name: "strip-crossorigin-for-tauri",
@@ -26,7 +26,7 @@ function stripCrossoriginForTauri(): Plugin {
 }
 
 export default defineConfig(() => ({
-  // Required for Tauri production builds (tauri:// / asset protocol).
+  // Hace falta en las compilaciones de Tauri (protocolo tauri:// y de recursos).
   base: "./",
   plugins: [react(), stripCrossoriginForTauri()],
   resolve: {

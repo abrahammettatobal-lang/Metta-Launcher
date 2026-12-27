@@ -100,7 +100,7 @@ export async function installVanillaSide(
 /** Paso repetido muchas veces por segundo: se enseña, pero no se guarda en los registros. */
 export const LIBRARY_STEP = "Descargando librerías…";
 
-/** Download any library artifacts from a merged version JSON that are not on disk yet. */
+/** Descarga las librerías de un JSON de versión ya combinado que aún no estén en el disco. */
 export async function ensureLibrariesDownloaded(
   merged: McVersionJson,
   os: McOs,

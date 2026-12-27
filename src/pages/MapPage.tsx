@@ -116,9 +116,9 @@ function Loaded({ target, info, reload }: { target: MapTarget; info: MapInfo; re
 
   const pins = useMemo<Pin[]>(
     () => [
-      ...(overworld && info.spawn ? [{ key: "spawn", name: "Punto de inicio", x: info.spawn[0], z: info.spawn[2], color: "#ecebe8", shape: "home" as const }] : []),
+      ...(overworld && info.spawn ? [{ key: "spawn", name: "Punto de inicio", x: info.spawn[0], z: info.spawn[2], color: "#f1f4ff", shape: "home" as const }] : []),
       ...marks.filter((m) => m.dimension === dim.id).map((m) => ({ key: m.id, name: m.name, x: m.x, z: m.z, color: m.color, shape: "mark" as const })),
-      ...people.map((p, i) => ({ key: p.uuid ?? "me", name: p.name ?? (p.uuid ? `Jugador ${p.uuid.slice(0, 4)}` : "Tú"), x: p.x, z: p.z, color: p.uuid ? MARK_COLORS[(i + 3) % MARK_COLORS.length] : "#d4692f", shape: "person" as const })),
+      ...people.map((p, i) => ({ key: p.uuid ?? "me", name: p.name ?? (p.uuid ? `Jugador ${p.uuid.slice(0, 4)}` : "Tú"), x: p.x, z: p.z, color: p.uuid ? MARK_COLORS[(i + 3) % MARK_COLORS.length] : "#ffc526", shape: "person" as const })),
       // Con cientos de resultados el mapa no se leería: los que más interesan.
       ...hits
         .filter((h) => h.found.dimension === dim.id)

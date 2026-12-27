@@ -66,7 +66,7 @@ export function CommandsTab({ version, names, items }: { version: string; names:
                 </li>
               ))}
             </ul>
-            <div className="mt-3 border-t border-white/5 pt-2">
+            <div className="mt-3 border-t border-line pt-2">
               <Switch label="Tenerlos a mano en el juego" hint="Al jugar, abre el chat y pulsa la flecha ↑: salen en este orden. Desde la 1.20.2." checked={ready} onChange={setReady} />
             </div>
           </>

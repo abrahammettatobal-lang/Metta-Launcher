@@ -7,7 +7,7 @@
 .nbt-files {
   display: grid;
   gap: 18px;
-  max-height: calc(100vh - 260px);
+  max-height: calc(100vh - 260px - var(--bar));
   overflow-y: auto;
 }
 .nbt-files h2 {
@@ -22,7 +22,6 @@
   width: 100%;
   padding: 7px 10px;
   overflow: hidden;
-  border-radius: 8px;
   font-size: 13.5px;
   text-align: left;
   text-overflow: ellipsis;
@@ -30,7 +29,7 @@
 }
 .nbt-files button:hover,
 .nbt-files button.on {
-  background: #232427;
+  background: var(--panel-2);
 }
 .nbt-tools {
   display: flex;
@@ -89,7 +88,7 @@
   color: var(--muted);
 }
 .nbt-list p.nbt-risky {
-  color: #e7c46d;
+  color: var(--warn-ink);
 }
 .nbt-open {
   display: flex;

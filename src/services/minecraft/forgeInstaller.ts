@@ -13,7 +13,7 @@ import { installWasInterrupted, runInstaller } from "./installerRun";
 import type { McVersionJson } from "./libraryService";
 import { readForgeVersionJson } from "./loaderVersionJson";
 
-/** Maven Forge expects `{mc}-{forge}`, e.g. `1.20.1-47.4.20`. CurseForge often stores only `47.4.20`. */
+/** Maven de Forge espera `{mc}-{forge}`, p. ej. `1.20.1-47.4.20`. CurseForge suele guardar solo `47.4.20`. */
 export function normalizeForgeKey(mc: string, forgeKey: string): string {
   let key = forgeKey.trim();
   if (key.toLowerCase().startsWith("forge-")) {
@@ -64,8 +64,8 @@ async function downloadForgeInstaller(
   }
 }
 
-/** Forge's installer aborts if there isn't a `launcher_profiles.json` at the root.
- * The file just has to exist with a valid empty-profiles JSON. */
+/** El instalador de Forge aborta si no hay un `launcher_profiles.json` en la raíz.
+ * Basta con que exista y tenga un JSON de perfiles vacío válido. */
 async function ensureLauncherProfilesStub(): Promise<void> {
   const rel = "launcher_profiles.json";
   if (await pathExists(rel)) return;

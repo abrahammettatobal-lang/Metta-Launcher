@@ -1,6 +1,6 @@
 /**
- * Launch progress system.
- * Allows launchInstance to emit structured progress steps to the UI.
+ * Progreso del lanzamiento.
+ * Permite a launchInstance enviar a la interfaz los pasos con su progreso.
  */
 
 export type LaunchPhase =
@@ -19,7 +19,7 @@ export type LaunchPhase =
 export interface LaunchProgress {
   phase: LaunchPhase;
   label: string;
-  /** 0-100 overall progress. null = indeterminate */
+  /** Progreso total, de 0 a 100. null = indeterminado */
   percent: number | null;
   detail?: string;
   /** Instancia que se prepara. */
@@ -51,7 +51,7 @@ class LaunchProfiler {
     t.durationMs = Math.round(t.endedAt - t.startedAt);
   }
 
-  /** Format all completed timings as log lines. */
+  /** Todos los tiempos completados, como líneas de registro. */
   summary(): string[] {
     return this.order
       .map((s) => this.timings.get(s))
@@ -110,7 +110,7 @@ export function resetAbortFlag(): void {
 
 export function subscribeLaunchProgress(cb: ProgressListener): () => void {
   listeners.add(cb);
-  cb(_current); // emit current state immediately
+  cb(_current); // da el estado actual al momento
   return () => listeners.delete(cb);
 }
 

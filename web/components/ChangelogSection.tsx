@@ -11,6 +11,16 @@ interface ChangeGroup {
 
 const CHANGELOG: ChangeGroup[] = [
   {
+    version: "0.10.0",
+    date: "Diciembre 2026",
+    highlights: [
+      "Interfaz nueva de arriba abajo: el cielo cambia con tu hora y cada instancia tiene su propio paisaje pixelado.",
+      "Barra de nueve huecos con nombres y teclas 1 a 9, y una Mochila (tecla E) con el resto de secciones y el buscador.",
+      "Modo claro de día y oscuro de noche; se puede fijar en Ajustes, en «Cielo».",
+      "Logo e iconos nuevos.",
+    ],
+  },
+  {
     version: "0.9.0",
     date: "Diciembre 2026",
     highlights: [

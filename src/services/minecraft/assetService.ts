@@ -44,8 +44,8 @@ export async function ensureAssetObjects(
   indexId?: string,
   indexSha1?: string,
 ): Promise<void> {
-  // Fast path: if all assets were validated in a previous launch and the
-  // asset index SHA-1 hasn't changed, skip the entire 12 000-item loop.
+  // Vía rápida: si en un lanzamiento anterior se validaron todos los recursos y
+  // el SHA-1 del índice no ha cambiado, se salta el bucle entero de 12 000 archivos.
   if (indexId && indexSha1 && (await isAssetIndexValidated(indexId, indexSha1))) {
     const total = Object.keys(index.objects).length;
     onProgress?.(total, total);
@@ -61,7 +61,7 @@ export async function ensureAssetObjects(
     return `shared/assets/objects/${p1}/${v.hash}`.replace(/\\/g, "/");
   });
 
-  // Single native batch check instead of thousands of IPC round-trips.
+  // Una sola comprobación nativa por lotes en vez de miles de llamadas al backend.
   const missingSet = new Set(await missingPathsCmd(relPaths));
   onProgress?.(total - missingSet.size, total);
 

@@ -1,6 +1,6 @@
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
-/** Dispose a native listener even if registration finishes after unmount. */
+/** Suelta un receptor nativo aunque termine de registrarse después de desmontar. */
 export function onNativeEvent(registration: Promise<UnlistenFn>): () => void {
   let disposed = false;
   let stop: UnlistenFn | undefined;

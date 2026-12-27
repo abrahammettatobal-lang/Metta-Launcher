@@ -13,14 +13,14 @@ function normalizePath(p: string): string {
 
 export interface ClientJarResolution {
   absPath: string;
-  /** Human-readable note when a different jar was chosen than configured. */
+  /** Explicación para el usuario si se eligió un jar distinto del configurado. */
   fallbackNote?: string;
 }
 
 /**
- * Resolves the client/version JAR for classpath and ${primary_jar}.
- * Legacy Forge/NeoForge (<1.20) ship a patched jar under `versions/{loaderId}/`.
- * Modern NeoForge inherits the vanilla client jar from `versions/{mcVersion}/`.
+ * Busca el JAR del cliente o de la versión para el classpath y ${primary_jar}.
+ * Forge/NeoForge antiguos (<1.20) traen un jar parcheado en `versions/{loaderId}/`.
+ * NeoForge moderno hereda el jar vanilla de `versions/{mcVersion}/`.
  */
 export async function resolveVersionJarRel(
   merged: McVersionJson,
@@ -30,8 +30,8 @@ export async function resolveVersionJarRel(
   const candidates: string[] = [];
 
   if (loaderType === "vanilla" || loaderType === "fabric") {
-    // Official Mojang client lives under shared/versions/. Do not pick
-    // versions/{mc}/ — NeoForge leaves a bundle-format jar there that breaks vanilla Main.
+    // El cliente oficial de Mojang está en shared/versions/. No se usa
+    // versions/{mc}/: NeoForge deja ahí un jar empaquetado que rompe el Main vanilla.
     candidates.push(
       `shared/versions/${minecraftVersion}/${minecraftVersion}.jar`,
       `shared/versions/${merged.id}/${merged.id}.jar`,
@@ -83,7 +83,7 @@ async function resolveCustomClientJar(
   };
 }
 
-/** Absolute path to the client JAR, including custom/modified clients. */
+/** Ruta absoluta del JAR del cliente, incluidos los modificados. */
 export async function resolveClientJarAbs(
   root: string,
   minecraftVersion: string,
@@ -122,7 +122,7 @@ export async function resolveClientJarResolution(
   return { absPath: abs(root, rel) };
 }
 
-/** True when two paths refer to the same file (case-insensitive on Windows). */
+/** `true` si las dos rutas son el mismo archivo (en Windows no distingue mayúsculas). */
 export function sameClientJarPath(a: string, b: string): boolean {
   return normalizePath(a) === normalizePath(b);
 }

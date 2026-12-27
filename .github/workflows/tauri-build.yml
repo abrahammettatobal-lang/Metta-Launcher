@@ -1,4 +1,4 @@
-name: 'Publish Tauri Apps'
+name: 'Publicar la app'
 
 on:
   push:
@@ -29,26 +29,26 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - name: Preparar Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '20'
 
-      - name: Install Rust
+      - name: Instalar Rust
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
-      - name: Install dependencies (Ubuntu only)
+      - name: Instalar dependencias (solo Ubuntu)
         if: matrix.platform == 'ubuntu-22.04'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
 
-      - name: Install frontend dependencies
+      - name: Instalar dependencias de la interfaz
         run: npm install
 
-      - name: Build Tauri app
+      - name: Compilar la app
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -58,9 +58,9 @@ jobs:
           tagName: v__VERSION__
           releaseName: 'Metta Launcher v__VERSION__'
           releaseBody: |
-            Release de **Metta Launcher v__VERSION__**.
+            **Metta Launcher v__VERSION__**.
 
-            Descarga el instalador para tu sistema operativo en los assets de abajo.
+            Descarga el instalador para tu sistema operativo en los archivos de abajo.
             La app instalada puede actualizarse sola (in-app): descarga el parche firmado, lo aplica sobre la versión actual y reinicia. No hace falta desinstalar.
           releaseDraft: true
           prerelease: false
@@ -74,13 +74,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Read version
+      - name: Leer la versión
         id: version
         run: |
           VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
-      - name: Download release assets
+      - name: Descargar los archivos de la release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -98,11 +98,11 @@ jobs:
             || true
           ls -la release-assets || true
 
-      - name: Build latest.json
+      - name: Generar latest.json
         run: |
           node scripts/build-latest-json.mjs release-assets "${{ steps.version.outputs.version }}"
 
-      - name: Upload latest.json to release
+      - name: Subir latest.json a la release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

@@ -1,15 +1,19 @@
 # Metta Launcher
 
-Minecraft launcher for Windows, Linux and macOS (Tauri + React + TypeScript + Tailwind + SQLite).
+<img src="src/assets/metta-logo.png" width="128" alt="Logo de Metta Launcher">
 
-## Requirements
+Launcher de Minecraft para Windows, macOS y Linux, gratis y sin anuncios. Hecho con Tauri, React, TypeScript, Tailwind y SQLite.
 
-- [Node.js](https://nodejs.org/) 20+
-- [Rust](https://rustup.rs/) **stable** via **rustup** (1.78+; el proyecto incluye `rust-toolchain.toml`)
-- Linux: dependencias de compilación Tauri/GTK (ver abajo)
-- WebView2 on Windows (usually preinstalled)
+Descarga la última versión en [Releases](https://github.com/abrahammettatobal-lang/Metta-Launcher/releases/latest).
 
-### Linux — dependencias de sistema
+## Requisitos para compilar
+
+- [Node.js](https://nodejs.org/) 20 o superior
+- [Rust](https://rustup.rs/) **estable**, instalado con **rustup** (1.78 o superior; el proyecto incluye `rust-toolchain.toml`)
+- En Linux, las dependencias de Tauri y GTK (ver abajo)
+- En Windows, WebView2 (suele venir instalado)
+
+### Dependencias en Linux
 
 ```bash
 sudo apt update
@@ -20,36 +24,47 @@ Tras instalar rustup, asegúrate de que `~/.cargo/bin` esté en tu PATH (reabre 
 
 Si ves `lock file version 4 requires ...`, estás usando el `cargo` del sistema (1.75). Usa el de rustup.
 
-## Install
+## Instalación
 
 ```bash
 npm install
 ```
 
-## Development
+## Desarrollo
 
 ```bash
 npm run tauri dev
 ```
 
-This starts Vite on `http://localhost:1420` and opens the desktop window.
+Arranca Vite en `http://localhost:1420` y abre la ventana de escritorio.
 
-## Production build
+Otros comandos útiles:
+
+```bash
+npm run lint    # comprueba los tipos
+npm test        # pruebas
+```
+
+## Compilar para publicar
 
 ```bash
 npm run tauri build
 ```
 
-Installers and bundles are written under `src-tauri/target/release/bundle/`.
+Los instaladores quedan en `src-tauri/target/release/bundle/`. Cómo se publica una versión y cómo se actualiza sola la app está en [.github/UPDATER.md](.github/UPDATER.md).
 
-## Project layout
+## Estructura del proyecto
 
-- `src/` — React UI, launcher services (Minecraft install/launch, mods, settings).
-- `src-tauri/` — Rust backend: SQLite, secure token storage (OS keyring), downloads with SHA1 checks, Java process spawn and logs, filesystem operations scoped to the launcher root.
+- `src/`: interfaz en React y servicios del launcher (instalar y abrir Minecraft, mods, ajustes).
+  - `src/scenery/`: el cielo y el paisaje de cada instancia.
+  - `src/styles/theme.css`: los colores de día y de noche.
+- `src-tauri/`: backend en Rust. SQLite, credenciales en el llavero del sistema, descargas verificadas con SHA1, procesos de Java y sus registros, y operaciones con archivos limitadas a la carpeta del launcher.
+- `web/`: la página de descargas, en Next.js.
+- `scripts/build-logo.py`: genera el logo y los iconos de todos los sistemas.
 
-## Data
+## Datos
 
-The launcher root defaults to `%USERPROFILE%\MettaLauncher` (Windows) or the platform data directory. You can change it in **Ajustes**. On first start the app creates only the folder tree under that root (`shared/...`, `instances`) and, if unset, picks the first detected Java and stores these default JVM flags in settings (one flag per line):
+La carpeta del launcher es, por defecto, `%USERPROFILE%\MettaLauncher` en Windows o la carpeta de datos de cada sistema. Se puede cambiar en **Ajustes**. La primera vez, la app solo crea ahí el árbol de carpetas (`shared/...` e `instances`) y, si no hay nada elegido, toma el primer Java que encuentre y guarda estas opciones de la JVM (una por línea):
 
 ```
 -XX:+UnlockExperimentalVMOptions
@@ -60,10 +75,14 @@ The launcher root defaults to `%USERPROFILE%\MettaLauncher` (Windows) or the pla
 -XX:G1HeapRegionSize=16M
 ```
 
-Instances live under `instances/<id>/` with their own `mods`, `config`, `saves`, `resourcepacks`, `shaderpacks`, and `natives`. Shared game files are under `shared/` (libraries, assets, version JSON, Forge/NeoForge install runs).
+Cada instancia vive en `instances/<id>/` con sus propias carpetas `mods`, `config`, `saves`, `resourcepacks`, `shaderpacks` y `natives`. Los archivos del juego que se comparten están en `shared/` (librerías, recursos, JSON de versiones e instalaciones de Forge y NeoForge).
 
-An optional absolute `METTA_PROFILE_DIR` selects an independent database and defaults its game files to `game/` inside that directory. Microsoft credentials continue to use the operating system credential manager.
+Con la variable opcional `METTA_PROFILE_DIR` (una ruta absoluta) se usa una base de datos independiente, y los archivos del juego van a `game/` dentro de esa carpeta. Las credenciales de Microsoft siguen en el gestor de credenciales del sistema.
 
-## Accounts
+## Cuentas
 
-Microsoft login uses the official device-code flow; tokens are stored in the system credential manager, not in the database. Offline accounts are local-only and use the standard offline UUID scheme.
+El inicio de sesión con Microsoft usa el flujo oficial con código de dispositivo; los tokens se guardan en el gestor de credenciales del sistema, no en la base de datos. Las cuentas offline son solo locales y usan el UUID offline estándar.
+
+## Licencia
+
+[MIT](LICENSE)

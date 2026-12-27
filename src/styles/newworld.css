@@ -13,17 +13,14 @@
   align-items: center;
   gap: 8px;
   padding: 4px 8px 4px 5px;
-  background: #27282b;
+  background: var(--panel-2);
   font-size: 13.5px;
 }
 .world-layers li:first-child {
-  border-radius: 10px 10px 0 0;
 }
 .world-layers li:last-child {
-  border-radius: 0 0 10px 10px;
 }
 .world-layers li:only-child {
-  border-radius: 10px;
 }
 .world-layers li > span:nth-child(2) {
   flex: 1;

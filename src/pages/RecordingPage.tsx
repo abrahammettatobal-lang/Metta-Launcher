@@ -357,7 +357,7 @@ export function RecordingPage() {
       setMcFound(mc.found);
       setGameRunning(game.running);
     } catch {
-      /* ignore polling errors */
+      /* un sondeo que falla no importa: habrá otro */
     }
   }, []);
 

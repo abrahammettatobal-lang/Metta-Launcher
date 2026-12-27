@@ -181,7 +181,7 @@ fn write_all_blocking(stream: &mut std::net::TcpStream, mut buf: &[u8]) -> Resul
         thread::sleep(Duration::from_millis(2));
       }
       Err(e) => {
-        // Windows WSAEWOULDBLOCK sometimes surfaces as "os error 10035".
+        // En Windows, WSAEWOULDBLOCK a veces llega como "os error 10035".
         if e.raw_os_error() == Some(10035) {
           thread::sleep(Duration::from_millis(2));
           continue;
@@ -194,6 +194,6 @@ fn write_all_blocking(stream: &mut std::net::TcpStream, mut buf: &[u8]) -> Resul
 }
 
 pub fn tcp_input_url(port: u16) -> String {
-  // FFmpeg connects as TCP client to our WASAPI listener.
+  // FFmpeg se conecta como cliente TCP a nuestro receptor de WASAPI.
   format!("tcp://127.0.0.1:{port}?tcp_nodelay=1")
 }

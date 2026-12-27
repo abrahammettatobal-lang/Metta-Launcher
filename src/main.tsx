@@ -2,8 +2,10 @@ import { Component, StrictMode, useEffect, type ErrorInfo, type ReactNode } from
 import { createRoot } from "react-dom/client";
 import { createHashRouter, RouterProvider, useRouteError } from "react-router-dom";
 import "./index.css";
+import "./styles/shell.css";
 import "./styles/lists.css";
 import { App } from "./App";
+import { startSky } from "./scenery/sky";
 import { ToastProvider, ToastBridge } from "./ui/Toast";
 import { UpdateProvider } from "./components/UpdateProvider";
 import { preloadHostPlatform } from "./services/platform";
@@ -18,7 +20,7 @@ class RootErrorBoundary extends Component<{ children: ReactNode }, { error: stri
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error("[Metta] UI crash:", error, info);
+    console.error("[Metta] Fallo de la interfaz:", error, info);
   }
 
   render() {
@@ -76,6 +78,8 @@ const router = createHashRouter([
     ),
   },
 ]);
+
+startSky();
 
 const rootEl = document.getElementById("root");
 if (!rootEl) {

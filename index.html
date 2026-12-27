@@ -5,14 +5,31 @@
     <link rel="icon" type="image/png" href="./metta-logo.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Metta Launcher</title>
+    <script>
+      // Antes de pintar nada: sin esto habría un fogonazo del cielo contrario.
+      (function () {
+        var mode = null;
+        try {
+          mode = localStorage.getItem("metta.sky");
+        } catch (e) {}
+        var h = new Date().getHours();
+        var day = mode === "day" || (mode !== "night" && h >= 6 && h < 18);
+        document.documentElement.dataset.sky = day ? "day" : "night";
+      })();
+    </script>
     <style>
       html,
       body {
         margin: 0;
         height: 100%;
-        background: #111316;
-        color: #f3f4f5;
+        background: #cfe2fc;
+        color: #14224a;
         font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+      [data-sky="night"],
+      [data-sky="night"] body {
+        background: #151c42;
+        color: #f1f4ff;
       }
       #boot-fallback {
         position: fixed;
@@ -26,28 +43,19 @@
         gap: 12px;
         text-align: center;
         padding: 24px;
-        background: #111316;
+        background: inherit;
       }
-      #boot-fallback img { width: 72px; height: 72px; border-radius: 5px; }
+      #boot-fallback img { width: 144px; height: 144px; image-rendering: pixelated; }
       #boot-error {
         display: none;
         max-width: 520px;
-        color: #fca5a5;
+        
         font-size: 13px;
         line-height: 1.5;
       }
-      @keyframes pulse {
-        0%,
-        100% {
-          opacity: 0.55;
-        }
-        50% {
-          opacity: 1;
-        }
-      }
     </style>
   </head>
-  <body class="dark min-h-full antialiased">
+  <body class="min-h-full antialiased">
     <div id="root"></div>
     <div id="boot-fallback">
       <img src="./metta-logo.png" alt="" />

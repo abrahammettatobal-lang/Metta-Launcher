@@ -11,8 +11,10 @@
   gap: 7px;
 }
 .diary-totals dd {
-  font-size: 26px;
-  font-weight: 600;
+  font-family: var(--display);
+  font-size: 30px;
+  font-weight: 400;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 .diary-totals :is(dt, p) {
@@ -47,30 +49,28 @@
   color: var(--muted);
 }
 .diary-text b.mine {
-  color: #ef9a6c;
+  color: var(--link);
 }
 .diary-lines :is(.is-message, .is-join, .is-leave) .diary-text {
   color: var(--muted);
 }
 .diary-lines .is-advancement .diary-text {
-  color: #8fdcae;
+  color: var(--ok-ink);
 }
 .diary-lines .is-death .diary-text {
-  color: #f0a3a0;
+  color: var(--bad-ink);
 }
 .diary-text img {
   margin: 4px 0;
   width: min(320px, 100%);
-  border-radius: 10px;
 }
 .diary-place {
   margin-left: 8px;
   padding: 1px 8px;
-  border-radius: 7px;
-  background: #2b2d30;
+  background: var(--panel-3);
   font-size: 12.5px;
   font-variant-numeric: tabular-nums;
 }
 .diary-place:hover {
-  background: #383b3f;
+  background: var(--line-strong);
 }

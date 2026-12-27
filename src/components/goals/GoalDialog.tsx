@@ -85,7 +85,7 @@ export function GoalDialog({ goal, isNew, list, items, biomes, names, onSave, on
       footer={
         <>
           {!isNew && (
-            <button type="button" className="btn-ghost mr-auto text-[#f0857a]" disabled={saving} onClick={onRemove}>
+            <button type="button" className="btn-ghost mr-auto text-red-300" disabled={saving} onClick={onRemove}>
               Quitar reto
             </button>
           )}
@@ -181,7 +181,7 @@ export function GoalDialog({ goal, isNew, list, items, biomes, names, onSave, on
             </>
           )}
           {tried && problem && (
-            <p role="alert" className="text-[13px] text-[#f0857a]">
+            <p role="alert" className="text-[13px] text-red-300">
               {problem}
             </p>
           )}

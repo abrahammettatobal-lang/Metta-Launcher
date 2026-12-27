@@ -3,8 +3,7 @@
   flex: none;
   width: 8px;
   height: 8px;
-  border-radius: 999px;
-  background: #4a4b4f;
+  background: var(--line-strong);
 }
 .host-dot.running {
   background: var(--ok);
@@ -27,9 +26,10 @@
   padding: 22px 24px;
 }
 .host-head h2 {
-  font-size: 21px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-family: var(--display);
+  font-size: 30px;
+  font-weight: 400;
+  line-height: 1;
 }
 .host-head p {
   margin-top: 2px;
@@ -49,14 +49,14 @@
   padding-inline: 18px;
 }
 .host-console {
-  height: calc(100vh - 545px);
+  height: calc(100vh - 545px - var(--bar));
   min-height: 220px;
 }
 .c-line.chat {
-  color: #fff;
+  color: var(--ink);
 }
 .c-line.join {
-  color: #7fd3a3;
+  color: var(--ok-ink);
 }
 .host-prompt {
   position: relative;
@@ -74,8 +74,7 @@
   z-index: 5;
   width: min(560px, 100%);
   padding: 6px;
-  border-radius: 12px;
-  background: #242528;
+  background: var(--panel-2);
   box-shadow: 0 18px 40px -12px rgb(0 0 0 / 0.7);
 }
 .host-prompt li button {
@@ -84,13 +83,12 @@
   align-items: baseline;
   width: 100%;
   padding: 7px 10px;
-  border-radius: 8px;
   text-align: left;
   font-size: 12.5px;
 }
 .host-prompt li button.on,
 .host-prompt li button:hover {
-  background: #313236;
+  background: var(--panel-3);
 }
 .host-prompt li b {
   flex: none;
@@ -171,17 +169,16 @@
   flex-direction: column;
   gap: 4px;
   padding: 14px;
-  border-radius: 12px;
-  background: #232427;
+  background: var(--panel-2);
   text-align: left;
   transition: background 0.2s;
 }
 .host-kinds button:hover,
 .rule-presets button:not(:disabled):hover {
-  background: #2b2c30;
+  background: var(--panel-3);
 }
 .host-kinds button.on {
-  background: #3a2114;
+  background: var(--sel);
 }
 .host-kinds b,
 .rule-presets b {
@@ -198,7 +195,7 @@
   margin-top: auto;
   padding-top: 6px;
   font-size: 12px;
-  color: #e79868;
+  color: var(--link);
 }
 .rule-presets button:disabled small {
   color: var(--faint);
@@ -229,16 +226,15 @@
   position: fixed;
   left: 50%;
   transform: translateX(-50%);
-  bottom: 24px;
+  bottom: calc(var(--ground) + 20px);
   z-index: 20;
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 10px 10px 10px 20px;
-  border-radius: 999px;
-  background: #2a2b2e;
-  font-size: 13px;
-  box-shadow: 0 18px 44px -12px rgb(0 0 0 / 0.75);
+  background: var(--panel);
+  clip-path: var(--notch-5);
+  font-size: 14px;
 }
 @media (prefers-reduced-motion: reduce) {
   .host-dot {
@@ -252,8 +248,7 @@
   width: 40px;
   height: 40px;
   overflow: hidden;
-  border-radius: 9px;
-  background: #26272a;
+  background: var(--panel-2);
   color: var(--faint);
 }
 .addon-icon img {

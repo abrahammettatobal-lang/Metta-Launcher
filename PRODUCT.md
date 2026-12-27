@@ -1,55 +1,55 @@
-# Product
+# Producto
 
 <!-- impeccable:product-schema 1 -->
 
-## Platform
+## Plataforma
 
 web
 
-(Desktop app built with Tauri 2 + React + Tailwind, rendered in a webview on Windows, macOS and Linux. The public download site in `web/` is Next.js on Vercel.)
+(App de escritorio con Tauri 2, React y Tailwind, dibujada en un webview en Windows, macOS y Linux. La página pública de descargas, en `web/`, es Next.js en Vercel.)
 
-## Users
+## Usuarios
 
-A mix: mostly casual Spanish-speaking players who play with friends (many with offline accounts), install modpacks and shaders, and record their games, without knowing the technical side. Alongside them, advanced players who manage many instances, loaders and versions, and need to reach every option and diagnostic.
+Una mezcla: sobre todo jugadores casuales de habla hispana que juegan con amigos (muchos con cuentas offline), instalan modpacks y shaders y graban sus partidas, sin conocer la parte técnica. Junto a ellos, jugadores avanzados que llevan muchas instancias, loaders y versiones y necesitan llegar a cada opción y diagnóstico.
 
-## Product Purpose
+## Para qué sirve
 
-Launch and manage Minecraft (Java: Vanilla, Fabric, Forge, NeoForge; Bedrock on Windows) from a single app, with no friction between "I want to play" and being in game. Success: pressing Play gets you into the world (or a friend's server) without reading guides.
+Abrir y gestionar Minecraft (Java: Vanilla, Fabric, Forge, NeoForge; Bedrock en Windows) desde una sola app, sin fricción entre «quiero jugar» y estar dentro. Éxito: pulsar Jugar te mete en el mundo (o en el servidor de un amigo) sin leer guías.
 
-## Positioning
+## Posicionamiento
 
-- **All in one:** Java, Bedrock, mods, modpacks, skins, recorder and servers in one app.
-- **Fast and ad-free:** lightweight (Tauri), free, open source, downloads verified by SHA1.
-- **Built in Spanish:** UI, errors and help native in Spanish, not translated.
-- **Easy play with friends:** offline/LAN, joining a server directly, skins without Premium.
+- **Todo en uno:** Java, Bedrock, mods, modpacks, skins, grabadora y servidores en una app.
+- **Rápido y sin anuncios:** ligero (Tauri), gratis, de código abierto y con descargas verificadas por SHA1.
+- **Pensado en español:** interfaz, errores y ayuda escritos en español, no traducidos.
+- **Fácil jugar con amigos:** offline y LAN, entrar directo a un servidor, skins sin Premium.
 
-## Operating Context
+## Contexto de uso
 
-Played on a gaming PC; the launcher stays open next to the game (logs, recorder). Typical flows: create an instance → add mods/modpack → Play; switch account (Microsoft or offline); apply a skin; join a friend's server; check logs when something fails.
+Se juega en un PC; el launcher se queda abierto junto al juego (registros, grabadora). Flujos típicos: crear una instancia → añadir mods o un modpack → Jugar; cambiar de cuenta (Microsoft u offline); ponerse una skin; entrar al servidor de un amigo; mirar los registros cuando algo falla.
 
-## Capabilities and Constraints
+## Capacidades y límites
 
-- Microsoft accounts (device code) and offline accounts (offline UUID). Online-mode servers (Hypixel, etc.) require Microsoft; the launcher does not bypass that authentication.
-- Offline skins via a local resource pack, applied automatically when you launch.
-- Join a server directly when launching (quick play 1.20+ / `--server` on older versions).
-- Instances with their own folders; history, diagnostics, backups, modpack import (CurseForge/Modrinth), integrated recorder on Windows.
-- In-app auto-updates; web download page with per-OS installers.
+- Cuentas de Microsoft (código de dispositivo) y offline (UUID offline). Los servidores en modo online (Hypixel, etc.) piden Microsoft; el launcher no se salta esa autenticación.
+- Skins offline con un paquete de recursos local que se aplica solo al jugar.
+- Entrar directo a un servidor al abrir el juego (quick play en 1.20+ / `--server` en versiones anteriores).
+- Instancias con carpetas propias; historial, diagnóstico, copias, importar modpacks (CurseForge y Modrinth) y grabadora integrada en Windows.
+- Actualizaciones automáticas dentro de la app; página web con instaladores para cada sistema.
 
-## Brand Commitments
+## Marca
 
-- Name **Metta Launcher** and logo `src/assets/metta-logo.png` / `web/public/metta-logo.png` are kept.
-- Everything else visual (colors, typography, components) may be replaced in the redesign.
+- Se conserva el nombre **Metta Launcher**.
+- Logo: la M de bloques con hierba. Sale de `scripts/build-logo.py`, que genera todos los iconos.
+- Diseño: cielo que cambia con la hora, suelo y bloques. Letra de bloques (Jersey 15) para títulos y Rubik para el resto. Esquinas en escalón, sin redondeos ni sombras difuminadas.
 
-## Evidence on Hand
+## Material disponible
 
-- Real version changelog in `web/components/ChangelogSection.tsx`.
-- Sponsor: "The Mafia" (`web/public/sponsors/the-mafia.png`); the user did not mark it as mandatory in the redesign.
-- Art in `public/art/` (amethyst, cordillera, grass, redstone).
-- There are no testimonials, user numbers or benchmarks: do not invent them.
+- Historial real de versiones en `web/components/ChangelogSection.tsx`.
+- Patrocinador: «The Mafia» (`web/public/sponsors/the-mafia.png`).
+- No hay testimonios, cifras de usuarios ni comparativas: no se inventan.
 
-## Product Principles
+## Principios
 
-1. Play first: the main action (Play / Join) is always one click away.
-2. Plain language: explain errors and limits (e.g. offline vs Premium) in plain Spanish.
-3. Power on request: advanced options exist but don't get in the casual player's way.
-4. Honesty: never promise what the launcher doesn't do (bypassing Premium, fake numbers).
+1. Primero jugar: la acción principal (Jugar o Entrar) está siempre a un clic.
+2. Lenguaje claro: los errores y límites (p. ej. offline frente a Premium) se explican en español sencillo.
+3. Potencia a petición: las opciones avanzadas existen, pero no estorban al jugador casual.
+4. Honestidad: no prometer lo que el launcher no hace (saltarse Premium, cifras falsas).

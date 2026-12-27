@@ -52,7 +52,7 @@ pub struct GameExitPayload {
   pub success: bool,
   /// `true` si la partida la cerró el usuario desde el launcher.
   pub stopped_by_user: bool,
-  /// Last lines from stdout+stderr for crash diagnosis (Minecraft logs mostly to stdout).
+  /// Últimas líneas de stdout y stderr para diagnosticar cierres (Minecraft escribe casi todo en stdout).
   pub log_tail: Vec<String>,
   #[serde(default)]
   pub stderr_tail: Vec<String>,

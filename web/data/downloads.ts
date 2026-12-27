@@ -1,4 +1,4 @@
-export const RELEASE_VERSION = "0.9.0";
+export const RELEASE_VERSION = "0.10.0";
 export const REPO_URL = "https://github.com/abrahammettatobal-lang/Metta-Launcher";
 export const RELEASE_URL = `${REPO_URL}/releases/tag/v${RELEASE_VERSION}`;
 export const RELEASE_BASE = `${REPO_URL}/releases/download/v${RELEASE_VERSION}`;
@@ -8,9 +8,9 @@ export interface DownloadAsset {
   name: string;
   url: string;
   filename: string;
-  /** Short subtitle shown under the name */
+  /** Subtítulo corto bajo el nombre */
   hint?: string;
-  /** "primary" = the recommended install for that OS */
+  /** "primary" = la instalación recomendada para ese sistema */
   variant?: "primary" | "secondary" | "advanced";
 }
 

@@ -165,7 +165,7 @@ function KeyRow({ binding: b, waiting, onAsk, onClear, onReset }: { binding: Bin
           {b.action}
         </span>
         {b.conflicts.length > 0 ? (
-          <small className="block truncate text-[#ecd08a]">También: {b.conflicts.join(", ")}</small>
+          <small className="block truncate text-amber-300">También: {b.conflicts.join(", ")}</small>
         ) : (
           b.context !== "game" && <small className="block text-ink-faint">{{ debug: "Con F3 pulsado", menu: "Con una pantalla abierta", spectator: "En modo espectador" }[b.context]}</small>
         )}

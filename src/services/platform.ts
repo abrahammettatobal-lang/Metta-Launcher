@@ -8,7 +8,7 @@ export interface HostPlatformInfo {
 
 let cache: HostPlatformInfo | null = null;
 
-/** Host OS/arch from Rust (reliable on macOS vs navigator.platform). */
+/** Sistema y arquitectura reales, según Rust (en macOS, navigator.platform no es fiable). */
 export async function getHostPlatform(): Promise<HostPlatformInfo> {
   if (!cache) {
     cache = await fetchHostPlatform();
@@ -43,7 +43,7 @@ export function hostArchLabel(arch: string): string {
   return arch;
 }
 
-/** Warm platform cache during app boot (macOS arch + Java downloads). */
+/** Deja lista la caché de plataforma al arrancar (arquitectura de macOS y descargas de Java). */
 export function preloadHostPlatform(): void {
   if ("__TAURI_INTERNALS__" in window) void getHostPlatform().catch(console.warn);
 }

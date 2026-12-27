@@ -487,8 +487,8 @@ async function runLaunchPipeline(
     auth_xuid: session.xuid ?? "",
     version_type: versionType,
     user_type: session.userType,
-    // Prism/CurseForge pass the vanilla MC version so Forge/NeoForge
-    // `-DignoreList=${version_name}.jar` matches 1.21.1.jar, not neoforge-21.1.265.jar.
+    // Prism y CurseForge pasan la versión vanilla de MC para que el
+    // `-DignoreList=${version_name}.jar` de Forge/NeoForge coincida con 1.21.1.jar, no con neoforge-21.1.265.jar.
     version_name:
       inst.loaderType === "forge" || inst.loaderType === "neoforge"
         ? inst.minecraftVersion
@@ -591,7 +591,7 @@ async function runLaunchPipeline(
     /* grabación opcional */
   }
 
-  // Persist launch cache for future fast-path validation
+  // Guarda la caché de lanzamiento para validar más rápido la próxima vez
   try {
     await writeLaunchCache(inst.instancePath, {
       mcVersion: inst.minecraftVersion,
@@ -602,10 +602,10 @@ async function runLaunchPipeline(
       lastSuccessfulLaunch: new Date().toISOString(),
     });
   } catch {
-    // Cache write failure is non-critical
+    // Si la caché no se puede escribir, no pasa nada
   }
 
-  // Honor user preference: minimize the launcher window while the game runs.
+  // Si el usuario lo prefiere, el launcher se minimiza mientras corre el juego.
   const closeOnLaunch = (await settingGet("closeOnLaunch")) === "true";
   if (closeOnLaunch && isGameRunning(instanceId)) {
     try {

@@ -57,7 +57,7 @@ pub fn lost_text(root: &Path) -> String {
   format!("No se encuentra la carpeta «{}». Si está en otro disco, conéctalo y vuelve a intentarlo.", root.display())
 }
 
-/// Publish the new directory only after its worlds and metadata have been copied.
+/// Publica la carpeta nueva solo cuando ya se han copiado sus mundos y metadatos.
 pub fn duplicate_instance(db: &Db, id: &str) -> Result<(), String> {
   let mut row = crate::db::instance_get(db, id)?.ok_or("Instancia no encontrada")?;
   let root = launcher_root(db);
@@ -92,7 +92,7 @@ pub fn duplicate_instance(db: &Db, id: &str) -> Result<(), String> {
     let _ = fs::remove_dir_all(&staging);
     return Err(err);
   }
-  // Disk sync can recover a published copy if writing SQLite is interrupted.
+  // Si se interrumpe la escritura en SQLite, la sincronización con el disco recupera la copia ya publicada.
   crate::db::instance_upsert(db, &row)
 }
 
@@ -188,7 +188,7 @@ pub fn remove_instance_files(db: &Db, row: &InstanceRow) -> Result<(), String> {
   Ok(())
 }
 
-/// Import instance folders from disk into SQLite and drop stale DB rows.
+/// Lleva a SQLite las carpetas de instancias del disco y quita las filas que ya no existen.
 pub fn sync_instances_from_disk(db: &Db) -> Result<u32, String> {
   let root = launcher_root(db);
   if root_lost(db, &root) {
@@ -201,7 +201,7 @@ pub fn sync_instances_from_disk(db: &Db) -> Result<u32, String> {
   let mut known_ids: std::collections::HashSet<String> =
     existing.iter().map(|r| r.id.clone()).collect();
 
-  // Drop DB rows whose folder was removed manually.
+  // Quita las filas cuya carpeta se borró a mano.
   for row in &existing {
     let dir = instance_dir(&root, &row.instance_path);
     if !dir.is_dir() {

@@ -30,7 +30,7 @@ export async function fetchVersionManifest(): Promise<VersionManifestV2> {
       return data;
     }
   } catch {
-    /* offline — fall back to cache below */
+    /* sin conexión: se usa la copia guardada, más abajo */
   } finally {
     window.clearTimeout(timer);
   }

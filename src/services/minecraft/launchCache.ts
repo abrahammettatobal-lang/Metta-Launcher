@@ -1,42 +1,42 @@
 /**
- * Launch validation cache.
+ * Caché de validación del lanzamiento.
  *
- * Stores a small JSON marker per-instance to skip expensive validation
- * on subsequent launches when nothing has changed.
+ * Guarda una pequeña marca JSON por instancia para ahorrarse las comprobaciones
+ * lentas en los siguientes lanzamientos si no ha cambiado nada.
  *
- * Files are stored as plain JSON under `shared/assets/indexes/{id}.validated`
- * and `instances/{instanceId}/.launch-cache.json`. They are safe to delete
- * at any time — the launcher will rebuild them.
+ * Son archivos JSON normales: `shared/assets/indexes/{id}.validated`
+ * y `instances/{instanceId}/.launch-cache.json`. Se pueden borrar en
+ * cualquier momento: el launcher los rehace.
  */
 
 import { pathExists, readTextFile, writeTextFile } from "../bridge";
 
 export interface AssetCacheEntry {
-  /** SHA-1 of the asset index JSON.  If this still matches, all objects are present. */
+  /** SHA-1 del JSON del índice de recursos. Si coincide, están todos los objetos. */
   indexSha1: string;
   validatedAt: string;
 }
 
 export interface LaunchCacheEntry {
-  /** MC version + loader key — cache is invalidated if these change. */
+  /** Versión de MC y loader: si cambian, la caché deja de valer. */
   mcVersion: string;
   loaderType: string;
   loaderVersion: string;
-  /** Last known-good Java path. */
+  /** Última ruta de Java que funcionó. */
   javaPath: string;
   javaValidatedAt: string;
-  /** ISO timestamp of the last fully-successful launch. */
+  /** Fecha ISO del último lanzamiento completado con éxito. */
   lastSuccessfulLaunch: string | null;
 }
 
 // ─── Asset index cache ────────────────────────────────────────────────────────
 
-/** Path for the per-index validation marker. */
+/** Ruta de la marca de validación de cada índice. */
 function assetCachePath(indexId: string): string {
   return `shared/assets/indexes/${indexId}.validated`;
 }
 
-/** Returns true when all assets for this index are already present on disk. */
+/** `true` si ya están en el disco todos los recursos de este índice. */
 export async function isAssetIndexValidated(
   indexId: string,
   indexSha1: string,
@@ -51,7 +51,7 @@ export async function isAssetIndexValidated(
   }
 }
 
-/** Write the asset validation marker after a successful full check. */
+/** Escribe la marca de validación tras una comprobación completa con éxito. */
 export async function markAssetIndexValidated(
   indexId: string,
   indexSha1: string,
@@ -69,7 +69,7 @@ function launchCachePath(instancePath: string): string {
   return `${instancePath}/.launch-cache.json`;
 }
 
-/** Read the launch cache for an instance, or null if absent / stale format. */
+/** Lee la caché de una instancia, o null si no existe o su formato es antiguo. */
 export async function readLaunchCache(
   instancePath: string,
 ): Promise<LaunchCacheEntry | null> {
@@ -82,7 +82,7 @@ export async function readLaunchCache(
   }
 }
 
-/** Persist the launch cache entry for an instance. */
+/** Guarda la caché de lanzamiento de una instancia. */
 export async function writeLaunchCache(
   instancePath: string,
   entry: LaunchCacheEntry,
@@ -91,8 +91,8 @@ export async function writeLaunchCache(
 }
 
 /**
- * Returns a cached Java path if it matches the current MC/loader config.
- * Returns null when the cache is absent, stale, or belongs to a different version.
+ * Ruta de Java guardada, si vale para la versión de MC y el loader actuales.
+ * Devuelve null si no hay caché, está anticuada o es de otra versión.
  */
 export async function getCachedJavaPath(
   instancePath: string,

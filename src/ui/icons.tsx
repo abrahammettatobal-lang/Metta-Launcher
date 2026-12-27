@@ -8,9 +8,9 @@ const base = {
   viewBox: "0 0 24 24",
   fill: "none",
   stroke: "currentColor",
-  strokeWidth: 1.6,
-  strokeLinecap: "round" as const,
-  strokeLinejoin: "round" as const,
+  strokeWidth: 2,
+  strokeLinecap: "square" as const,
+  strokeLinejoin: "miter" as const,
 };
 
 export function IconHome(p: Props) {
@@ -257,10 +257,10 @@ export function IconLink(p: Props) {
   );
 }
 
-/** Logo served from /public — stable relative path in Tauri production builds. */
+/** El logo se sirve desde /public: ruta relativa que también vale en las compilaciones de Tauri. */
 const METTA_LOGO_SRC = "./metta-logo.png";
 
-/** Official Metta Launcher logomark — sourced from the project artwork. */
+/** Logo oficial de Metta Launcher (sale de scripts/build-logo.py). */
 export function MettaMark({
   size = 28,
   className,
@@ -280,6 +280,7 @@ export function MettaMark({
         width: size,
         height: size,
         objectFit: "contain",
+        imageRendering: "pixelated",
         userSelect: "none",
       }}
     />

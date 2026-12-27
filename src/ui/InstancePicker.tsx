@@ -17,7 +17,7 @@ export function InstancePicker({ rows, current, onSelect }: Props) {
       <span className="picker-text">
         <b>{current.name}</b>
         <small>
-          {loaderLabel(current.loaderType)} · {current.minecraftVersion}
+          {loaderLabel(current.loaderType)} {current.minecraftVersion}
         </small>
       </span>
       <select aria-label="Instancia" value={current.id} onChange={(e) => onSelect(e.target.value)}>

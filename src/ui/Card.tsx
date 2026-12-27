@@ -44,7 +44,7 @@ export function Card({
         <div className="mb-4 flex items-center justify-between gap-3">
           <div className="min-w-0">
             {title && (
-              <div className="text-[15px] font-semibold tracking-[-0.01em] text-ink">
+              <div className="font-display text-[30px] leading-none text-ink">
                 {title}
               </div>
             )}

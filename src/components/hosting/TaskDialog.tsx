@@ -110,7 +110,7 @@ export function TaskDialog({ task, isNew, onClose, onSave }: Props) {
           </div>
         )}
         {problem && (
-          <p role="status" className="text-[13px] text-[#e7c46d]">
+          <p role="status" className="text-[13px] text-amber-300">
             {problem}
           </p>
         )}

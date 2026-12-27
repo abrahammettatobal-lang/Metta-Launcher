@@ -44,7 +44,7 @@ export function Tabs<T extends string>({ label, items, value, onChange }: Props<
           className={cx(i.value === value && "on")}
           onClick={() => onChange(i.value)}
         >
-          {i.value === value && <motion.span layoutId={id} className="seg-on" />}
+          {i.value === value && <motion.span layoutId={id} className="seg-on" transition={{ duration: 0.16 }} />}
           <span>
             {i.label}
             {i.count !== undefined && <small> {i.count}</small>}

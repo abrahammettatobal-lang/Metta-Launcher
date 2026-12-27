@@ -11,15 +11,14 @@
   gap: 16px;
   width: 100%;
   padding: 14px 12px;
-  border-radius: 10px;
   text-align: left;
 }
 .plan-list button:hover {
-  background: #202124;
+  background: var(--hover);
 }
 .plan-list svg {
   flex: none;
-  color: var(--accent);
+  color: var(--link);
 }
 .plan-list button > span {
   flex: 1;
@@ -49,7 +48,7 @@
   min-width: 0;
 }
 .plan-stage {
-  height: calc(100vh - 262px);
+  height: calc(100vh - 262px - var(--bar));
   min-height: 320px;
 }
 .plan-error {
@@ -119,16 +118,17 @@
   justify-content: space-between;
 }
 .plan-head h2 {
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-family: var(--display);
+  font-size: 30px;
+  font-weight: 400;
+  line-height: 1;
 }
 .plan-head span {
   font-size: 13px;
   color: var(--faint);
 }
 .plan-items {
-  max-height: calc(100vh - 290px);
+  max-height: calc(100vh - 290px - var(--bar));
   min-height: 260px;
   margin: 0 -8px;
   overflow-y: auto;
@@ -138,11 +138,10 @@
   align-items: center;
   gap: 11px;
   padding: 6px 8px;
-  border-radius: 9px;
   cursor: pointer;
 }
 .plan-items label:hover {
-  background: #202124;
+  background: var(--hover);
 }
 .plan-items label > span:last-child {
   min-width: 0;

@@ -217,7 +217,7 @@ impl RecorderManager {
       launcher_pid,
       settings.monitor_index,
     )?;
-    // Prefer launcher PID; fall back to the Minecraft window PID for WASAPI loopback.
+    // Se prefiere el PID del launcher; si no, el de la ventana de Minecraft para el loopback de WASAPI.
     let game_pid = launcher_pid.or_else(|| {
       capture::find_minecraft_window(None).pid
     });
@@ -249,7 +249,7 @@ impl RecorderManager {
           let (handle, port) =
             crate::recorder::wasapi_loopback::LoopbackCapture::start(*process_id)?;
           *self.loopback.lock().unwrap() = Some(handle);
-          // Give the loopback listener a moment before FFmpeg connects.
+          // Un momento de margen para el receptor de loopback antes de que se conecte FFmpeg.
           thread::sleep(Duration::from_millis(80));
           audio_plan = audio::plan_audio(
             &ffmpeg,
@@ -274,8 +274,8 @@ impl RecorderManager {
     );
     let output_path = PathBuf::from(&settings.output_dir).join(&filename);
 
-    // FFmpeg option order matters: ALL -i inputs first, then filters/maps, then codecs.
-    // Putting -vf between video and audio inputs caused:
+    // El orden de las opciones de FFmpeg importa: primero TODAS las entradas -i, luego filtros y mapas, luego códecs.
+    // Poner -vf entre las entradas de vídeo y audio provocaba:
     // "Error opening input files: Invalid argument"
     let video_plan = capture::build_video_input_plan(
       &ffmpeg,

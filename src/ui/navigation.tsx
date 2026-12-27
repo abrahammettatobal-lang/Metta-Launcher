@@ -1,76 +1,60 @@
 import { RECORDING_ENABLED } from "../config/features";
 import { isWindowsClient } from "../services/bedrock";
-import {
-  IconActivity,
-  IconBedrock,
-  IconBlueprint,
-  IconBook,
-  IconBrush,
-  IconChart,
-  IconCompass,
-  IconCubes,
-  IconDisk,
-  IconFlask,
-  IconGlobe,
-  IconHome,
-  IconHost,
-  IconImage,
-  IconPlus,
-  IconPuzzle,
-  IconRecord,
-  IconServer,
-  IconSliders,
-  IconTerminal,
-  IconUser,
-} from "./icons";
+import type { SpriteName } from "./sprites";
 
-export const sections = [
+export interface Destination {
+  to: string;
+  label: string;
+  sprite: SpriteName;
+}
+
+/** Los nueve huecos de la barra: se abren también con las teclas 1 a 9. */
+export const hotbar: Destination[] = [
+  { to: "/", label: "Inicio", sprite: "home" },
+  { to: "/instances", label: "Instancias", sprite: "instances" },
+  { to: "/explore", label: "Explorar", sprite: "explore" },
+  { to: "/mods", label: "Contenido", sprite: "content" },
+  { to: "/worlds", label: "Mundos", sprite: "worlds" },
+  { to: "/servers", label: "Servidores", sprite: "servers" },
+  { to: "/hosting", label: "Mi servidor", sprite: "hosting" },
+  { to: "/screenshots", label: "Capturas", sprite: "screenshots" },
+  { to: "/settings", label: "Ajustes", sprite: "settings" },
+];
+
+/** Todo lo que no cabe en la barra. */
+export const backpack: { label: string; items: Destination[] }[] = [
   {
     label: "Jugar",
     items: [
-      { to: "/", label: "Inicio", icon: IconHome },
-      { to: "/instances", label: "Instancias", icon: IconCubes },
-      { to: "/explore", label: "Explorar", icon: IconCompass },
-      { to: "/mods", label: "Contenido", icon: IconPuzzle },
-      { to: "/worlds", label: "Mundos", icon: IconGlobe },
-      { to: "/servers", label: "Servidores", icon: IconServer },
-      { to: "/hosting", label: "Mi servidor", icon: IconHost },
-      { to: "/screenshots", label: "Capturas", icon: IconImage },
-      ...(isWindowsClient()
-        ? [{ to: "/bedrock", label: "Bedrock", icon: IconBedrock }]
-        : []),
+      { to: "/create", label: "Nueva instancia", sprite: "create" },
+      ...(isWindowsClient() ? [{ to: "/bedrock", label: "Bedrock", sprite: "bedrock" as const }] : []),
+      { to: "/guide", label: "Ayudas para jugar", sprite: "guide" },
+      { to: "/blueprints", label: "Planos", sprite: "blueprints" },
+      { to: "/accounts", label: "Perfiles", sprite: "accounts" },
     ],
   },
   {
-    label: "Herramientas",
+    label: "Personalizar",
     items: [
-      ...(RECORDING_ENABLED
-        ? [{ to: "/recording", label: "Grabación", icon: IconRecord }]
-        : []),
-      { to: "/guide", label: "Ayudas para jugar", icon: IconBook },
-      { to: "/blueprints", label: "Planos", icon: IconBlueprint },
-      { to: "/lab", label: "Laboratorio", icon: IconFlask },
-      { to: "/history", label: "Actividad", icon: IconChart },
-      { to: "/storage", label: "Almacenamiento", icon: IconDisk },
-      { to: "/logs", label: "Registros", icon: IconTerminal },
-      { to: "/diagnostics", label: "Diagnóstico", icon: IconActivity },
+      { to: "/skins", label: "Skins", sprite: "skins" },
+      { to: "/textures", label: "Texturas", sprite: "textures" },
+      { to: "/sounds", label: "Sonidos", sprite: "sounds" },
+      { to: "/texts", label: "Textos del juego", sprite: "texts" },
+      { to: "/configs", label: "Ajustes de los mods", sprite: "configs" },
+      { to: "/lab", label: "Laboratorio", sprite: "lab" },
     ],
   },
   {
-    label: "Cuenta y ajustes",
+    label: "Tu historial y el equipo",
     items: [
-      { to: "/accounts", label: "Perfiles", icon: IconUser },
-      { to: "/settings", label: "Ajustes", icon: IconSliders },
+      ...(RECORDING_ENABLED ? [{ to: "/recording", label: "Grabación", sprite: "recording" as const }] : []),
+      { to: "/history", label: "Actividad", sprite: "history" },
+      { to: "/history?tab=diary", label: "Diario y chat", sprite: "diary" },
+      { to: "/storage", label: "Almacenamiento", sprite: "storage" },
+      { to: "/logs", label: "Registros", sprite: "logs" },
+      { to: "/diagnostics", label: "Diagnóstico", sprite: "diagnostics" },
     ],
   },
 ];
-export const destinations = [
-  ...sections.flatMap((section) => section.items),
-  { to: "/create", label: "Nueva instancia", icon: IconPlus },
-  { to: "/history?tab=diary", label: "Diario y chat", icon: IconChart },
-  { to: "/textures", label: "Texturas", icon: IconBrush },
-  { to: "/sounds", label: "Sonidos", icon: IconBrush },
-  { to: "/texts", label: "Textos del juego", icon: IconBrush },
-  { to: "/skins", label: "Skins", icon: IconBrush },
-  { to: "/configs", label: "Ajustes de los mods", icon: IconSliders },
-];
+
+export const destinations: Destination[] = [...hotbar, ...backpack.flatMap((group) => group.items)];

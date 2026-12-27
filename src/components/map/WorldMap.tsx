@@ -62,7 +62,7 @@ function drawPin(g: CanvasRenderingContext2D, p: Pin, x: number, y: number, acti
     g.closePath();
   } else g.arc(x, y, r, 0, Math.PI * 2);
   g.fillStyle = p.color;
-  g.strokeStyle = "#0e0f10";
+  g.strokeStyle = "#0e1433";
   g.lineWidth = 2;
   g.stroke();
   g.fill();
@@ -71,11 +71,11 @@ function drawPin(g: CanvasRenderingContext2D, p: Pin, x: number, y: number, acti
 function drawLabel(g: CanvasRenderingContext2D, text: string, x: number, y: number) {
   g.font = FONT;
   const w = g.measureText(text).width;
-  g.fillStyle = "rgba(14, 15, 16, 0.82)";
+  g.fillStyle = "rgba(14, 20, 51, 0.82)";
   g.beginPath();
   g.roundRect(x - w / 2 - 6, y, w + 12, 19, 5);
   g.fill();
-  g.fillStyle = "#ecebe8";
+  g.fillStyle = "#f1f4ff";
   g.fillText(text, x - w / 2, y + 13.5);
 }
 
@@ -171,7 +171,7 @@ export const WorldMap = forwardRef<MapHandle, Props>(function WorldMap(props, ha
       const { px, py } = toScreen(v, size.current, p.selected.x + 0.5, p.selected.z + 0.5);
       const half = Math.max(5, v.scale / 2 + 1);
       g.lineWidth = 3;
-      g.strokeStyle = "#0e0f10";
+      g.strokeStyle = "#0e1433";
       g.strokeRect(px - half, py - half, half * 2, half * 2);
       g.lineWidth = 1.5;
       g.strokeStyle = "#ffffff";
@@ -181,19 +181,19 @@ export const WorldMap = forwardRef<MapHandle, Props>(function WorldMap(props, ha
       const [a, b] = p.area;
       const from = toScreen(v, size.current, Math.min(a.x, b.x), Math.min(a.z, b.z));
       const to = toScreen(v, size.current, Math.max(a.x, b.x) + 1, Math.max(a.z, b.z) + 1);
-      g.fillStyle = "rgba(212, 105, 47, 0.22)";
+      g.fillStyle = "rgba(255, 197, 38, 0.24)";
       g.fillRect(from.px, from.py, to.px - from.px, to.py - from.py);
       g.lineWidth = 2;
-      g.strokeStyle = "#e88a55";
+      g.strokeStyle = "#ffc526";
       g.strokeRect(from.px, from.py, to.px - from.px, to.py - from.py);
       drawLabel(g, `${Math.abs(a.x - b.x) + 1} × ${Math.abs(a.z - b.z) + 1}`, (from.px + to.px) / 2, to.py + 6);
     }
     const r = ruler(v.scale);
-    g.fillStyle = "rgba(14, 15, 16, 0.7)";
+    g.fillStyle = "rgba(14, 20, 51, 0.7)";
     g.beginPath();
     g.roundRect(12, height - 42, r.px + 20, 30, 7);
     g.fill();
-    g.fillStyle = "#ecebe8";
+    g.fillStyle = "#f1f4ff";
     g.font = FONT;
     g.fillText(`${r.blocks.toLocaleString("es")} ${r.blocks === 1 ? "bloque" : "bloques"}`, 22, height - 25);
     g.fillRect(22, height - 19, r.px, 2);

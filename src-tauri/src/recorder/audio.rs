@@ -12,9 +12,9 @@ pub enum GameAudioInput {
 
 #[derive(Debug, Clone)]
 pub struct AudioPlan {
-  /// Only `-f` / `-i` input fragments (no maps / filters).
+  /// Solo los fragmentos de entrada `-f` / `-i` (sin mapas ni filtros).
   pub input_args: Vec<String>,
-  /// `-filter_complex` / `-map` placed after all inputs and video filters.
+  /// `-filter_complex` / `-map`, que van después de todas las entradas y de los filtros de vídeo.
   pub map_args: Vec<String>,
   pub has_audio: bool,
   pub game: GameAudioInput,

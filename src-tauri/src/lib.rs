@@ -615,7 +615,7 @@ fn path_exists(state: State<'_, AppState>, path: String) -> Result<bool, String>
   Ok(p.exists())
 }
 
-/// Returns relative paths (under launcher root) that are missing or not regular files.
+/// Devuelve las rutas relativas (a la raíz del launcher) que faltan o no son archivos normales.
 #[tauri::command(async)]
 fn missing_paths_cmd(state: State<'_, AppState>, paths: Vec<String>) -> Result<Vec<String>, String> {
   let mut missing = Vec::new();
@@ -1321,7 +1321,7 @@ pub fn run() {
       recorder_rename_recording,
     ])
     .build(context)
-    .expect("error while running tauri application")
+    .expect("no se pudo arrancar la aplicación")
     .run(|app, event| {
       if let tauri::RunEvent::Exit = event {
         hosting::on_exit(app);
@@ -1760,8 +1760,8 @@ async fn curseforge_find_compatible_file(
   Ok(curseforge_download_info_from_json(project_id, file_id, &file_json))
 }
 
-// ─── Bedrock (Windows-only at runtime; commands are always registered so the
-// frontend can show a clear "platform not supported" message on other OSes).
+// ─── Bedrock (solo funciona en Windows; los comandos se registran siempre para
+// que la interfaz pueda decir con claridad que el sistema no es compatible).
 // ─────────────────────────────────────────────────────────────────────────────
 
 #[tauri::command]

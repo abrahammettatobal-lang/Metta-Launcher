@@ -306,15 +306,15 @@ pub fn recommended_java_major(mc_version: &str) -> u8 {
   if parts.is_empty() {
     return 8;
   }
-  // Minecraft 26+ (class file 69) requires Java 25.
+  // Minecraft 26+ (archivos de clase 69) pide Java 25.
   if parts[0] >= 26 {
     return 25;
   }
-  // Other post-1.x versioning (future-proof).
+  // Otras numeraciones posteriores a la 1.x, por si acaso.
   if parts[0] > 1 {
     return 21;
   }
-  // Classic 1.x scheme.
+  // Numeración clásica 1.x.
   if parts.len() >= 2 {
     let minor = parts[1];
     if minor >= 21 || (parts.len() >= 3 && parts[1] == 20 && parts[2] >= 5) {
@@ -340,7 +340,7 @@ pub struct ClientJarValidation {
   pub version_prefixed_main: Option<String>,
 }
 
-/// Checks whether a jar can be launched with vanilla `net.minecraft.client.main.Main`.
+/// Comprueba si un jar se puede abrir con el `net.minecraft.client.main.Main` de vanilla.
 pub fn validate_client_jar(jar_path: &Path) -> ClientJarValidation {
   let file = match std::fs::File::open(jar_path) {
     Ok(f) => f,
@@ -399,7 +399,7 @@ pub struct LaunchableClientJar {
   pub note: Option<String>,
 }
 
-/// Strips a MC bundle prefix (e.g. `26.2/`) so vanilla `Main` can load from classpath.
+/// Quita el prefijo de los paquetes de MC (p. ej. `26.2/`) para que `Main` cargue desde el classpath.
 pub fn repack_version_prefixed_client_jar(
   source: &Path,
   dest: &Path,
@@ -490,7 +490,7 @@ pub fn ensure_launchable_client_jar(db: &Db, jar_path: &Path) -> Result<Launchab
 const GAMERULES_CLASS: &str = "net/minecraft/world/level/gamerules/GameRules.class";
 const BOOTSTRAP_METHOD: &[u8] = b"bootstrap";
 
-/// Vanilla 26.x expects `GameRules.bootstrap(Registry)`. Broken client patches often remove it.
+/// Vanilla 26.x espera `GameRules.bootstrap(Registry)`. Los parches de cliente rotos suelen quitarlo.
 fn client_jar_has_gamerules_bootstrap(jar_path: &Path) -> bool {
   let file = match std::fs::File::open(jar_path) {
     Ok(f) => f,

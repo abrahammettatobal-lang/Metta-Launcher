@@ -2,14 +2,14 @@ import { invoke } from "@tauri-apps/api/core";
 import type { BedrockInstallation } from "../../types/bedrock";
 
 /**
- * Resolve the current Bedrock UWP install. Safe to call on any OS; the backend
- * returns a result with `platformSupported = false` on non-Windows hosts.
+ * Busca la instalación UWP de Bedrock. Se puede llamar en cualquier sistema:
+ * fuera de Windows el backend devuelve `platformSupported = false`.
  */
 export async function detectBedrock(): Promise<BedrockInstallation> {
   return invoke<BedrockInstallation>("bedrock_detect");
 }
 
-/** Frontend hint used to hide Bedrock UI on non-Windows. */
+/** Pista para ocultar la interfaz de Bedrock fuera de Windows. */
 export function isWindowsClient(): boolean {
   if (typeof navigator === "undefined") return false;
   const ua = navigator.userAgent || "";

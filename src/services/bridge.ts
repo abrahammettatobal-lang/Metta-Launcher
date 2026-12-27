@@ -74,7 +74,7 @@ export interface InstanceRow {
   jvmArgs: string;
   gameArgs: string;
   gameResolution: string | null;
-  /** Absolute or launcher-relative path to a modified client.jar (loaderType custom). */
+  /** Ruta de un client.jar modificado, absoluta o relativa al launcher (loaderType custom). */
   customClientJar: string | null;
   lastPlayedAt: string | null;
   createdAt: string;
@@ -101,7 +101,7 @@ export async function instanceDelete(id: string): Promise<void> {
   await invoke("instance_delete", { id });
 }
 
-/** Re-scan `instances/` on disk and import folders missing from the database. */
+/** Vuelve a mirar `instances/` en el disco e importa las carpetas que faltan en la base de datos. */
 export async function instancesSync(): Promise<number> {
   return invoke("instances_sync");
 }
@@ -203,7 +203,7 @@ export async function pathExists(path: string): Promise<boolean> {
   return invoke("path_exists", { path });
 }
 
-/** One IPC round-trip to find which relative paths are missing (not regular files). */
+/** Una sola llamada al backend para saber qué rutas relativas faltan (o no son archivos normales). */
 export async function missingPathsCmd(paths: string[]): Promise<string[]> {
   if (paths.length === 0) return [];
   return invoke("missing_paths_cmd", { paths });
