@@ -224,7 +224,7 @@ impl Reader<'_> {
         entry: String::new(),
         id: None,
         role,
-        about: about.clone().filter(|_| matches!(self.section, Section::Stats | Section::Effects)),
+        about: about.clone().filter(|_| matches!(self.section, Section::Stats | Section::Effects) && name != "<init>"),
         switch: params[arg] == "Z",
         class,
         method,

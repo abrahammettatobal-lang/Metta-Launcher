@@ -343,7 +343,9 @@ impl Lab {
           .ok_or_else(|| format!("{place} ya no existe en esta versión. Revisa ese cambio en el Laboratorio."))?;
         match &e.change {
           Change::Result { value } => {
-            results.insert(at, value.clone());
+            // «No hacer nada» en una función que cuenta lo que ha hecho: cero.
+            let counts = value.is_none() && self.describe(&class, at).2 == "int";
+            results.insert(at, if counts { Some(Value::Int(0)) } else { value.clone() });
           }
           Change::Constant { index, original, value } => {
             let code = class.code(at).ok_or_else(|| format!("{place} no tiene código propio."))?;

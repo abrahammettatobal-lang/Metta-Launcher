@@ -26,6 +26,7 @@ describe("listas completas", () => {
     expect(entryName("blocks", "STONE", "stone", names)).toBe("Piedra");
     expect(entryName("blocks", "leavesProperties", null, names)).toBe("Varios a la vez: leavesProperties");
     expect(entryName("stats", "ElderGuardian", null, names)).toBe("Guardián anciano");
+    expect(entryName("stats", "EnderMan", null, { "entity.minecraft.enderman": "Enderman" })).toBe("Enderman");
     expect(entryName("attributes", "GENERIC_MAX_HEALTH", null, names)).toBe("Vida");
     expect(entryName("attributes", "SCALE", null, names)).toBe("Tamaño");
     expect(entryName("rules", "RULE_MAX_ENTITY_CRAMMING", "maxEntityCramming", names)).toBe(entryName("rules", "MAX_ENTITY_CRAMMING", "max_entity_cramming", names));

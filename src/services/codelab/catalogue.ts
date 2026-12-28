@@ -157,7 +157,10 @@ export function entryName(section: SectionId, entry: string, id: string | null, 
   const shared = /^[a-z]/.test(entry);
   if (shared && section !== "stats") return t(`Varios a la vez: ${entry}`);
   const key = snake(entry);
-  const creature = (k: string) => names[`entity.minecraft.${k}`];
+  const creature = (k: string) =>
+    names[`entity.minecraft.${k}`] ??
+    // `Enderman` y `EnderMan` son la misma: se compara sin guiones bajos.
+    Object.entries(names).find(([n]) => n.startsWith("entity.minecraft.") && n.slice(17).replace(/_/g, "") === k.replace(/_/g, ""))?.[1];
   switch (section) {
     case "attributes":
       return attributeLabel(entry);

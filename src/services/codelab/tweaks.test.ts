@@ -127,8 +127,8 @@ describe("recetas", () => {
   it("convierte los ajustes en cambios y avisa de los que faltan", () => {
     const { edits, missing } = compileTweaks({ jump: 2, noHunger: true, raro: 1 }, everything);
     expect(missing).toEqual(["raro"]);
-    expect(edits.map((e) => e.change.kind)).toEqual(["constant", "result"]);
-    expect(edits[1]!.change).toEqual({ kind: "result", value: null });
+    expect(edits.map((e) => e.change.kind)).toEqual(["constant", "constant", "result"]);
+    expect(edits[2]!.change).toEqual({ kind: "result", value: null });
     expect(compileTweaks({ jump: 2 }, new Map()).missing).toEqual(["Fuerza del salto"]);
   });
 

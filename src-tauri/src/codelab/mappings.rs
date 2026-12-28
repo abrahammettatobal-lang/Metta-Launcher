@@ -119,10 +119,10 @@ impl Mappings {
   }
 
   /// La clase con ese nombre o, si Mojang la ha cambiado de carpeta, la única del
-  /// juego que se llama igual.
+  /// juego que se llama igual (sin contar mayúsculas: `EnderMan` pasó a `Enderman`).
   pub fn by_name_anywhere(&self, name: &str) -> Option<&ClassNames> {
     self.by_name(name).or_else(|| {
-      let mut same = self.classes.iter().filter(|c| c.name.starts_with("net.minecraft.") && simple(&c.name) == simple(name));
+      let mut same = self.classes.iter().filter(|c| c.name.starts_with("net.minecraft.") && simple(&c.name).eq_ignore_ascii_case(simple(name)));
       same.next().filter(|_| same.next().is_none())
     })
   }

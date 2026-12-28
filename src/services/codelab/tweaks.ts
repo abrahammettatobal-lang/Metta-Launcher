@@ -109,6 +109,8 @@ const range = (min: number, max: number, step: number, base: number | null, form
 const toggle: TweakControl = { kind: "toggle" };
 const whole = (min: number, max: number, base: number, format: (v: number) => string): TweakControl => ({ kind: "number", min, max, base, format });
 const optional = (targets: TweakTarget[]): TweakTarget[] => targets.map((t) => ({ ...t, optional: true }));
+/** El mismo ajuste, en los sitios donde ha estado según la versión: vale con que exista uno. */
+const either = (...places: TweakTarget[][]): TweakTarget[] => optional(places.flat());
 const count = (v: number) => v.toLocaleString(locale());
 
 /** Un límite que vale para los dos lados: −30 000 000 y 30 000 000. */
@@ -207,7 +209,7 @@ export const TWEAKS: Tweak[] = [
     how: "Al saltar, el juego multiplica el impulso por 1. Aquí cambias ese 1.",
     note: "También saltan más las criaturas. Si te pasas, la caída hace daño.",
     control: range(0.5, 4, 0.1, 1, times),
-    targets: swap(LIVING, "getJumpPower", float(1), (v) => float(n(v)), [0], ""),
+    targets: either(...[1, 0.42].map((base) => swap(LIVING, "getJumpPower", float(base), (v) => float(base * n(v)), [0], ""))),
   },
   {
     id: "gravity",
@@ -217,7 +219,7 @@ export const TWEAKS: Tweak[] = [
     how: "El juego consulta la gravedad de cada criatura, que normalmente es 0,08. Aquí responde siempre con tu número.",
     note: "Los objetos, las flechas y la arena siguen cayendo igual.",
     control: range(0.1, 2, 0.05, 1, times),
-    targets: [answer(LIVING, "getDefaultGravity", (v) => double(0.08 * n(v)))],
+    targets: either([answer(LIVING, "getDefaultGravity", (v) => double(0.08 * n(v)))], swap(LIVING, "travel", double(0.08), (v) => double(0.08 * n(v)))),
   },
   {
     id: "noFallDamage",
@@ -277,7 +279,7 @@ export const TWEAKS: Tweak[] = [
     how: "Dentro del agua, cada paso te empuja muy poco (0,02). Aquí se multiplica ese empuje.",
     note: "También nadan mejor las criaturas terrestres.",
     control: range(1, 5, 0.25, 1, times),
-    targets: swap(LIVING, "travelInWater", float(0.02), (v) => float(0.02 * n(v))),
+    targets: either(...["travelInWater", "travelInFluid", "travel"].map((m) => swap(LIVING, m, float(0.02), (v) => float(0.02 * n(v))))),
   },
   {
     id: "breath",
@@ -362,7 +364,7 @@ export const TWEAKS: Tweak[] = [
     note: "Si va muy lejos, puede perderse en zonas del mapa que no están cargadas.",
     control: range(0.5, 10, 0.5, 1, times),
     // Según la versión, el número está en la función o aparte.
-    targets: optional(["use", "<clinit>"].flatMap((m) => swap("world.item.EnderpearlItem", m, float(1.5), (v) => float(1.5 * n(v))))),
+    targets: either(...["use", "<clinit>"].map((m) => swap("world.item.EnderpearlItem", m, float(1.5), (v) => float(1.5 * n(v))))),
   },
   {
     id: "lavaDamage",
@@ -477,7 +479,10 @@ export const TWEAKS: Tweak[] = [
     how: "La TNT explota con potencia 4. Con 0 hace ruido, pero no rompe nada.",
     note: "Por encima de 15 el juego puede quedarse parado unos segundos.",
     control: range(0, 25, 1, 4, String),
-    targets: swap("world.entity.item.PrimedTnt", "<init>", float(4), (v) => float(n(v))),
+    targets: either(
+      swap("world.entity.item.PrimedTnt", "<init>", float(4), (v) => float(n(v))),
+      swap("world.entity.item.PrimedTnt", "explode", float(4), (v) => float(n(v)), [0, 1]),
+    ),
   },
   {
     id: "tntFuse",
@@ -555,7 +560,7 @@ export const TWEAKS: Tweak[] = [
     how: "El enderman comprueba si lo estás mirando. Ahora cree que nunca lo miras.",
     note: "Si les pegas, se defienden igual.",
     control: toggle,
-    targets: [answer("world.entity.monster.EnderMan", "isBeingStaredBy", no)],
+    targets: either(["isBeingStaredBy", "isLookingAtMe"].map((m) => answer("world.entity.monster.EnderMan", m, no))),
   },
   {
     id: "endermanTeleport",
@@ -574,10 +579,11 @@ export const TWEAKS: Tweak[] = [
     how: "Las crías nacen con edad −24 000 y suman 1 en cada instante hasta llegar a 0: 20 minutos.",
     note: "Solo afecta a las crías que nazcan a partir de ahora.",
     control: range(0.5, 60, 0.5, 20, minutes),
-    targets: [
-      ...swap("world.entity.AgeableMob", "setBaby", int(-24000), (v) => int(n(v) * -1200)),
-      ...swap("world.entity.AgeableMob", "finalizeSpawn", int(-24000), (v) => int(n(v) * -1200)),
-    ],
+    targets: either(
+      swap("world.entity.AgeableMob", "setBaby", int(-24000), (v) => int(n(v) * -1200)),
+      swap("world.entity.AgeableMob", "finalizeSpawn", int(-24000), (v) => int(n(v) * -1200)),
+      [answer("world.entity.AgeableMob", "getBabyStartAge", (v) => int(n(v) * -1200))],
+    ),
   },
   {
     id: "breedCooldown",
@@ -673,7 +679,7 @@ export const TWEAKS: Tweak[] = [
     how: "La función que convierte la tierra arada en tierra normal al pisarla deja de hacer nada.",
     note: "La tierra arada tampoco se secará sola.",
     control: toggle,
-    targets: [answer("world.level.block.FarmBlock", "turnToDirt", nothing)],
+    targets: either([answer("world.level.block.FarmBlock", "turnToDirt", nothing), answer("world.level.block.FarmlandBlock", "turnToBaseBlock", nothing)]),
   },
   {
     id: "waterSpeed",
@@ -709,7 +715,7 @@ export const TWEAKS: Tweak[] = [
     what: "Cuántos rayos caen cuando truena.",
     how: "En cada instante, cada zona del mapa tiene una posibilidad entre 100 000 de recibir un rayo.",
     control: range(1, 100, 1, 1, times),
-    targets: swap("server.level.ServerLevel", "tickThunder", int(100000), (v) => int(100000 / n(v))),
+    targets: either(...["tickThunder", "tickChunk"].map((m) => swap("server.level.ServerLevel", m, int(100000), (v) => int(100000 / n(v))))),
   },
   {
     id: "itemLife",
@@ -727,10 +733,10 @@ export const TWEAKS: Tweak[] = [
     what: "Desde qué distancia vienen hacia ti los orbes de experiencia.",
     how: "Un orbe busca jugadores a 8 bloques o menos. Hay que cambiar la distancia en tres sitios.",
     control: range(2, 48, 2, 8, blocks),
-    targets: [
-      ...swap("world.entity.ExperienceOrb", "followNearbyPlayer", double(64), (v) => double(n(v) ** 2)),
-      ...swap("world.entity.ExperienceOrb", "followNearbyPlayer", double(8), (v) => double(n(v)), [0, 1]),
-    ],
+    targets: either(
+      ...["followNearbyPlayer", "tick"].map((m) => swap("world.entity.ExperienceOrb", m, double(64), (v) => double(n(v) ** 2))),
+      ...["followNearbyPlayer", "tick", "scanForEntities"].map((m) => swap("world.entity.ExperienceOrb", m, double(8), (v) => double(n(v)), [0, 1])),
+    ),
   },
   {
     id: "minecart",
@@ -740,7 +746,10 @@ export const TWEAKS: Tweak[] = [
     how: "Una vagoneta avanza como mucho 0,4 bloques en cada instante: 8 por segundo.",
     note: "A más de 20 bloques por segundo puede salirse en las curvas.",
     control: range(4, 30, 1, 8, (v) => `${v} bloques/s`),
-    targets: swap("world.entity.vehicle.minecart.OldMinecartBehavior", "getMaxSpeed", double(0.4), (v) => double(n(v) / 20)),
+    targets: either(
+      swap("world.entity.vehicle.minecart.OldMinecartBehavior", "getMaxSpeed", double(0.4), (v) => double(n(v) / 20)),
+      swap("world.entity.vehicle.AbstractMinecart", "getMaxSpeed", double(8), (v) => double(n(v))),
+    ),
   },
   {
     id: "boat",
@@ -749,7 +758,7 @@ export const TWEAKS: Tweak[] = [
     what: "Con cuánta fuerza avanza la barca al remar.",
     how: "Cada remada empuja 0,04. Aquí se multiplica.",
     control: range(1, 5, 0.25, 1, times),
-    targets: swap("world.entity.vehicle.boat.AbstractBoat", "controlBoat", float(0.04), (v) => float(0.04 * n(v))),
+    targets: either(...["world.entity.vehicle.boat.AbstractBoat", "world.entity.vehicle.Boat"].map((c) => swap(c, "controlBoat", float(0.04), (v) => float(0.04 * n(v))))),
   },
   {
     id: "rocket",
@@ -809,7 +818,7 @@ export const TWEAKS: Tweak[] = [
     what: "Herramientas, armas y armaduras duran para siempre.",
     how: "Cada uso calcula cuánto desgaste sufre el objeto. Ahora siempre es 0.",
     control: toggle,
-    targets: [answer("world.item.ItemStack", "processDurabilityChange", no)],
+    targets: either(["processDurabilityChange", "hurt"].map((m) => answer("world.item.ItemStack", m, no))),
   },
   {
     id: "furnace",
@@ -832,7 +841,10 @@ export const TWEAKS: Tweak[] = [
     what: "Lo que tarda el soporte para pociones en cada paso.",
     how: "Cada paso dura 400 instantes: 20 segundos.",
     control: range(1, 60, 1, 20, seconds),
-    targets: swap("world.level.block.entity.BrewingStandBlockEntity", "serverTick", int(400), (v) => int(n(v) * 20)),
+    targets: either(
+      swap("world.level.block.entity.BrewingStandBlockEntity", "serverTick", int(400), (v) => int(n(v) * 20)),
+      swap("world.level.block.entity.BrewingStandBlockEntity", "serverTick", float(400), (v) => float(n(v) * 20)),
+    ),
   },
   {
     id: "hopper",
@@ -857,7 +869,7 @@ export const TWEAKS: Tweak[] = [
     control: toggle,
     targets: [
       ...swap("world.inventory.AnvilMenu", "createResult", int(40), () => int(1_000_000), [1, 2]),
-      ...swap("client.gui.screens.inventory.AnvilScreen", "renderLabels", int(40), () => int(1_000_000)),
+      ...either(...["renderLabels", "extractLabels"].map((m) => swap("client.gui.screens.inventory.AnvilScreen", m, int(40), () => int(1_000_000)))),
     ],
   },
   {
@@ -899,7 +911,10 @@ export const TWEAKS: Tweak[] = [
     what: "Aclara las cuevas y la noche, como con una poción de visión nocturna.",
     how: "El juego calcula cuánta visión nocturna tienes. Si no has bebido la poción, es 0.",
     control: range(0, 100, 5, 0, (v) => (v === 0 ? "No" : `${v} %`)),
-    targets: swap("client.renderer.LightTexture", "updateLightTexture", float(0), (v) => float(n(v) / 100), [1]),
+    targets: either(
+      swap("client.renderer.LightTexture", "updateLightTexture", float(0), (v) => float(n(v) / 100), [1]),
+      swap("client.renderer.LightmapRenderStateExtractor", "extract", float(0), (v) => float(n(v) / 100), [2]),
+    ),
   },
   {
     id: "lowFire",
@@ -918,7 +933,7 @@ export const TWEAKS: Tweak[] = [
     how: "Se vacía la función que dibuja ese marco oscuro.",
     note: "Tampoco verás el aviso rojo al acercarte al borde del mundo.",
     control: toggle,
-    targets: [answer("client.gui.Gui", "renderVignette", nothing)],
+    targets: either([answer("client.gui.Gui", "renderVignette", nothing), answer("client.gui.Hud", "extractVignette", nothing)]),
   },
   {
     id: "noOverlay",
@@ -927,7 +942,7 @@ export const TWEAKS: Tweak[] = [
     what: "Llevar una calabaza en la cabeza o congelarte ya no tapa la pantalla.",
     how: "Se vacía la función que dibuja imágenes por encima de toda la vista.",
     control: toggle,
-    targets: [answer("client.gui.Gui", "renderTextureOverlay", nothing)],
+    targets: either([answer("client.gui.Gui", "renderTextureOverlay", nothing), answer("client.gui.Hud", "extractTextureOverlay", nothing)]),
   },
   {
     id: "lavaVision",
@@ -945,7 +960,11 @@ export const TWEAKS: Tweak[] = [
     what: "Desde qué distancia ves los nombres de criaturas y jugadores.",
     how: "Los nombres dejan de dibujarse a partir de 64 bloques.",
     control: range(8, 256, 8, 64, blocks),
-    targets: swap("client.renderer.entity.EntityRenderer", "extractRenderState", double(4096), (v) => double(n(v) ** 2)),
+    targets: either(
+      swap("client.renderer.entity.EntityRenderer", "extractRenderState", double(4096), (v) => double(n(v) ** 2)),
+      swap("client.renderer.entity.EntityRenderer", "renderNameTag", double(4096), (v) => double(n(v) ** 2)),
+      swap("client.renderer.entity.EntityRenderer", "extractNameTags", double(64), (v) => double(n(v))),
+    ),
   },
   {
     id: "sunSize",
@@ -954,7 +973,7 @@ export const TWEAKS: Tweak[] = [
     what: "Un sol más grande o más pequeño en el cielo.",
     how: "El sol se dibuja con tamaño 30.",
     control: range(0.5, 6, 0.25, 1, times),
-    targets: swap("client.renderer.SkyRenderer", "renderSun", float(30), (v) => float(30 * n(v)), [0, 1]),
+    targets: either(swap("client.renderer.SkyRenderer", "renderSun", float(30), (v) => float(30 * n(v)), [0, 1])),
   },
   {
     id: "moonSize",
@@ -963,7 +982,7 @@ export const TWEAKS: Tweak[] = [
     what: "Una luna enorme para tus capturas.",
     how: "La luna se dibuja con tamaño 20.",
     control: range(0.5, 8, 0.25, 1, times),
-    targets: swap("client.renderer.SkyRenderer", "renderMoon", float(20), (v) => float(20 * n(v)), [0, 1]),
+    targets: either(swap("client.renderer.SkyRenderer", "renderMoon", float(20), (v) => float(20 * n(v)), [0, 1])),
   },
   {
     id: "stars",
