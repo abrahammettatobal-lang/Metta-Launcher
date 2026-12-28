@@ -1,6 +1,6 @@
 [package]
 name = "metta-launcher"
-version = "0.11.0"
+version = "0.12.0"
 description = "Launcher de Minecraft en español"
 authors = ["Metta"]
 edition = "2021"

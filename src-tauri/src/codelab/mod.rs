@@ -4,6 +4,7 @@
 //! instancia (`.metta-code.json`) y, al jugar, se aplican sobre una copia. Quitar
 //! la receta deja el juego como estaba.
 
+pub mod catalogue;
 pub mod classfile;
 pub mod mappings;
 pub mod readable;
@@ -43,6 +44,9 @@ pub struct Edit {
   pub class: String,
   pub method: String,
   pub signature: String,
+  /// Nombre para enseñarlo, si viene de una lista: «Piedra: dureza».
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub label: Option<String>,
   pub change: Change,
 }
 
@@ -131,6 +135,8 @@ pub struct Target {
 #[derive(Debug, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Found {
+  /// Dónde está de verdad: entre versiones, las clases cambian de carpeta.
+  pub class: String,
   pub signature: String,
   pub index: Option<usize>,
 }
@@ -303,7 +309,7 @@ impl Lab {
           Some(same.map(|(n, _)| n).nth(t.nth)?)
         }
       };
-      Some(Found { signature, index })
+      Some(Found { class: self.class(&class.name()), signature, index })
     })
   }
 
@@ -313,7 +319,7 @@ impl Lab {
     targets
       .iter()
       .map(|t| {
-        let class = cache.entry(&t.class).or_insert_with(|| self.load_named(&t.class).ok());
+        let class = cache.entry(&t.class).or_insert_with(|| self.load(&self.map.by_name_anywhere(&t.class)?.obf).ok());
         self.probe_one(class.as_ref()?, t)
       })
       .collect()
@@ -337,7 +343,9 @@ impl Lab {
           .ok_or_else(|| format!("{place} ya no existe en esta versión. Revisa ese cambio en el Laboratorio."))?;
         match &e.change {
           Change::Result { value } => {
-            results.insert(at, value.clone());
+            // «No hacer nada» en una función que cuenta lo que ha hecho: cero.
+            let counts = value.is_none() && self.describe(&class, at).2 == "int";
+            results.insert(at, if counts { Some(Value::Int(0)) } else { value.clone() });
           }
           Change::Constant { index, original, value } => {
             let code = class.code(at).ok_or_else(|| format!("{place} no tiene código propio."))?;
@@ -516,6 +524,7 @@ mod tests {
       class: "a.B".into(),
       method: "m".into(),
       signature: "int".into(),
+      label: Some("Piedra: dureza".into()),
       change: Change::Constant { index: 2, original: Value::Float(0.42), value: Value::Float(0.6) },
     };
     let recipe = Recipe { enabled: true, version: "1.21".into(), edits: vec![edit], ..Default::default() };
@@ -681,9 +690,10 @@ mod tests {
           let value = r.values.get(round).or(r.values.last())?.clone();
           Some(Edit {
             source: r.id.clone(),
-            class: r.target.class.clone(),
+            class: f.class.clone(),
             method: r.target.method.clone(),
             signature: f.signature.clone(),
+            label: None,
             change: match (f.index, &r.target.find) {
               (Some(index), Some(original)) => Change::Constant { index, original: original.clone(), value: value.unwrap() },
               _ => Change::Result { value },
@@ -691,10 +701,35 @@ mod tests {
           })
         })
         .collect();
-      let classes = lab.patch(&edits).unwrap();
+      let classes = lab.patch(&edits).unwrap_or_else(|_| {
+        let bad: Vec<_> = edits.iter().filter_map(|e| lab.patch(std::slice::from_ref(e)).err().map(|x| format!("{} {:?}: {x}", e.source, e.change))).collect();
+        panic!("no se pueden aplicar {bad:?}")
+      });
       println!("{} cambios en {} clases", edits.len(), classes.len());
       write_jar(&dir.join("client.jar"), &dir.join(format!("catalogue{round}.jar")), &classes).unwrap();
     }
-    assert_eq!(missing, 0);
+    // Solo los límites al máximo y los atributos sin tope: se juega con esta copia
+    // en `scripts/lab-live.mjs`.
+    let limits = ["cramming", "worldLimit", "heightLimit", "giveLimit", "renameLimit"];
+    let mut edits: Vec<Edit> = rows
+      .iter()
+      .zip(&found)
+      .filter(|(r, _)| limits.contains(&r.id.as_str()))
+      .filter_map(|(r, f)| {
+        let (f, original, value) = (f.as_ref()?, r.target.find.clone()?, r.values.last()?.clone()?);
+        let change = Change::Constant { index: f.index?, original, value };
+        Some(Edit { source: r.id.clone(), class: f.class.clone(), method: r.target.method.clone(), signature: f.signature.clone(), label: None, change })
+      })
+      .collect();
+    edits.extend(lab.catalogue("attributes").into_iter().filter(|d| d.role == "max").map(|d| {
+      let change = Change::Constant { index: d.index, original: d.value, value: Value::Double(1e12) };
+      Edit { source: "manual".into(), class: d.class, method: d.method, signature: d.signature, label: None, change }
+    }));
+    println!("limites: {} cambios", edits.len());
+    write_jar(&dir.join("client.jar"), &dir.join("limits.jar"), &lab.patch(&edits).unwrap()).unwrap();
+    // Cada versión tiene los suyos: al preparar una se exige que estén todos.
+    if std::env::var("METTA_LAB_STRICT").is_ok() {
+      assert_eq!(missing, 0);
+    }
   }
 }

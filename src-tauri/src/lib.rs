@@ -1126,6 +1126,7 @@ pub fn run() {
       commands::code_class,
       commands::code_method,
       commands::code_probe,
+      commands::code_catalogue,
       commands::code_recipe,
       commands::code_recipe_save,
       commands::code_prepare,

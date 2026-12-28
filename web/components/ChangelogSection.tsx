@@ -11,6 +11,17 @@ interface ChangeGroup {
 
 const CHANGELOG: ChangeGroup[] = [
   {
+    version: "0.12.0",
+    date: "Diciembre 2026",
+    highlights: [
+      "Laboratorio, sección «Límites»: cuántas criaturas caben en un bloque, hasta dónde y a qué altura te teletransportas, cantidad de /give y más.",
+      "Laboratorio, pestaña «Listas completas»: los números de atributos, reglas, criaturas, bloques, objetos, comidas, herramientas, armaduras y efectos de tu versión.",
+      "«Quitar todos los topes» de los atributos, para usar /attribute con cualquier tamaño.",
+      "Muchos ajustes que solo existían en unas versiones del juego ahora también funcionan en otras, de la 1.20.1 a la 26.",
+      "Corregido: «Sin fantasmas» impedía guardar los cambios en la 1.21.4 y anteriores.",
+    ],
+  },
+  {
     version: "0.11.0",
     date: "Diciembre 2026",
     highlights: [

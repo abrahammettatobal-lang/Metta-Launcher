@@ -16,6 +16,8 @@ export interface CodeEdit {
   class: string;
   method: string;
   signature: string;
+  /** Nombre para enseñarlo, si viene de una lista: «Piedra: dureza». */
+  label?: string;
   change: CodeChange;
 }
 
@@ -37,6 +39,8 @@ export interface CodeTarget {
 }
 
 export interface CodeFound {
+  /** Clase en la que está de verdad: cambian de carpeta entre versiones. */
+  class: string;
   signature: string;
   index: number | null;
 }
@@ -79,6 +83,21 @@ export const codeMethod = (version: string, name: string, method: string, signat
   invoke<MethodView>("code_method", { version, class: name, method, signature });
 export const codeProbe = (version: string, targets: CodeTarget[]) =>
   invoke<(CodeFound | null)[]>("code_probe", { version, targets });
+/** Un número de una lista completa del juego. */
+export interface Dial {
+  entry: string;
+  id: string | null;
+  role: string;
+  about: string | null;
+  switch: boolean;
+  class: string;
+  method: string;
+  signature: string;
+  index: number;
+  value: CodeValue;
+}
+
+export const codeCatalogue = (version: string, section: string) => invoke<Dial[]>("code_catalogue", { version, section });
 export const recipeRead = (instancePath: string) => invoke<Recipe>("code_recipe", { instancePath });
 export const recipeSave = (instancePath: string, recipe: Recipe) =>
   invoke<void>("code_recipe_save", { instancePath, recipe });

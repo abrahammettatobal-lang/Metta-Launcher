@@ -20,12 +20,12 @@ import { TWEAK_GROUPS, TWEAK_PACKS, TWEAKS, tweakById, type Tweak } from "./twea
 function samples(t: Tweak): TweakValue[] {
   const c = t.control;
   const all: TweakValue[] =
-    c.kind === "toggle" ? [true] : c.kind === "range" ? [c.min, c.max] : c.kind === "choice" ? c.options.map(([v]) => v) : ["Mi juego"];
+    c.kind === "toggle" ? [true] : c.kind === "range" || c.kind === "number" ? [c.min, c.max] : c.kind === "choice" ? c.options.map(([v]) => v) : ["Mi juego"];
   return all.filter((v) => v !== baseValue(t));
 }
 
 const everything: Available = new Map(
-  TWEAKS.map((t) => [t.id, t.targets.map((x): CodeFound => ({ signature: x.signature ?? "s", index: x.find ? 0 : null }))]),
+  TWEAKS.map((t) => [t.id, t.targets.map((x): CodeFound => ({ class: x.class, signature: x.signature ?? "s", index: x.find ? 0 : null }))]),
 );
 
 describe("catálogo de ajustes", () => {
@@ -52,6 +52,10 @@ describe("catálogo de ajustes", () => {
           expect(Math.abs(steps - Math.round(steps)), t.id).toBeLessThan(1e-9);
         }
         for (const v of [c.min, c.max]) expect(c.format(v), t.id).not.toContain("NaN");
+      }
+      if (c.kind === "number") {
+        expect(acceptable(t, c.base), t.id).toBe(true);
+        expect(acceptable(t, c.min + 0.5), t.id).toBe(false);
       }
       if (c.kind === "choice") expect(c.options.some(([v]) => v === c.base), t.id).toBe(true);
     }
@@ -123,8 +127,8 @@ describe("recetas", () => {
   it("convierte los ajustes en cambios y avisa de los que faltan", () => {
     const { edits, missing } = compileTweaks({ jump: 2, noHunger: true, raro: 1 }, everything);
     expect(missing).toEqual(["raro"]);
-    expect(edits.map((e) => e.change.kind)).toEqual(["constant", "result"]);
-    expect(edits[1]!.change).toEqual({ kind: "result", value: null });
+    expect(edits.map((e) => e.change.kind)).toEqual(["constant", "constant", "result"]);
+    expect(edits[2]!.change).toEqual({ kind: "result", value: null });
     expect(compileTweaks({ jump: 2 }, new Map()).missing).toEqual(["Fuerza del salto"]);
   });
 

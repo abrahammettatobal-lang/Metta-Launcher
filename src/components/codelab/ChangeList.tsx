@@ -55,17 +55,21 @@ export function ChangeList({ recipe, onRemoveTweak, onRemoveEdit }: Props) {
         </Card>
       )}
       {manual.length > 0 && (
-        <Card title="Hechos en el explorador">
+        <Card title="Hechos a mano">
           <ul className="lab-changes">
             {manual.map((e, i) => (
               <li key={i}>
                 <span>
-                  <b>
-                    {shortName(e.class)} › {methodTitle(e.method)}
-                  </b>
+                  {e.label ? (
+                    <b translate="no">{e.label}</b>
+                  ) : (
+                    <b>
+                      {shortName(e.class)} › {methodTitle(e.method)}
+                    </b>
+                  )}
                   <small>{describeEdit(e)}</small>
                 </span>
-                <button type="button" className="btn-ghost !px-2.5" aria-label={`Quitar el cambio de ${e.method}`} onClick={() => onRemoveEdit(e)}>
+                <button type="button" className="btn-ghost !px-2.5" aria-label={`Quitar el cambio de ${e.label ?? e.method}`} onClick={() => onRemoveEdit(e)}>
                   <IconTrash width={15} height={15} />
                 </button>
               </li>
