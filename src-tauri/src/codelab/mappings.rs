@@ -118,6 +118,15 @@ impl Mappings {
     self.by_name.get(name).map(|i| &self.classes[*i])
   }
 
+  /// La clase con ese nombre o, si Mojang la ha cambiado de carpeta, la única del
+  /// juego que se llama igual.
+  pub fn by_name_anywhere(&self, name: &str) -> Option<&ClassNames> {
+    self.by_name(name).or_else(|| {
+      let mut same = self.classes.iter().filter(|c| c.name.starts_with("net.minecraft.") && simple(&c.name) == simple(name));
+      same.next().filter(|_| same.next().is_none())
+    })
+  }
+
   pub fn by_obf(&self, obf: &str) -> Option<&ClassNames> {
     self.by_obf.get(obf).map(|i| &self.classes[*i])
   }

@@ -62,7 +62,7 @@ export async function availableTweaks(version: string): Promise<Available> {
   let at = 0;
   for (const t of TWEAKS) {
     const mine = found.slice(at, (at += t.targets.length));
-    if (mine.every((f, i) => f !== null || t.targets[i]!.optional)) available.set(t.id, mine);
+    if (mine.some((f) => f !== null) && mine.every((f, i) => f !== null || t.targets[i]!.optional)) available.set(t.id, mine);
   }
   probed.set(version, available);
   return available;
@@ -111,7 +111,7 @@ export function compileTweaks(tweaks: Recipe["tweaks"], available: Available): {
       const written = t.to(value);
       edits.push({
         source: id,
-        class: t.class,
+        class: place.class,
         method: t.method,
         signature: place.signature,
         change:
@@ -161,7 +161,7 @@ export async function adaptRecipe(recipe: Recipe, version: string): Promise<{ re
   manual.forEach((e, i) => {
     // De una versión a otra los números cambian de sitio: solo se conservan los
     // cambios de resultado y los de la misma versión.
-    if (found[i] && (e.change.kind === "result" || recipe.version === version)) kept.push(e);
+    if (found[i] && (e.change.kind === "result" || recipe.version === version)) kept.push({ ...e, class: found[i].class });
     else lost.push(e.label ?? `${e.class.split(".").pop()}.${e.method}`);
   });
   const tweaks = Object.fromEntries(Object.entries(recipe.tweaks).filter(([id]) => available.has(id) && tweakById.has(id)));

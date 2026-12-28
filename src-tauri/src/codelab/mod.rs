@@ -135,6 +135,8 @@ pub struct Target {
 #[derive(Debug, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Found {
+  /// Dónde está de verdad: entre versiones, las clases cambian de carpeta.
+  pub class: String,
   pub signature: String,
   pub index: Option<usize>,
 }
@@ -307,7 +309,7 @@ impl Lab {
           Some(same.map(|(n, _)| n).nth(t.nth)?)
         }
       };
-      Some(Found { signature, index })
+      Some(Found { class: self.class(&class.name()), signature, index })
     })
   }
 
@@ -317,7 +319,7 @@ impl Lab {
     targets
       .iter()
       .map(|t| {
-        let class = cache.entry(&t.class).or_insert_with(|| self.load_named(&t.class).ok());
+        let class = cache.entry(&t.class).or_insert_with(|| self.load(&self.map.by_name_anywhere(&t.class)?.obf).ok());
         self.probe_one(class.as_ref()?, t)
       })
       .collect()
@@ -686,7 +688,7 @@ mod tests {
           let value = r.values.get(round).or(r.values.last())?.clone();
           Some(Edit {
             source: r.id.clone(),
-            class: r.target.class.clone(),
+            class: f.class.clone(),
             method: r.target.method.clone(),
             signature: f.signature.clone(),
             label: None,
@@ -697,7 +699,10 @@ mod tests {
           })
         })
         .collect();
-      let classes = lab.patch(&edits).unwrap();
+      let classes = lab.patch(&edits).unwrap_or_else(|_| {
+        let bad: Vec<_> = edits.iter().filter_map(|e| lab.patch(std::slice::from_ref(e)).err().map(|x| format!("{} {:?}: {x}", e.source, e.change))).collect();
+        panic!("no se pueden aplicar {bad:?}")
+      });
       println!("{} cambios en {} clases", edits.len(), classes.len());
       write_jar(&dir.join("client.jar"), &dir.join(format!("catalogue{round}.jar")), &classes).unwrap();
     }
@@ -711,7 +716,7 @@ mod tests {
       .filter_map(|(r, f)| {
         let (f, original, value) = (f.as_ref()?, r.target.find.clone()?, r.values.last()?.clone()?);
         let change = Change::Constant { index: f.index?, original, value };
-        Some(Edit { source: r.id.clone(), class: r.target.class.clone(), method: r.target.method.clone(), signature: f.signature.clone(), label: None, change })
+        Some(Edit { source: r.id.clone(), class: f.class.clone(), method: r.target.method.clone(), signature: f.signature.clone(), label: None, change })
       })
       .collect();
     edits.extend(lab.catalogue("attributes").into_iter().filter(|d| d.role == "max").map(|d| {

@@ -25,7 +25,7 @@ function samples(t: Tweak): TweakValue[] {
 }
 
 const everything: Available = new Map(
-  TWEAKS.map((t) => [t.id, t.targets.map((x): CodeFound => ({ signature: x.signature ?? "s", index: x.find ? 0 : null }))]),
+  TWEAKS.map((t) => [t.id, t.targets.map((x): CodeFound => ({ class: x.class, signature: x.signature ?? "s", index: x.find ? 0 : null }))]),
 );
 
 describe("catálogo de ajustes", () => {
@@ -57,7 +57,6 @@ describe("catálogo de ajustes", () => {
         expect(acceptable(t, c.base), t.id).toBe(true);
         expect(acceptable(t, c.min + 0.5), t.id).toBe(false);
       }
-      expect(t.targets.some((x) => !x.optional), t.id).toBe(true);
       if (c.kind === "choice") expect(c.options.some(([v]) => v === c.base), t.id).toBe(true);
     }
   });

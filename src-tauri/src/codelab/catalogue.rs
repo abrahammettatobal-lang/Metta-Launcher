@@ -53,7 +53,7 @@ const SECTIONS: [(&str, Section, &[&str]); 11] = [
   ("rules", Section::Rules, &["net.minecraft.world.level.gamerules.GameRules", "net.minecraft.world.level.GameRules"]),
   ("categories", Section::Categories, &["net.minecraft.world.entity.MobCategory"]),
   ("stats", Section::Stats, &[]),
-  ("creatures", Section::Creatures, &["net.minecraft.world.entity.EntityType"]),
+  ("creatures", Section::Creatures, &["net.minecraft.world.entity.EntityTypes", "net.minecraft.world.entity.EntityType"]),
   ("blocks", Section::Blocks, &["net.minecraft.world.level.block.Blocks"]),
   ("items", Section::Items, &["net.minecraft.world.item.Items"]),
   ("foods", Section::Foods, &["net.minecraft.world.food.Foods"]),
@@ -141,6 +141,7 @@ fn role(section: Section, owner: &str, call: &str, params: &[String], arg: usize
       (_, "makeDefense") if params.len() == 5 => ["feet", "legs", "chest", "head", "body"].get(arg).copied(),
       _ => None,
     },
+    Section::Effects if owner == "AttackDamageMobEffect" => (call == "<init>" && is(arg, "D")).then_some("perLevel"),
     Section::Effects => (call == "addAttributeModifier" && is(arg, "D")).then_some("perLevel"),
   }
 }
@@ -238,11 +239,21 @@ impl Reader<'_> {
     let constants = self.class.constants(code);
     let by_pc: HashMap<usize, usize> = constants.iter().enumerate().map(|(i, (pc, _))| (*pc, i)).collect();
     let b = &code.bytes;
+    // Hasta dónde se salta el código y hasta dónde no se sabe qué rama se usa.
+    let (mut skip, mut doubt) = (0, 0);
     for i in code.instructions() {
+      if i.pc < skip {
+        continue;
+      }
+      if i.pc < doubt && by_pc.contains_key(&i.pc) {
+        self.stack.push(Slot::Unknown);
+        continue;
+      }
       if let Some(index) = by_pc.get(&i.pc) {
         self.stack.push(Slot::Constant(*index));
         continue;
       }
+      let jump = |by: u16| i.pc.saturating_add_signed(by as i16 as isize);
       let u2 = || u16::from_be_bytes([b.get(i.pc + 1).copied().unwrap_or(0), b.get(i.pc + 2).copied().unwrap_or(0)]);
       match b[i.pc] {
         0x00 | 0x84 | 0xc0 => {}
@@ -274,6 +285,18 @@ impl Reader<'_> {
           self.pop(2);
         }
         op @ 0xb6..=0xba => self.call(op, u2(), &constants, &place),
+        // `!SharedConstants.DEBUG_…`: esos interruptores de Mojang están apagados.
+        op @ (0x99 | 0x9a) if matches!(self.stack.last(), Some(Slot::Field(f)) if f.starts_with("DEBUG")) => {
+          self.pop(1);
+          if op == 0x99 {
+            skip = jump(u2());
+          }
+        }
+        0xa7 if matches!(self.stack.last(), Some(Slot::Constant(_))) => skip = jump(u2()),
+        0x99..=0xa7 | 0xc6 | 0xc7 => {
+          self.stack.clear();
+          doubt = doubt.max(jump(u2()));
+        }
         // Un cálculo o un salto: ya no se sabe qué hay en la pila.
         _ => self.stack.clear(),
       }
@@ -305,7 +328,8 @@ impl Lab {
     let Some((_, section, classes)) = SECTIONS.iter().find(|(id, ..)| *id == section) else { return Vec::new() };
     if *section != Section::Stats {
       let class = classes.iter().find_map(|name| self.load_named(name).ok());
-      return class.map(|c| self.read_section(*section, &c, |_| true)).unwrap_or_default();
+      // En las reglas, lo que hay en las funciones de ayuda no es de ninguna.
+      return class.map(|c| self.read_section(*section, &c, |m| *section != Section::Rules || m == "<clinit>")).unwrap_or_default();
     }
     let mut out = Vec::new();
     for c in &self.map.classes {
@@ -347,7 +371,7 @@ mod tests {
       brief(&lab, "attributes"),
       ["MAX_HEALTH.base=20.0", "MAX_HEALTH.min=1.0", "MAX_HEALTH.max=1024.0", "SCALE.base=1.0", "SCALE.min=0.0625", "SCALE.max=16.0"]
     );
-    assert_eq!(brief(&lab, "rules"), ["RULE_KEEPINVENTORY.value=0", "RULE_MAX_ENTITY_CRAMMING.value=24"]);
+    assert_eq!(brief(&lab, "rules"), ["RULE_KEEPINVENTORY.value=0", "RULE_DAYLIGHT.value=1", "RULE_WEATHER.value=0", "RULE_MAX_ENTITY_CRAMMING.value=24"]);
     assert_eq!(
       brief(&lab, "categories"),
       ["MONSTER.cap=70", "MONSTER.friendly=0", "MONSTER.persistent=0", "MONSTER.despawn=128", "CREATURE.cap=10", "CREATURE.friendly=1", "CREATURE.persistent=1", "CREATURE.despawn=128"]
@@ -363,8 +387,8 @@ mod tests {
     // Lo que esta versión no tiene sale vacío, sin fallar.
     assert!(brief(&lab, "foods").is_empty() && brief(&lab, "otra cosa").is_empty());
     let rules = lab.catalogue("rules");
-    assert!(rules[0].switch && !rules[1].switch);
-    assert_eq!(rules[1].id.as_deref(), Some("maxEntityCramming"));
+    assert!(rules[0].switch && !rules[3].switch);
+    assert_eq!(rules[3].id.as_deref(), Some("maxEntityCramming"));
   }
 
   /// Si hay Java, comprueba que el juego cambiado acepta la escala gigante.

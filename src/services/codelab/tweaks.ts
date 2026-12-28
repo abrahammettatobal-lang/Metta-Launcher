@@ -25,7 +25,7 @@ export type TweakControl =
   | { kind: "text"; base: string; maxLength: number };
 
 export interface TweakTarget extends CodeTarget {
-  /** Refuerza el ajuste donde exista, pero se puede vivir sin él. */
+  /** Refuerza el ajuste donde exista, pero se puede vivir sin él. Con todos así, basta uno. */
   optional?: boolean;
   /** Lo que se escribe en el código a partir de lo que elige el usuario. */
   to: (v: TweakValue) => CodeValue | null;
@@ -361,7 +361,8 @@ export const TWEAKS: Tweak[] = [
     how: "Una perla sale a velocidad 1,5. Aquí se multiplica.",
     note: "Si va muy lejos, puede perderse en zonas del mapa que no están cargadas.",
     control: range(0.5, 10, 0.5, 1, times),
-    targets: swap("world.item.EnderpearlItem", "use", float(1.5), (v) => float(1.5 * n(v))),
+    // Según la versión, el número está en la función o aparte.
+    targets: optional(["use", "<clinit>"].flatMap((m) => swap("world.item.EnderpearlItem", m, float(1.5), (v) => float(1.5 * n(v))))),
   },
   {
     id: "lavaDamage",

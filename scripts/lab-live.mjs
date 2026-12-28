@@ -55,13 +55,15 @@ for (const wanted of process.argv.slice(2)) {
     await save(info.downloads.client.url, path.join(dir, "client.jar"));
     if (info.downloads.client_mappings) await save(info.downloads.client_mappings.url, path.join(dir, "names.txt"));
 
+    // Para preparar ajustes: METTA_LAB_SHOW="Gui.renderVignette,Creeper.*" enseña ese código.
+    if (process.env.METTA_LAB_SHOW) console.log(`===== ${version}\n${cargo("live_show_code", dir).out}`);
     const lists = cargo("live_lists", dir);
     const rows = lists.out.split("\n").filter((l) => /entradas|panicked|ya no|cambió/.test(l));
     tell(version, lists.ok && !/^(attributes|blocks|items|rules|stats|creatures): 0/m.test(rows.join("\n")), `Listas\n${rows.join("\n") || lists.out.slice(-1500)}`);
 
     execFileSync("npx", ["vitest", "run", "src/services/codelab/tweaks.test.ts"], { cwd: root, env: { ...process.env, METTA_LAB_DIR: dir } });
     const tweaks = cargo("live_catalogue", dir);
-    tell(version, tweaks.ok, `Ajustes\n${tweaks.out.split("\n").filter((l) => /NO ESTÁ|cambios|panicked/.test(l)).join("\n")}`);
+    tell(version, tweaks.ok, `Ajustes\n${tweaks.out.split("\n").filter((l) => /NO ESTÁ|cambios|panicked|no se pueden/.test(l)).join("\n")}`);
     if (!tweaks.ok) continue;
 
     const major = info.javaVersion?.majorVersion ?? 8;

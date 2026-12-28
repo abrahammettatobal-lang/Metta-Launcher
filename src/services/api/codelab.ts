@@ -39,6 +39,8 @@ export interface CodeTarget {
 }
 
 export interface CodeFound {
+  /** Clase en la que está de verdad: cambian de carpeta entre versiones. */
+  class: string;
   signature: string;
   index: number | null;
 }

@@ -1,4 +1,3 @@
-import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
@@ -42,7 +41,7 @@ public class LabCheck {
     java.util.Set<String> names = MEMBERS.getOrDefault(owner + "#" + name, java.util.Set.of(name));
     next:
     for (Method m : type(owner).getDeclaredMethods()) {
-      if (!names.contains(m.getName()) || m.getParameterCount() != args.length) continue;
+      if (java.lang.reflect.Modifier.isStatic(m.getModifiers()) != (self == null) || !names.contains(m.getName()) || m.getParameterCount() != args.length) continue;
       for (int i = 0; i < args.length; i++) {
         Class<?> p = m.getParameterTypes()[i];
         if (!(p == double.class ? args[i] instanceof Double : p.isInstance(args[i]))) continue next;
@@ -62,6 +61,18 @@ public class LabCheck {
       }
     }
     return null;
+  }
+
+  /** El atributo que hay dentro de la referencia: los nombres cortos se repiten. */
+  static Object unwrap(Object scale) throws Exception {
+    Class<?> attribute = type("net.minecraft.world.entity.ai.attributes.Attribute");
+    if (attribute.isInstance(scale)) return scale;
+    for (Field f : scale.getClass().getDeclaredFields()) {
+      if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+      f.setAccessible(true);
+      if (attribute.isInstance(f.get(scale))) return f.get(scale);
+    }
+    throw new NoSuchFieldException("value");
   }
 
   static boolean reaches(int x, int y, int z) throws Exception {
@@ -96,8 +107,7 @@ public class LabCheck {
     Object scale = field("net.minecraft.world.entity.ai.attributes.Attributes", "SCALE");
     if (scale == null) out.println("LAB esta versión no tiene el atributo scale");
     else {
-      Object attribute = type("net.minecraft.world.entity.ai.attributes.Attribute").isInstance(scale) ? scale : call("net.minecraft.core.Holder$Reference", scale, "value");
-      out.println("LAB escala 10000000000 → " + call("net.minecraft.world.entity.ai.attributes.RangedAttribute", attribute, "sanitizeValue", 1e10));
+      out.println("LAB escala 10000000000 → " + call("net.minecraft.world.entity.ai.attributes.RangedAttribute", unwrap(scale), "sanitizeValue", 1e10));
     }
     out.println("LAB /tp a 32000000: " + reaches(32_000_000, 100, 0) + ", a -32000000: " + reaches(0, 100, -32_000_000) + ", a 34000000: " + reaches(34_000_000, 100, 0));
     out.println("LAB /tp a altura 1000000000: " + reaches(0, 1_000_000_000, 0));
