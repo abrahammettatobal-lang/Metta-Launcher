@@ -50,8 +50,6 @@ Solo HTML estático, sin APIs:
 npm run build:static
 ```
 
-Workflow: `.github/workflows/web-deploy.yml`.
-
 ## Estructura
 
 ```
