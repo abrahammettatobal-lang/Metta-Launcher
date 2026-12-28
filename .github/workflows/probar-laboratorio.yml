@@ -1,0 +1,51 @@
+name: 'Probar el Laboratorio'
+
+# Aplica los ajustes del Laboratorio al Minecraft oficial. No publica nada.
+on:
+  workflow_dispatch:
+    inputs:
+      versions:
+        description: 'Versiones del juego, separadas por espacios'
+        default: '1.20.1 1.21.4 1.21.11 latest'
+  push:
+    branches:
+      - 'lab-*'
+
+permissions:
+  contents: read
+
+jobs:
+  probar:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            17
+            21
+            25
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Instalar dependencias
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libasound2-dev
+          npm install
+          mkdir -p dist
+
+      - name: Compilar las pruebas
+        run: cargo test --lib --no-run --manifest-path src-tauri/Cargo.toml
+
+      - name: Probar con el juego
+        env:
+          VERSIONS: ${{ inputs.versions || '1.20.1 1.21.4 1.21.11 latest' }}
+        run: node scripts/lab-live.mjs $VERSIONS

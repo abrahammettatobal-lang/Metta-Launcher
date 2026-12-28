@@ -590,6 +590,12 @@ pub fn code_probe(
   Ok(crate::codelab::lab(&root(&state), &version)?.probe(&targets))
 }
 
+/// Una lista completa: bloques, objetos, criaturas, atributos…
+#[tauri::command(async)]
+pub fn code_catalogue(state: App<'_>, version: String, section: String) -> Result<Vec<crate::codelab::catalogue::Dial>> {
+  Ok(crate::codelab::lab(&root(&state), &version)?.catalogue(&section))
+}
+
 #[tauri::command(async)]
 pub fn code_recipe(state: App<'_>, instance_path: String) -> Result<crate::codelab::Recipe> {
   crate::codelab::read_recipe(&instance(&state, &instance_path)?)

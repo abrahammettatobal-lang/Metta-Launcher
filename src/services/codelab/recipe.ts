@@ -17,7 +17,7 @@ import { ensureGameFiles } from "../minecraft/gameFilesDownload";
 import { TWEAKS, tweakById, type Tweak } from "./tweaks";
 
 /** Dónde está cada ajuste en una versión. Sin entrada: esa versión no lo admite. */
-export type Available = Map<string, CodeFound[]>;
+export type Available = Map<string, (CodeFound | null)[]>;
 
 export const emptyRecipe = (version: string): Recipe => ({ enabled: true, version, tweaks: {}, edits: [] });
 
@@ -62,7 +62,7 @@ export async function availableTweaks(version: string): Promise<Available> {
   let at = 0;
   for (const t of TWEAKS) {
     const mine = found.slice(at, (at += t.targets.length));
-    if (mine.every((f) => f !== null)) available.set(t.id, mine);
+    if (mine.every((f, i) => f !== null || t.targets[i]!.optional)) available.set(t.id, mine);
   }
   probed.set(version, available);
   return available;
@@ -79,6 +79,8 @@ export function acceptable(tweak: Tweak, value: unknown): value is TweakValue {
     case "toggle":
       return typeof value === "boolean";
     case "range":
+    case "number":
+      if (c.kind === "number" && !Number.isInteger(value)) return false;
       return typeof value === "number" && Number.isFinite(value) && value >= c.min && value <= c.max;
     case "choice":
       return typeof value === "string" && c.options.some(([v]) => v === value);
@@ -104,7 +106,8 @@ export function compileTweaks(tweaks: Recipe["tweaks"], available: Available): {
       continue;
     }
     tweak.targets.forEach((t, i) => {
-      const place = found[i]!;
+      const place = found[i];
+      if (!place) return;
       const written = t.to(value);
       edits.push({
         source: id,
@@ -143,6 +146,8 @@ export function withManualEdit(recipe: Recipe, edit: CodeEdit): Recipe {
   return { ...recipe, edits: back ? edits : [...edits, { ...edit, source: "manual" }] };
 }
 
+export const withManualEdits = (recipe: Recipe, edits: CodeEdit[]): Recipe => edits.reduce(withManualEdit, recipe);
+
 /** Rehace los cambios de una receta para otra versión del juego. */
 export async function adaptRecipe(recipe: Recipe, version: string): Promise<{ recipe: Recipe; lost: string[] }> {
   const available = await availableTweaks(version);
@@ -157,10 +162,10 @@ export async function adaptRecipe(recipe: Recipe, version: string): Promise<{ re
     // De una versión a otra los números cambian de sitio: solo se conservan los
     // cambios de resultado y los de la misma versión.
     if (found[i] && (e.change.kind === "result" || recipe.version === version)) kept.push(e);
-    else lost.push(`${e.class.split(".").pop()}.${e.method}`);
+    else lost.push(e.label ?? `${e.class.split(".").pop()}.${e.method}`);
   });
   const tweaks = Object.fromEntries(Object.entries(recipe.tweaks).filter(([id]) => available.has(id) && tweakById.has(id)));
-  return { recipe: { ...recipe, version, tweaks, edits: [...edits, ...kept] }, lost };
+  return { recipe: { ...recipe, version, tweaks, edits: [...edits, ...kept] }, lost: [...new Set(lost)] };
 }
 
 /**
@@ -227,7 +232,7 @@ export function importRecipe(raw: string): { name: string; recipe: Recipe } {
     const tweak = tweakById.get(id);
     if (tweak && acceptable(tweak, value)) tweaks[id] = value;
   }
-  const manual = Array.isArray(data.manual) ? data.manual.filter(isEdit).map((e) => ({ ...e, source: "manual" })) : [];
+  const manual = Array.isArray(data.manual) ? data.manual.filter(isEdit).map((e) => ({ ...e, source: "manual", label: typeof e.label === "string" ? e.label.slice(0, 120) : undefined })) : [];
   return {
     name: typeof data.name === "string" ? data.name.slice(0, 60) : "Receta",
     recipe: { enabled: true, version: data.version, tweaks, edits: manual },

@@ -27,7 +27,7 @@ const NOISE = /(^|\s)(btn|pill|font-mono|rounded|border|inline-flex|text|bg|h|mt
 /** Avisos para quien programa y textos de prueba. */
 const IGNORE = new Set([
   "zombie skeleton spider", "carrot potato beetroot wheat", "cow sheep pig chicken", "piston repeater comparator observer hopper",
-  "useUpdater requiere UpdateProvider", "useToast debe usarse dentro de ToastProvider", "[InheritanceResolver] Cycle detected in inheritance chain: {0}",
+  "/attribute @s minecraft:scale base set 100", "useUpdater requiere UpdateProvider", "useToast debe usarse dentro de ToastProvider", "[InheritanceResolver] Cycle detected in inheritance chain: {0}",
   "ñandú €", "«clave oculta»", "Mi Casita Ñoña", "siempre hay un número libre",
 ]);
 

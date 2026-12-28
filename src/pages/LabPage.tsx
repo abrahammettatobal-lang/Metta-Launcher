@@ -14,11 +14,13 @@ import {
   setTweak,
   unsupportedReason,
   withManualEdit,
+  withManualEdits,
 } from "../services/codelab/recipe";
 import { TWEAK_GROUPS, TWEAK_PACKS, TWEAKS, tweakById, type Tweak, type TweakGroup } from "../services/codelab/tweaks";
 import type { InstanceRow } from "../services/bridge";
 import { launchInstance } from "../services/launchInstance";
 import { useRunningGames } from "../services/runningGames";
+import { Catalogue } from "../components/codelab/Catalogue";
 import { ChangeList } from "../components/codelab/ChangeList";
 import { CodeExplorer } from "../components/codelab/CodeExplorer";
 import { TweakCard } from "../components/codelab/TweakCard";
@@ -69,7 +71,7 @@ export function LabPage() {
   );
 }
 
-type Tab = "ajustes" | "codigo" | "cambios";
+type Tab = "ajustes" | "listas" | "codigo" | "cambios";
 
 function Lab({ row }: { row: InstanceRow }) {
   const version = row.minecraftVersion;
@@ -230,6 +232,7 @@ function Lab({ row }: { row: InstanceRow }) {
         onChange={setTab}
         items={[
           { value: "ajustes", label: "Ajustes listos" },
+          { value: "listas", label: "Listas completas" },
           { value: "codigo", label: "Explorar el código" },
           { value: "cambios", label: "Mis cambios", count: total },
         ]}
@@ -245,7 +248,7 @@ function Lab({ row }: { row: InstanceRow }) {
                   const on = usable.every(([t, v]) => recipe.tweaks[t] === v);
                   return (
                     <button key={p.id} type="button" className={cx("option-card", on && "on")} aria-pressed={on} onClick={() => (on ? removePack(p.id) : applyPack(p.id))}>
-                      <b translate="no">{p.name}</b>
+                      <b>{p.name}</b>
                       <span>{p.what}</span>
                     </button>
                   );
@@ -274,7 +277,7 @@ function Lab({ row }: { row: InstanceRow }) {
           </div>
           {list.length === 0 && (
             <p className="text-[13.5px] text-ink-muted">
-              {query ? "Ningún ajuste habla de eso. Prueba en «Explorar el código»." : "Esta versión no admite ajustes de este tema."}
+              {query ? "Ningún ajuste habla de eso. Prueba en «Listas completas» o en «Explorar el código»." : "Esta versión no admite ajustes de este tema."}
             </p>
           )}
           {TWEAK_GROUPS.map((g) => {
@@ -300,6 +303,7 @@ function Lab({ row }: { row: InstanceRow }) {
           )}
         </div>
       )}
+      {tab === "listas" && <Catalogue version={version} recipe={recipe} onEdits={(edits) => void store(withManualEdits(recipe, edits))} />}
       {tab === "codigo" && (
         <CodeExplorer version={version} recipe={recipe} onEdit={(e) => void store(withManualEdit(recipe, e))} onRemove={removeEdit} />
       )}

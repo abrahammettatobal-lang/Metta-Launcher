@@ -20,7 +20,7 @@ import { TWEAK_GROUPS, TWEAK_PACKS, TWEAKS, tweakById, type Tweak } from "./twea
 function samples(t: Tweak): TweakValue[] {
   const c = t.control;
   const all: TweakValue[] =
-    c.kind === "toggle" ? [true] : c.kind === "range" ? [c.min, c.max] : c.kind === "choice" ? c.options.map(([v]) => v) : ["Mi juego"];
+    c.kind === "toggle" ? [true] : c.kind === "range" || c.kind === "number" ? [c.min, c.max] : c.kind === "choice" ? c.options.map(([v]) => v) : ["Mi juego"];
   return all.filter((v) => v !== baseValue(t));
 }
 
@@ -53,6 +53,11 @@ describe("catálogo de ajustes", () => {
         }
         for (const v of [c.min, c.max]) expect(c.format(v), t.id).not.toContain("NaN");
       }
+      if (c.kind === "number") {
+        expect(acceptable(t, c.base), t.id).toBe(true);
+        expect(acceptable(t, c.min + 0.5), t.id).toBe(false);
+      }
+      expect(t.targets.some((x) => !x.optional), t.id).toBe(true);
       if (c.kind === "choice") expect(c.options.some(([v]) => v === c.base), t.id).toBe(true);
     }
   });
