@@ -21,6 +21,28 @@ const faqs: QA[] = [
     ),
   },
   {
+    q: "¿El Laboratorio puede estropear mi juego?",
+    a: (
+      <>
+        No. Los cambios se hacen sobre una copia, y el Minecraft original se
+        queda como está. Tus mundos sí guardan lo que pase en ellos, así que haz
+        una copia antes de probar algo bestia. Funciona en instancias normales y
+        de Fabric, y está pensado para tus partidas: en servidores de otros,
+        algunos cambios no hacen nada y otros pueden costarte una expulsión.
+      </>
+    ),
+  },
+  {
+    q: "¿En qué idiomas está?",
+    a: (
+      <>
+        En once, y sale en el de tu sistema. El español y el inglés están
+        cuidados a mano; el resto son traducciones automáticas con las pantallas
+        principales repasadas.
+      </>
+    ),
+  },
+  {
     q: "¿Funciona con Fabric?",
     a: (
       <>
@@ -34,9 +56,9 @@ const faqs: QA[] = [
     q: "¿Funciona con Forge y NeoForge?",
     a: (
       <>
-        Sí, ambos. Para NeoForge el launcher filtra automáticamente las
-        versiones disponibles para tu versión de Minecraft y descarta las RC y
-        betas, dejándote sólo las estables.
+        Sí, ambos. Para NeoForge el launcher te enseña las
+        versiones de tu Minecraft: primero las estables y, si todavía no hay
+        ninguna, las betas.
       </>
     ),
   },
@@ -48,7 +70,7 @@ const faqs: QA[] = [
         ya tienes Minecraft Bedrock instalado desde Microsoft Store o Xbox App.
         Metta lo detecta automáticamente, lo lanza, te muestra la versión y te
         da accesos rápidos a tus mundos, resource packs y behavior packs. No
-        sustituye la copia oficial ni la pirateé.
+        sustituye a la copia oficial.
       </>
     ),
   },
@@ -105,8 +127,8 @@ const faqs: QA[] = [
     a: (
       <>
         Para Minecraft Java sí. Metta detecta tus instalaciones de Java
-        automáticamente o puedes apuntar a una concreta desde Ajustes. Para
-        Bedrock no se usa Java.
+        y, si falta la que pide tu versión, la descarga. También puedes elegir
+        una concreta en Ajustes. Para Bedrock no se usa Java.
       </>
     ),
   },

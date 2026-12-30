@@ -44,7 +44,7 @@ export function DownloadCard({ asset, emphasize = false }: Props) {
           className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl
             ${
               emphasize
-                ? "bg-gold-500 text-[#1a0f08]"
+                ? "bg-gold-500 text-[#2b1d00]"
                 : "bg-canvas-raised text-ink-soft group-hover:text-ink"
             }`}
         >

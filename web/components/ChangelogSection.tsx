@@ -1,6 +1,3 @@
-"use client";
-
-import { motion } from "framer-motion";
 import { RELEASE_VERSION } from "@/data/downloads";
 
 interface ChangeGroup {
@@ -143,6 +140,30 @@ const CHANGELOG: ChangeGroup[] = [
   },
 ];
 
+/** Las que se ven sin desplegar nada. */
+const RECENT = 3;
+
+function Entry({ entry }: { entry: ChangeGroup }) {
+  const current = entry.version === RELEASE_VERSION;
+  return (
+    <article className={`glass p-7 sm:p-8 ${current ? "border-gold-500/35" : ""}`}>
+      <div className="flex flex-wrap items-center gap-3">
+        <span className={`font-mono text-[12px] ${current ? "pill-gold" : "chip"}`}>v{entry.version}</span>
+        <span className="text-[12px] text-ink-faint">{entry.date}</span>
+        {current && <span className="text-[12.5px] font-medium text-gold-300">Actual</span>}
+      </div>
+      <ul className="mt-5 space-y-2.5 text-[13.5px] text-ink-soft">
+        {entry.highlights.map((h) => (
+          <li key={h} className="flex gap-3">
+            <span className="mt-2 h-1.5 w-1.5 shrink-0 bg-ink-faint" />
+            <span>{h}</span>
+          </li>
+        ))}
+      </ul>
+    </article>
+  );
+}
+
 export function ChangelogSection() {
   return (
     <section id="changelog" className="section">
@@ -158,42 +179,20 @@ export function ChangelogSection() {
         </div>
 
         <div className="mt-12 max-w-3xl space-y-6">
-          {CHANGELOG.map((entry, i) => (
-            <motion.article
-              key={entry.version}
-              className={`glass p-7 sm:p-8 ${
-                entry.version === RELEASE_VERSION
-                  ? "border-gold-500/35"
-                  : ""
-              }`}
-            >
-              <div className="flex flex-wrap items-center gap-3">
-                <span
-                  className={
-                    entry.version === RELEASE_VERSION
-                      ? "pill-gold font-mono text-[12px]"
-                      : "chip font-mono text-[12px]"
-                  }
-                >
-                  v{entry.version}
-                </span>
-                <span className="text-[12px] text-ink-faint">{entry.date}</span>
-                {entry.version === RELEASE_VERSION && (
-                  <span className="text-[12.5px] font-medium text-gold-300">
-                    Actual
-                  </span>
-                )}
-              </div>
-              <ul className="mt-5 space-y-2.5 text-[13.5px] text-ink-soft">
-                {entry.highlights.map((h) => (
-                  <li key={h} className="flex gap-3">
-                    <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-[1px] bg-ink-faint" />
-                    <span>{h}</span>
-                  </li>
-                ))}
-              </ul>
-            </motion.article>
+          {CHANGELOG.slice(0, RECENT).map((entry) => (
+            <Entry key={entry.version} entry={entry} />
           ))}
+          <details className="group">
+            <summary className="btn-soft cursor-pointer list-none">
+              <span className="group-open:hidden">Ver versiones anteriores</span>
+              <span className="hidden group-open:inline">Ocultar versiones anteriores</span>
+            </summary>
+            <div className="mt-6 space-y-6">
+              {CHANGELOG.slice(RECENT).map((entry) => (
+                <Entry key={entry.version} entry={entry} />
+              ))}
+            </div>
+          </details>
         </div>
       </div>
     </section>

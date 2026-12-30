@@ -3,7 +3,8 @@ import { IconGithub } from "./Icons";
 import { REPO_URL } from "@/data/downloads";
 
 const links = [
-  { href: "#loaders", label: "Loaders" },
+  { href: "#laboratorio", label: "Laboratorio" },
+  { href: "#crear", label: "Crear" },
   { href: "#amigos", label: "Con amigos" },
   { href: "#features", label: "Funciones" },
   { href: "#downloads", label: "Descargas" },

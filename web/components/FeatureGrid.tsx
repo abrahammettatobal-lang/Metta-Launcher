@@ -1,43 +1,53 @@
 const features: Array<{ title: string; description: string; note?: string }> = [
   {
-    title: "Modpacks de CurseForge y Modrinth",
+    title: "Mods de Modrinth en un clic",
     description:
-      "Importa un modpack desde su ZIP y el launcher crea la instancia con el loader y los mods correctos.",
+      "Busca mods, modpacks, recursos y shaders y se instalan con todo lo que necesitan. También importas modpacks de CurseForge desde su ZIP.",
   },
   {
-    title: "Mods con su información",
+    title: "Encuentra el mod que falla",
     description:
-      "Lee el nombre, la versión y el loader de cada .jar, detecta duplicados y te deja activarlos o desactivarlos.",
+      "Si el juego se cierra y no sabes por qué, Metta apaga la mitad de los mods, tú pruebas y se repite hasta dar con el culpable.",
+  },
+  {
+    title: "Ajustes de los mods, sin archivos",
+    description:
+      "Cambia cómo se comporta cada mod con interruptores y casillas. Se guarda al momento.",
+  },
+  {
+    title: "Mundos y copias de seguridad",
+    description:
+      "Copia, restaura, traslada o exporta tus mundos, y míralos en un mapa sin abrir el juego.",
+  },
+  {
+    title: "Ayudas para jugar",
+    description:
+      "Recetas, encantamientos, minerales, pociones y portales con los datos de tu versión, también con tus mods.",
+  },
+  {
+    title: "Construcciones",
+    description:
+      "Abre archivos de Litematica y WorldEdit, míralos por capas y saca la lista de materiales.",
   },
   {
     title: "Consola en vivo y diagnóstico",
     description:
-      "Mira lo que escribe Minecraft en tiempo real, con avisos y errores resaltados. Si el juego se cierra, te explica la causa en español.",
-  },
-  {
-    title: "Servidores offline y LAN",
-    description:
-      "Escribe la dirección y entras directo al servidor al abrir el juego. Recuerda los últimos a los que te conectaste.",
-  },
-  {
-    title: "Historial y copias de seguridad",
-    description:
-      "Registro de cada sesión con su duración, y backups ZIP de instancias que puedes restaurar.",
+      "Lo que escribe Minecraft en tiempo real. Si el juego se cierra, te explica la causa y cómo arreglarla.",
   },
   {
     title: "Java y memoria a tu medida",
     description:
-      "Detecta tus instalaciones de Java y elige la correcta para cada versión, desde las más antiguas con Java 8 hasta las nuevas. RAM y argumentos por instancia.",
+      "Elige el Java correcto para cada versión y lo descarga si te falta. RAM y argumentos por instancia.",
   },
   {
-    title: "Descargas verificadas",
+    title: "En once idiomas",
     description:
-      "Todo se baja de los servidores oficiales y se comprueba por SHA-1. Lo que ya tienes no se vuelve a descargar.",
+      "Español, inglés, portugués, francés, alemán, italiano, polaco, turco, ruso, japonés y chino simplificado.",
   },
   {
     title: "Se actualiza solo",
     description:
-      "Las nuevas versiones se descargan e instalan solas, sin volver a bajar el instalador. Si estás jugando, espera a que cierres Minecraft.",
+      "Las nuevas versiones se descargan e instalan solas. Si estás jugando, espera a que cierres Minecraft.",
   },
 ];
 

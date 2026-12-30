@@ -71,7 +71,7 @@ export function DownloadSection() {
                 className={`relative flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2 text-[12.5px] font-semibold  transition-colors
                   ${
                     isActive
-                      ? "bg-gold-500 text-[#1a0f08]"
+                      ? "bg-gold-500 text-[#2b1d00]"
                       : "text-ink-muted hover:text-ink"
                   }`}
               >

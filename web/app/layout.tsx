@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
-import { GeistSans } from "geist/font/sans";
-import { GeistMono } from "geist/font/mono";
+import "@fontsource/jersey-15";
+import "@fontsource-variable/rubik";
+import "@fontsource-variable/geist-mono";
 import { DEFAULT_SITE_URL } from "@/data/site";
 import "./globals.css";
 
@@ -13,7 +14,7 @@ export const metadata: Metadata = {
     template: "%s · Metta Launcher",
   },
   description:
-    "Launcher de Minecraft gratis, ligero y en español para Windows, macOS y Linux. Vanilla, Fabric, Forge, NeoForge y Bedrock, skins offline y entrar directo a servidores.",
+    "Launcher de Minecraft gratis para Windows, macOS y Linux, en once idiomas. Vanilla, Fabric, Forge, NeoForge y Bedrock, mods de Modrinth, tu propio servidor y un Laboratorio para cambiar el juego sin programar.",
   applicationName: "Metta Launcher",
   keywords: [
     "Minecraft launcher",
@@ -22,6 +23,8 @@ export const metadata: Metadata = {
     "Forge",
     "NeoForge",
     "Bedrock",
+    "Modrinth",
+    "servidor de Minecraft",
     "Minecraft Java",
     "launcher Windows",
     "launcher macOS",
@@ -32,23 +35,23 @@ export const metadata: Metadata = {
     type: "website",
     locale: "es_ES",
     siteName: "Metta Launcher",
-    title: "Metta Launcher — Tu mundo. Tu forma de jugar.",
+    title: "Metta Launcher — Todo Minecraft, en una sola app",
     description:
-      "Launcher moderno para Minecraft con soporte para Vanilla, Fabric, Forge, NeoForge y Bedrock en Windows.",
+      "Gratis para Windows, macOS y Linux. Mods, modpacks, servidores, skins y un Laboratorio para cambiar el juego sin programar.",
     images: [
       {
         url: "/og-image.png",
-        width: 1280,
-        height: 800,
+        width: 1200,
+        height: 630,
         alt: "Metta Launcher",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Metta Launcher — Tu mundo. Tu forma de jugar.",
+    title: "Metta Launcher — Todo Minecraft, en una sola app",
     description:
-      "Launcher moderno para Minecraft con soporte para Vanilla, Fabric, Forge, NeoForge y Bedrock en Windows.",
+      "Gratis para Windows, macOS y Linux. Mods, modpacks, servidores, skins y un Laboratorio para cambiar el juego sin programar.",
     images: ["/og-image.png"],
   },
   icons: {
@@ -64,7 +67,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#131415",
+  themeColor: "#151c42",
   colorScheme: "dark",
 };
 
@@ -74,10 +77,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html
-      lang="es"
-      className={`scroll-smooth ${GeistSans.variable} ${GeistMono.variable}`}
-    >
+    <html lang="es" className="scroll-smooth">
       <body>{children}</body>
     </html>
   );

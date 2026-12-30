@@ -1,5 +1,7 @@
 import { Navbar } from "@/components/Navbar";
 import { Hero } from "@/components/Hero";
+import { LabSection } from "@/components/LabSection";
+import { MakeSection } from "@/components/MakeSection";
 import { Loaders } from "@/components/Loaders";
 import { FriendsSection } from "@/components/FriendsSection";
 import { FeatureGrid } from "@/components/FeatureGrid";
@@ -16,6 +18,8 @@ export default function Page() {
     <main>
       <Navbar />
       <Hero />
+      <LabSection />
+      <MakeSection />
       <Loaders />
       <FriendsSection />
       <FeatureGrid />

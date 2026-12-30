@@ -1,43 +1,43 @@
 import type { Config } from "tailwindcss";
 
-// Gabinete de minerales: mismo mundo que el launcher de escritorio.
+// Los colores de noche de la app (src/styles/theme.css).
 const config: Config = {
   content: ["./app/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}"],
   theme: {
     extend: {
       fontFamily: {
-        sans: ["var(--font-geist-sans)", "Segoe UI", "system-ui", "sans-serif"],
-        display: ["var(--font-geist-sans)", "Segoe UI", "system-ui", "sans-serif"],
-        mono: ["var(--font-geist-mono)", "Consolas", "monospace"],
+        sans: ['"Rubik Variable"', "Segoe UI", "system-ui", "sans-serif"],
+        display: ['"Jersey 15"', '"Rubik Variable"', "system-ui", "sans-serif"],
+        mono: ['"Geist Mono Variable"', "Consolas", "monospace"],
       },
       colors: {
         canvas: {
-          DEFAULT: "#131415",
-          raised: "#1a1b1d",
-          deep: "#0e0f10",
-          lift: "#222326",
+          DEFAULT: "#151c42",
+          raised: "#202a5c",
+          deep: "#0e1433",
+          lift: "#2c3873",
         },
         ink: {
-          DEFAULT: "#ecebe8",
-          soft: "#d2d1cd",
-          muted: "#aaa9a5",
-          faint: "#92918d",
+          DEFAULT: "#f1f4ff",
+          soft: "#d5dcf8",
+          muted: "#b2bde6",
+          faint: "#aeb9e4",
         },
-        line: "#2c2d30",
-        "line-strong": "#45464a",
+        line: "#303c78",
+        "line-strong": "#6575b5",
         gold: {
-          50: "#fbefe7",
-          100: "#f6dac8",
-          200: "#efb894",
-          300: "#e79868",
-          400: "#de7a45",
-          500: "#d4692f",
-          600: "#b55522",
-          700: "#8c411b",
-          800: "#5c2b14",
-          900: "#391c0f",
+          50: "#fff8e1",
+          100: "#ffefc0",
+          200: "#ffe59b",
+          300: "#ffd97a",
+          400: "#ffd457",
+          500: "#ffc526",
+          600: "#cf8e00",
+          700: "#b67a00",
+          800: "#7a5600",
+          900: "#3f2b00",
         },
-        "gold-haze": "#271a13",
+        "gold-haze": "#5a4714",
         mineral: {
           amethyst: "#8f6fd3",
           emerald: "#2f9e63",

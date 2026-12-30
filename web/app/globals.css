@@ -3,18 +3,18 @@
 @tailwind utilities;
 
 /*
- * Gabinete de minerales (web). Basalto neutro, cobre del logo como acento,
- * minerales planos que solo codifican loaders. Secciones cuadradas, controles
- * redondeados. Sin glow, sin grano, sin cristal.
+ * La misma noche que la app: cielo azul, amarillo de acción, títulos pixelados y
+ * esquinas a mordiscos. Los minerales solo dicen qué loader es cada cosa.
  */
 @layer base {
   :root {
     color-scheme: dark;
+    --notch: polygon(0 4px, 4px 4px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 4px), 0 calc(100% - 4px));
   }
   html,
   body {
-    background: #131415;
-    color: #ecebe8;
+    background: #151c42;
+    color: #f1f4ff;
     font-family: theme("fontFamily.sans");
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -24,11 +24,11 @@
     overflow-x: hidden;
   }
   ::selection {
-    background: #7a3a1a;
-    color: #fff;
+    background: #ffc526;
+    color: #2b1d00;
   }
   :focus-visible {
-    outline: 2px solid #de7a45;
+    outline: 2px solid #ffc526;
     outline-offset: 2px;
   }
   ::-webkit-scrollbar {
@@ -36,11 +36,11 @@
     height: 10px;
   }
   ::-webkit-scrollbar-track {
-    background: #131415;
+    background: #151c42;
   }
   ::-webkit-scrollbar-thumb {
-    background: #3a3b3e;
-    border: 2px solid #131415;
+    background: #3a4788;
+    border: 2px solid #151c42;
   }
   a {
     color: inherit;
@@ -81,10 +81,10 @@
     @apply hidden;
   }
   .h1 {
-    @apply text-[44px] font-bold leading-[1.02] tracking-[-0.035em] text-ink sm:text-[64px];
+    @apply font-display text-[64px] font-normal leading-[0.82] text-ink sm:text-[96px];
   }
   .h2 {
-    @apply text-[30px] font-bold leading-[1.1] tracking-[-0.025em] text-ink sm:text-[40px];
+    @apply font-display text-[44px] font-normal leading-[0.88] text-ink sm:text-[62px];
   }
   .h3 {
     @apply text-[17px] font-semibold tracking-[-0.01em] text-ink;
@@ -98,16 +98,19 @@
   .btn-gold,
   .btn-ghost,
   .btn-soft {
-    @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border font-semibold transition-colors;
+    @apply inline-flex items-center justify-center gap-2 whitespace-nowrap font-semibold transition-colors;
+    clip-path: var(--notch);
   }
   .btn-gold {
-    @apply h-12 border-gold-500 bg-gold-500 px-5 text-[14.5px] text-[#1a0f08] hover:border-gold-400 hover:bg-gold-400;
+    @apply h-[52px] bg-gold-500 px-6 pb-1 text-[16px] text-[#2b1d00] hover:bg-gold-400;
+    box-shadow: inset 0 -4px 0 #b67a00;
   }
   .btn-ghost {
-    @apply h-12 border-line-strong bg-transparent px-5 text-[14.5px] text-ink hover:bg-canvas-lift;
+    @apply h-[52px] bg-canvas-raised px-6 pb-1 text-[16px] text-ink hover:bg-canvas-lift;
+    box-shadow: inset 0 -4px 0 #6575b5;
   }
   .btn-soft {
-    @apply h-9 border-line bg-transparent px-3.5 text-[13px] text-ink-soft hover:border-line-strong hover:text-ink;
+    @apply h-9 bg-canvas-lift px-3.5 text-[13px] text-ink-soft hover:text-ink;
   }
   .gold-text {
     @apply text-ink;
@@ -132,22 +135,17 @@
   }
 }
 
-/* Maqueta del launcher: mismas animaciones que la pantalla Inicio. */
-.preview-float {
-  animation: preview-float 4.5s ease-in-out infinite;
+/* Capturas de la app, con las mismas esquinas que sus botones. */
+.shot {
+  clip-path: var(--notch);
+  background: #6575b5;
+  padding: 4px;
 }
-.preview-drift {
-  animation: preview-drift 40s ease-in-out infinite alternate;
-}
-@keyframes preview-float {
-  50% {
-    transform: translateY(-10px);
-  }
-}
-@keyframes preview-drift {
-  to {
-    transform: scale(1.06) translateX(-1.5%);
-  }
+.shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  clip-path: var(--notch);
 }
 
 @media (prefers-reduced-motion: reduce) {
